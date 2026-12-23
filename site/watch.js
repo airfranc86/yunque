@@ -3,25 +3,26 @@
 const OLD_MS = 5 * 60 * 1000
 const WAIT_MS = 30 * 1000
 
-let following = null
 let audio = null
 let lock = null
 let loud = false
+let awake = false
 
-/** Tells the place of the device now and each time that it changes. `onFail` gets if it was the person who said no. */
-export function follow(onPlace, onFail) {
-  unfollow()
-  if (!navigator.geolocation) return onFail(false)
-  following = navigator.geolocation.watchPosition(
-    ({ coords }) => onPlace({ lat: coords.latitude, lon: coords.longitude }),
+/**
+ * Tells the place of the device now and each time that it changes, with its error in km, until the function that it
+ * returns is called. `onFail` gets if it was the person who said no. `exact` turns the GPS on, which spends battery.
+ */
+export function follow(onPlace, onFail, exact = false) {
+  if (!navigator.geolocation) {
+    onFail(false)
+    return () => {}
+  }
+  const id = navigator.geolocation.watchPosition(
+    ({ coords }) => onPlace({ lat: coords.latitude, lon: coords.longitude, error: coords.accuracy / 1000 }),
     ({ code }) => onFail(code === 1),
-    { maximumAge: OLD_MS, timeout: WAIT_MS },
+    { maximumAge: exact ? 0 : OLD_MS, timeout: WAIT_MS, enableHighAccuracy: exact },
   )
-}
-
-export function unfollow() {
-  if (following !== null) navigator.geolocation.clearWatch(following)
-  following = null
+  return () => navigator.geolocation.clearWatch(id)
 }
 
 /** If the browser would tell the place without asking again. */
@@ -33,24 +34,29 @@ export async function mayFollow() {
   }
 }
 
-async function keepScreenOn() {
+/** The screen stays on while the alarm has sound or a trip is followed. */
+async function holdScreen() {
   try {
-    lock = await navigator.wakeLock?.request('screen')
+    if ((loud || awake) && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen')
   } catch (error) {
     console.warn('The screen may turn off', error) // low battery, for example
   }
+  if (loud || awake) return
+  lock?.release()
+  lock = null
+}
+
+export function setAwake(on) {
+  awake = on
+  return holdScreen()
 }
 
 /** Sound, vibration and a screen that stays on. A browser only allows sound after a tap, so this is called from one. */
 export async function setLoud(on) {
   loud = on
-  if (!on) {
-    lock?.release()
-    lock = null
-    return
-  }
+  if (!on) return holdScreen()
   audio ??= new AudioContext()
-  await Promise.all([audio.resume(), keepScreenOn()])
+  await Promise.all([audio.resume(), holdScreen()])
 }
 
 /** `times` calls of three notes that go up. */
@@ -74,7 +80,7 @@ export function ring(times) {
 
 // The browser drops both when the page is hidden.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !loud) return
-  audio.resume()
-  keepScreenOn()
+  if (document.hidden) return
+  if (loud) audio.resume()
+  holdScreen()
 })

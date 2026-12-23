@@ -1,15 +1,19 @@
-/** "Mi ruta": the two towns and the hour of a trip, its answer and its line on the map. The rest of the page comes in `page`. */
+/** "Mi ruta": the two towns and the hour of a trip, its answer, its line on the map and the car that is followed. The rest of the page comes in `page`. */
 
-import { capital, placeOf } from './geo.js'
+import { capital, distance, placeOf } from './geo.js'
 import { RISK } from './mapstyle.js'
 import { findTowns, labelOf } from './town.js'
-import { alertsOnWay, departureOf, hourOf, lengthOf, pointsOf, roadBetween, stormsOnWay, stretchOf, tripOddsOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, departureOf, hourOf, lengthOf, offOf, placeOn, pointsOf, roadBetween, stormsOnWay, stretchOf, tripAlarmOf, tripOddsOf, wordsOfTrip } from './trip.js'
+import { follow, setAwake } from './watch.js'
 
 // Free, for small sites that are not a business, one question per second at most. It gets the two towns and nothing else.
 const ROUTER = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'
 const WAIT_MS = 20000
 const NO_ROAD = ['NoRoute', 'NoSegment']
 const MOST_ALERTS = 3
+const MOVED_KM = 1 // the answer is told again when the car moves this much, or after a minute
+const MINUTE_MS = 60 * 1000
+const SILENT_MS = 5 * MINUTE_MS
 const PRIVATE = 'El origen y el destino se envían a un servicio de OpenStreetMap que calcula el recorrido. Yunque no los recibe ni los guarda.'
 const WORST = Object.keys(RISK)
 
@@ -28,8 +32,9 @@ async function askRoute(from, to) {
 }
 
 /**
- * `page` has: element, icon, row, bold, riskBox, credits, towns(), data(), alerts(), alertsNote(), draw(features),
- * go(points) and changed(), which is called when the answer changes.
+ * `page` has: element, icon, row, riskBox, credits, loudButton, towns(), data(), alerts(), alertsNote(), draw(features),
+ * mark(place), which puts the car on the map or takes it away, go(points), lead(points), which moves the map only while
+ * the person does not, and changed(), which is called when the answer changes.
  */
 export function tripPanel(page) {
   const { element, icon, row } = page
@@ -37,6 +42,10 @@ export function tripPanel(page) {
   let trip = null // { from, to, route, points }
   let onWay = [] // the alerts of the SMN on it
   let level = '' // the colour of the worst thing on it
+  let storms = null
+  let car = null // the last place of the car that is followed: { lat, lon, at, off, elapsed }
+  let stop = null // ends the following
+  let signal = '' // what to say while there is no place yet
 
   function drawFound(side) {
     const text = $(`trip-${side}`).value.trim()
@@ -88,8 +97,65 @@ export function tripPanel(page) {
     }
   }
 
+  /** Follows the car by its GPS. Its place stays in the device. */
+  function start() {
+    signal = 'Buscando la posición…'
+    setAwake(true)
+    stop = follow(onPlace, (refused) => {
+      if (car && !refused) return // a tunnel: the hours go on with the pace of the road
+      if (refused) finish('El navegador no tiene permiso para usar la ubicación.')
+      else {
+        signal = 'Todavía no hay señal de GPS. Yunque la sigue buscando.'
+        draw()
+      }
+    }, true)
+    draw()
+  }
+
+  function onPlace({ lat, lon, error }) {
+    if (!stop) return
+    const at = Date.now()
+    page.mark([lon, lat])
+    if (car && at - car.at < MINUTE_MS && distance(lat, lon, car.lat, car.lon) < MOVED_KM) return
+    const { route, to } = trip
+    const { off, elapsed } = placeOn(route, { lat, lon })
+    car = { lat, lon, at, elapsed, off: Math.max(0, off - error) }
+    trip = { ...trip, points: pointsOf(route, at - elapsed) }
+    if (elapsed >= route.duration * 1000 - 2 * MINUTE_MS && !offOf(car.off)) return finish(`El viaje llegó a ${to.properties.name}.`)
+    draw()
+    page.lead(ahead())
+  }
+
+  function finish(words = '') {
+    stop?.()
+    stop = car = null
+    signal = words
+    setAwake(false)
+    page.mark(null)
+    if (trip) draw()
+  }
+
+  /** The road that the car would do while the storms can be seen. */
+  function ahead() {
+    const { route, points } = trip
+    const now = Date.now()
+    const near = points.filter(({ at }) => at >= now && at <= now + 60 * MINUTE_MS)
+    return [[car.lon, car.lat], ...(near.length ? roadBetween(route, near[0], near.at(-1)) : [])]
+  }
+
+  /** What is being followed, in a line, and what to do when it is not. */
+  function followed(now) {
+    const text = !car ? signal
+      : [now - car.at > SILENT_MS ? `Sin señal de GPS desde las ${hourOf(car.at)}: los horarios son estimados.` : `Posición de las ${hourOf(car.at)}.`, storms.kind !== 'lost' && offOf(car.off)].filter(Boolean).join(' ')
+    const button = Object.assign(element('button', stop ? 'Dejar de seguir' : 'Seguir el viaje con el GPS'), { type: 'button', className: stop ? '' : 'primary' })
+    button.addEventListener('click', () => (stop ? finish() : start()))
+    const note = element('p', [text, stop && 'Yunque avisa solo mientras está abierto en la pantalla, que queda encendida.'].filter(Boolean).join(' '))
+    note.className = 'credits'
+    return [button, stop && page.loudButton(), note.textContent && note]
+  }
+
   /** What can be seen of the road is solid, what is still too far in time is dashed, and the dangers go over it. */
-  function linesOf(storms, now) {
+  function linesOf(now) {
     const { route, points } = trip
     const end = points.at(-1)
     const start = points.find(({ at }) => at >= now) ?? end
@@ -106,7 +172,7 @@ export function tripPanel(page) {
   function alertBoxes(now) {
     if (!onWay.length) return [element('p', page.alertsNote() ?? 'Sin alertas del SMN por tormentas en el camino, a la hora de pasar.')]
     const worst = onWay.toSorted((a, b) => WORST.indexOf(b.alert.level) - WORST.indexOf(a.alert.level) || a.from.at - b.from.at)
-    const boxes = worst.slice(0, MOST_ALERTS).map((one) => page.riskBox(one.alert, `${stretchOf(one, now).join(', ')}.`))
+    const boxes = worst.slice(0, MOST_ALERTS).map((one) => page.riskBox(one.alert, `${stretchOf(one, now, kmOf()).join(', ')}.`))
     const more = onWay.length - boxes.length
     return [...boxes, more > 0 && element('p', more === 1 ? 'Hay otra alerta en el camino.' : `Hay otras ${more} alertas en el camino.`)]
   }
@@ -117,6 +183,7 @@ export function tripPanel(page) {
     $('trip-ask').hidden = Boolean(trip)
     if (!trip || !data) {
       onWay = []
+      storms = null
       level = ''
       page.draw(collection([]))
       page.changed()
@@ -124,10 +191,11 @@ export function tripPanel(page) {
     }
     const now = Date.now()
     const { from, to, route, points } = trip
-    const storms = stormsOnWay(data, points, now)
-    onWay = alertsOnWay(page.alerts(), points, now)
+    storms = stormsOnWay(data, points, now, car?.off)
+    const lost = storms.kind === 'lost'
+    onWay = lost ? [] : alertsOnWay(page.alerts(), points, now)
     level = storms.kind === 'meet' ? 'red' : WORST.findLast((one) => onWay.some(({ alert }) => alert.level === one)) ?? ''
-    page.draw(collection(linesOf(storms, now)))
+    page.draw(collection(linesOf(now)))
     page.changed()
 
     const where = element('p', nameOf())
@@ -135,6 +203,8 @@ export function tripPanel(page) {
     const change = Object.assign(element('button', 'Cambiar'), { type: 'button', ariaLabel: 'Cambiar el viaje' })
     change.addEventListener('click', () => {
       trip = null
+      finish()
+      $('trip-help').textContent = PRIVATE
       draw()
       $('trip-from').focus()
     })
@@ -143,21 +213,26 @@ export function tripPanel(page) {
     const list = element('ul')
     list.className = 'rows'
     list.append(...storms.stretches.map((stretch) => {
-      const [hours, kms] = stretchOf(stretch, now)
+      const [hours, kms] = stretchOf(stretch, now, kmOf())
       return row({ sign: icon('warning'), title: hours, aside: kms, lines: [capital(placeOf(page.towns(), stretch.from.lat, stretch.from.lon) ?? 'ver en el mapa')], open: () => page.go(roadBetween(route, stretch.from, stretch.to)) })
     }))
     const see = Object.assign(element('button', 'Ver la ruta en el mapa'), { type: 'button' })
-    see.addEventListener('click', () => page.go(route.geometry.coordinates))
+    see.addEventListener('click', () => page.go(car ? ahead() : route.geometry.coordinates, Boolean(car)))
     const end = points.at(-1).at
     const far = ['clear', 'meet'].includes(storms.kind) && end > storms.until
-    const length = element('p', `${lengthOf(route)}. ${end < now ? 'Llegada' : 'Llegada cerca de'} las ${hourOf(end)}.`)
+    const left = car && { duration: route.duration - car.elapsed / 1000, distance: (points.at(-1).km - kmOf()) * 1000 }
+    const length = element('p', `${left ? 'Faltan ' : ''}${lengthOf(left ?? route)}. ${end < now ? 'Llegada' : 'Llegada cerca de'} las ${hourOf(end)}.`)
     const answer = [
-      where, element('h2', title), storms.stretches.length ? list : null, element('p', text), see,
+      where, element('h2', title), storms.stretches.length ? list : null, element('p', text), ...followed(now), see,
       far && element('p', `Lo que sigue después de las ${hourOf(storms.until)} todavía no se puede ver: es la parte punteada.`),
-      length, ...alertBoxes(now), page.credits(tripOddsOf(storms, now)),
+      ...(lost ? [] : [length, ...alertBoxes(now)]), page.credits(tripOddsOf(storms, now)),
     ].filter(Boolean)
+    $('trip-answer').ariaLive = stop ? 'off' : 'polite' // the alarm is what has to be read aloud on the way
     if ($('trip-answer').innerHTML !== answer.map((part) => part.outerHTML).join('')) $('trip-answer').replaceChildren(...answer)
   }
+
+  /** The kilometre of the road where the car is, or null if it is not followed. */
+  const kmOf = () => (car ? (trip.points.findLast(({ at }) => at <= Date.now()) ?? trip.points[0]).km : null)
 
   const nameOf = () => (trip ? `${trip.from.properties.name} a ${trip.to.properties.name}` : null)
 
@@ -178,5 +253,13 @@ export function tripPanel(page) {
   })
   $('trip-help').textContent = PRIVATE
 
-  return { draw, propose, name: nameOf, level: () => level, areas: () => onWay.flatMap(({ alert, areas }) => areas.map((ring) => ({ ring, level: alert.level }))) }
+  /** The alarm of the way, with what shows its place on the map. */
+  function alarm(now) {
+    if (!car || !storms) return null
+    const found = tripAlarmOf(storms, onWay, now, kmOf())
+    const { from, to } = found?.stretch ?? {}
+    return found && { ...found, see: () => page.go(roadBetween(trip.route, from, to)) }
+  }
+
+  return { draw, propose, alarm, isFollowing: () => Boolean(stop), name: nameOf, level: () => level, areas: () => onWay.flatMap(({ alert, areas }) => areas.map((ring) => ({ ring, level: alert.level }))) }
 }

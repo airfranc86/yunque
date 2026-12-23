@@ -258,12 +258,12 @@ main { position: relative; flex: 1; min-height: 0; }
 .maplibregl-popup:has(.risk-text) { pointer-events: auto; z-index: 3; }
 .risk-text { display: grid; gap: 0.25rem; padding-right: 1.5rem; line-height: 1.4; }
 .maplibregl-popup-close-button { width: 2.25rem; height: 2.25rem; min-height: 0; border: 0; background: none; font-size: 1.25rem; }
-#locate, #loud { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; }
+#locate, .loud { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; }
 #town #locate + label { margin-top: 0.8rem; }
 #watch { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
-#loud svg { color: var(--move); }
-#loud[aria-pressed='true'] { --face: var(--move); border-color: transparent; color: var(--on-move); font-weight: 700; }
-#loud[aria-pressed='true'] svg { color: inherit; }
+#town .loud svg { color: var(--move); }
+#town .loud[aria-pressed='true'] { --face: var(--move); border-color: transparent; color: var(--on-move); font-weight: 700; }
+#town .loud[aria-pressed='true'] svg { color: inherit; }
 .pin.here svg { width: 1.75rem; height: 1.75rem; color: var(--move); }
 
 /* The alarm: over everything of the map until it is closed. */

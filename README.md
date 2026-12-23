@@ -190,6 +190,26 @@ Measured with 25,080 invented trips (209 images of the same five nights, 60 to 6
   often (67 and 61% instead of 71). So the hours are the ones of the arrow.
 - The trips were straight lines, not roads, and all of them on nights with storms.
 
+### Following it
+
+With the GPS (`placeOn` in `site/trip.js`), the car is put on the closest place of the road and the trip is told again from
+there, each kilometre or each minute. Its place is not sent or stored; the servers of the map only see which part of it is
+looked at. If it gets lost the car goes on with the pace of the road. The alarm is the one of the location: red in the
+stretch and until 40 minutes after the image, orange later. A very short term notice of the SMN on the way is red too.
+The page has to be open on the screen, which it keeps on.
+
+Measured with 6,120 invented trips followed for their whole length over the same nights, 21,979 hours of driving, with
+images that arrive 17 minutes late:
+
+| | |
+|---|---|
+| Meetings that began on the way | 2,110 |
+| With an alarm still up when they began | 38% |
+| With 10 minutes or more of it | 29% |
+| With 20 minutes or more | 20% |
+| Alarms, one in 9 hours of driving | 2,414 |
+| Alarms with lightning near the car within the hour | 79% |
+
 ## Alerts and the alarm
 
 The storm alerts are those of the SMN, the Argentine weather service, from its public CAP feed (`yunque/alerts.py`). Yunque

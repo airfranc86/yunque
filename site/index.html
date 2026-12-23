@@ -131,7 +131,7 @@
           <div id="town-side">
           <div id="town-answer" aria-live="polite" tabindex="-1" hidden></div>
           <div id="watch" hidden>
-            <button id="loud" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-bell" /></svg><span>Avisar con sonido</span></button>
+            <button id="loud" class="loud" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-bell" /></svg><span>Avisar con sonido</span></button>
             <p id="loud-help" class="credits">Yunque avisa solo mientras está abierto en la pantalla. Con el teléfono bloqueado o en otra aplicación, no.</p>
           </div>
           <div id="town-ask">
@@ -146,7 +146,7 @@
       </details>
       <div id="map"></div>
 
-      <!-- Only for the place of the person, see alarmOf in risk.js. -->
+      <!-- Only for where the person is, see alarmOf in risk.js, or goes, see tripAlarmOf in trip.js. -->
       <section id="alarm" role="alert" hidden>
         <svg class="sign" viewBox="0 0 120 108" aria-hidden="true">
           <path class="wave" d="M60 12 108 96H12Z" /><path class="wave" d="M60 12 108 96H12Z" />
@@ -224,7 +224,7 @@
               <li><svg class="east" aria-hidden="true"><use href="#i-arrow" /></svg><span><b>Flecha.</b> Hacia dónde iría en 60 minutos si la celda sigue como venía. Sin flecha, la celda es nueva o casi no se mueve. Más tenue, no tiene rayos detectados.</span></li>
               <li><svg class="rings" viewBox="0 0 40 24" aria-hidden="true"><circle cx="10" cy="12" r="6" /><circle cx="28" cy="12" r="10" /></svg><span><b>Círculos.</b> Dónde estaría ese punto a los 30 y a los 60 minutos de la imagen. En una noche de prueba, 8 de cada 10 puntos que se pudieron seguir cayeron dentro, pero a los 60 minutos cerca de la mitad ya no se pudo seguir. La celda ocupa más que el círculo.</span></li>
               <li><svg class="port risk-key" aria-hidden="true"><use href="#i-warning" /></svg><span><b>Triángulo.</b> Una zona con alerta por tormentas del SMN, vigente o para las próximas 24 horas, con su color: amarilla, naranja o roja. Al tocarlo se ven su horario, sus peligros y su contorno. De lejos no entran todos.</span></li>
-              <li><svg class="port" aria-hidden="true"><use href="#i-pin" /></svg><span><b>Marca.</b> La localidad elegida en "Mi ciudad", o la ubicación de este equipo.</span></li>
+              <li><svg class="port" aria-hidden="true"><use href="#i-pin" /></svg><span><b>Marca.</b> La localidad elegida en "Mi ciudad", la ubicación de este equipo o el auto que se sigue.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-car" /></svg><span><b>Línea de la ruta.</b> En rojo, donde hay riesgo de cruzarse con una tormenta. Llena, hasta donde se puede ver. Punteada, lo que queda más adelante y todavía no se sabe.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-plane" /></svg><span><b>Avión.</b> Un aeropuerto debajo de una celda o a 30 km o menos de su borde. Al tocarlo se lee su reporte y su pronóstico.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-storm" /></svg><span><b>Nube con rayo.</b> Un aeropuerto que espera tormentas en las próximas 12 horas, aunque todavía no haya ninguna.</span></li>
@@ -272,6 +272,8 @@
                 <dd>Con la ubicación activada, Yunque avisa en rojo si hay una tormenta con rayos a 15 km o menos, si va hacia ahí y llegaría hasta 40 minutos después de la imagen, o si el SMN da un aviso a muy corto plazo para ese lugar. En naranja, si llegaría entre 41 y 60 minutos después. La imagen llega entre 12 y 22 minutos tarde, así que el aviso se adelanta media hora como mucho. Que no avise no quiere decir que no haya peligro. La ubicación no sale de este equipo ni se guarda.</dd>
                 <dt>Mi ruta</dt>
                 <dd>Yunque calcula dónde estaría el auto cada dos minutos y mira si a esa hora habría un núcleo activo a menos de 15 km, con más margen cuanto más lejos en el tiempo. Solo se puede ver hasta una hora después de la imagen: unos 40 minutos de viaje. Más allá muestra las alertas del SMN que rigen a la hora de pasar por cada lugar. Se probó con 25.080 viajes inventados en cinco noches de diciembre de 2026. Cuando avisó de una tormenta más adelante, hubo rayos cerca del auto 7 de cada 10 veces. Cuando no vio ninguna, los hubo 8 de cada 100. De los cruces que todavía no habían empezado solo anticipó 1 de cada 3. El tiempo de viaje es sin paradas ni tránsito. El origen y el destino se envían al servicio que calcula el recorrido, y el viaje no se guarda.</dd>
+                <dt>Seguir el viaje</dt>
+                <dd>Con el GPS, Yunque pone el auto en el punto más cercano del camino y rehace los horarios cada kilómetro o cada minuto. Avisa en rojo si hay una tormenta con rayos en ese tramo o si el auto la encontraría hasta 40 minutos después de la imagen, y en naranja si sería más tarde. Se probó con 6.120 viajes inventados en las mismas cinco noches. Después de 8 de cada 10 avisos hubo rayos cerca del auto dentro de la hora. Pero solo 4 de cada 10 cruces empezaron con un aviso ya dado, y 3 de cada 10 con uno de 10 minutos antes o más. Que no avise no quiere decir que no haya peligro. Hace falta tener Yunque abierto en la pantalla y conexión: sin señal de GPS sigue con la velocidad prevista, y sin datos nuevos lo dice. La posición no se envía ni se guarda. Los servidores del mapa solo saben qué zona se está mirando.</dd>
                 <dt>Reportes de los aeropuertos</dt>
                 <dd>La ficha de una celda solo muestra los que están a 15 minutos o menos de la imagen. Un giro del viento puede tener otras causas, como un frente frío.</dd>
                 <dt>Niebla y poca visibilidad</dt>

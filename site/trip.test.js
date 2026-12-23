@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { destination } from './geo.js'
-import { alertsOnWay, departureOf, lengthOf, pointsOf, roadBetween, stormsOnWay, stretchOf, tripOddsOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, departureOf, lengthOf, offOf, placeOn, pointsOf, roadBetween, stormsOnWay, stretchOf, tripAlarmOf, tripOddsOf, wordsOfTrip } from './trip.js'
 
 const IMAGE = '2026-12-23T20:00:00Z'
 const NOW = Date.parse('2026-12-23T20:15:00Z') // 17:15 in Argentina
@@ -118,4 +118,60 @@ test('how often the answer was right goes only with the answers that look ahead'
   assert.match(tripOddsOf(stormsOnWay(sky([cell(place(5))]), points, NOW), NOW), /9 de cada 10/)
   assert.match(tripOddsOf(stormsOnWay(sky([]), points, NOW), NOW), /8 de cada 100/)
   assert.equal(tripOddsOf({ kind: 'late', stretches: [] }, NOW), null)
+})
+
+test('a car that is followed is in the closest place of the road, with the time that it takes until there', () => {
+  const [lon, lat] = destination(place(103).lat, place(103).lon, 0, 0.8) // 800 m to the side of the kilometre 103
+  const { off, elapsed } = placeOn(route, { lat, lon })
+  assert.ok(Math.abs(off - 0.8) < 0.05)
+  assert.ok(Math.abs(elapsed - 103 * 0.6 * MIN) < MIN)
+  const now = pointsOf(route, NOW - elapsed).findLast((point) => point.at <= NOW)
+  assert.ok(Math.abs(now.km - 103) < 4) // two minutes of road
+  assert.equal(placeOn(route, place(-30)).elapsed, 0) // it has not reached the road yet
+  assert.equal(placeOn(route, place(900)).elapsed, 4 * 3600 * 1000)
+})
+
+test('the place counts with the slow way out of a city', () => {
+  const slow = { ...route, legs: [{ annotation: { duration: [3600, ...Array(39).fill(3 * 3600 / 39)] } }] }
+  assert.ok(Math.abs(placeOn(slow, place(10)).elapsed - 60 * MIN) < MIN)
+})
+
+test('a car far from the road is told, and from too far nothing is said of the road', () => {
+  assert.equal(offOf(1.4), null)
+  assert.match(offOf(12.3), /^El auto está a 12 km de esta ruta/)
+  const lost = stormsOnWay(sky([cell(place(5))]), points, NOW, 45)
+  assert.deepEqual([lost.kind, lost.stretches], ['lost', []])
+  assert.match(wordsOfTrip(lost, points, NOW).join(' '), /lejos de esta ruta.*45 km.*Cambiar/)
+  assert.equal(tripOddsOf(lost, NOW), null)
+  assert.equal(stormsOnWay(sky([cell(place(5))]), points, NOW, 12).kind, 'meet')
+})
+
+test('on the way, a danger tells how long and how far it is, and does not pretend to be exact', () => {
+  const [stretch] = stormsOnWay(sky([cell(place(50))]), points, NOW).stretches
+  assert.match(stretchOf(stretch, NOW, 0).join(' '), /^En unos (15|20) min, hasta las 17:\d\d a unos (25|30|35) km$/)
+  assert.match(stretchOf({ ...stretch, from: points[0] }, NOW, 0).join(' '), /^Desde ahora hasta las 17:\d\d \d+ km más$/)
+  assert.equal(stretchOf({ from: points[90], to: points[105] }, NOW, 20).join(' '), 'Entre las 20:15 y las 20:45 a unos 280 km') // hours, not 180 minutes
+})
+
+test('the alarm of a trip gets louder as the storm gets closer', () => {
+  const alarm = (km, onWay = []) => tripAlarmOf(stormsOnWay(sky([cell(place(km))]), points, NOW), onWay, NOW, 0)
+  const [here, near, far] = [alarm(5), alarm(40), alarm(85)]
+  assert.deepEqual([here, near, far].map(({ rank, level }) => [rank, level]), [[3, 'red'], [2, 'red'], [1, 'orange']])
+  assert.equal(here.title, 'Tormenta con rayos en este tramo')
+  assert.match(near.title, /^Tormenta con rayos en unos 1[05] min, a unos \d+ km$/)
+  assert.match(near.text, /techado/)
+  assert.ok(far.stretch.from.km > 40)
+  assert.equal(tripAlarmOf(stormsOnWay(sky([]), points, NOW), [], NOW, 0), null)
+  assert.equal(tripAlarmOf(stormsOnWay(sky([], null), points, NOW), [], NOW, 0), null)
+})
+
+test('a very short term notice of the SMN on the way is an alarm too, and a usual alert only adds its dangers', () => {
+  const wide = (a, b) => { const [w, e] = [place(a).lon, place(b).lon]; return [[[w, -33], [e, -33], [e, -31], [w, -31], [w, -33]]] }
+  const alert = (a, b, more) => ({ short: false, level: 'yellow', from_utc: '2026-12-23T20:00:00Z', to_utc: '2026-12-24T03:00:00Z', text: 'Habrá granizo.', areas: wide(a, b), ...more })
+  const alarm = (cells, ...alerts) => tripAlarmOf(stormsOnWay(sky(cells), points, NOW), alertsOnWay({ alerts }, points, NOW), NOW, 0)
+  assert.equal(alarm([], alert(0, 300)), null)
+  assert.match(alarm([cell(place(40))], alert(0, 300)).text, /El SMN nombra granizo/)
+  assert.doesNotMatch(alarm([cell(place(40))], alert(200, 300)).text, /granizo/)
+  assert.equal(alarm([], alert(0, 60, { short: true })).title, 'Aviso del SMN por tormenta en este tramo')
+  assert.deepEqual([alarm([], alert(50, 90, { short: true })).rank, alarm([], alert(300, 350, { short: true }))], [2, null])
 })

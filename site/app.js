@@ -5,7 +5,7 @@ import { mapStyle, RISK, THEMES, unlisted } from './mapstyle.js'
 import { alarmOf, alertsAt, hazardsOf, isSilenced, middleOf, titleOf, toCome, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
 import { tripPanel } from './trip-panel.js'
-import { follow, mayFollow, ring, setLoud, unfollow } from './watch.js'
+import { follow, mayFollow, ring, setLoud } from './watch.js'
 
 const DATA = 'data/'
 const LOST = 'Esta celda ya no se distingue: pudo unirse a otra, dividirse, deshacerse o irse al mar.'
@@ -52,11 +52,15 @@ let sheet = null // the text of the alert that was touched
 let towns = null
 let town = null // the one that the person chose, from `towns`
 let pin = null // its mark on the map
+let unfollow = () => {} // stops the reading of the place of the device
+let carMark = null
+let led = false // the map goes with the car that is followed, until the person moves it
 let mode = 'town' // what the panel of the top shows: a town or a trip
 let alerts = null // those of the SMN
 let risk = null // the alert that was touched
 let closed = null // the alarm that the person closed: how bad it was, and when
 let rung = null // the last one that sounded, in the same way
+let seeAlarm = null // shows on the map what the alarm is about
 let moved = false // the map is where the person left it, and only they move it
 let lost = null // the title of the storm that was on the card and is no longer in the latest image
 let fromList = false // the card was opened from the list, and closing it goes back there
@@ -404,7 +408,8 @@ function goTo(points, maxZoom, options = {}) {
   const aside = $('town').open && panel.offsetWidth < clientWidth / 2 ? panel.offsetLeft + panel.offsetWidth : 0
   const asking = $('town').open && !aside && under < clientHeight - 160 // on a phone the panel leaves no map to move
   // On a short map the card needs the room more than the margin of the top.
-  const above = asking ? under : clientHeight < 500 ? 12 : 76
+  const { hidden: calm, offsetTop: over, offsetHeight: tall, offsetWidth: wide } = $('alarm')
+  const above = !calm && wide > clientWidth / 2 && over + tall < clientHeight - 160 ? over + tall + PIN_PX : asking ? under : clientHeight < 500 ? 12 : 76
   const padding = { top: above, right: beside ? 64 : 110, // the time of the arrow hangs to its side
     // A tall card never takes all the height: without room left, the map would not move at all.
     bottom: beside ? 40 : Math.min(clientHeight - top + 8, clientHeight - above - 24), left: Math.max(aside, beside ? left + width : 0) + 32 }
@@ -446,6 +451,7 @@ function toLatest() {
 function openCell(cell, also) {
   selected = cell.id
   airport = lost = null
+  led = false
   forgetHint()
   toLatest()
   openCard()
@@ -533,9 +539,9 @@ function drawTown() {
     mark.ariaHidden = 'true'
   }
   drawButton()
-  if (!town || !data) return drawAlarm(null)
+  drawAlarm()
+  if (!town || !data) return
   const outlook = outlookOf(data, placeOfTown(), Date.now())
-  drawAlarm(outlook)
   const [title, text] = wordsOf(outlook, town.properties.name, data.image_utc, Date.now())
   const from = element('p', ['Es una estimación, no una alerta.', oddsOf(outlook), ''].filter((part) => part !== null).join(' '))
   from.className = 'credits'
@@ -587,11 +593,9 @@ function nearestTown() {
 
 /** Keeps a town, on this device only, or forgets it. */
 function chooseTown(next) {
-  if (town?.properties.here && !next?.properties.here) {
-    unfollow()
-    toggleLoud(false)
-  }
+  if (town?.properties.here && !next?.properties.here) unfollow()
   town = next
+  hush()
   keep(TOWN_KEY, town?.properties.here ? HERE : town ? idOf(town) : '')
   pin?.remove()
   pin = null
@@ -692,22 +696,60 @@ const trip = tripPanel({
     return text
   },
   draw: (lines) => ready && map.getSource('trip').setData(lines),
-  go(points) {
+  loudButton() {
+    const button = $('loud').cloneNode(true)
+    button.removeAttribute('id')
+    button.addEventListener('click', () => toggleLoud(button.ariaPressed !== 'true'))
+    return button
+  },
+  mark(place) {
+    if (!place) {
+      carMark?.remove()
+      carMark = null
+      led = false
+      return
+    }
+    if (!ready) return
+    if (!carMark) {
+      const mark = element('div')
+      mark.className = 'pin here'
+      mark.ariaHidden = 'true'
+      mark.append(icon('car'))
+      carMark = new Marker({ element: mark }).setLngLat(place).addTo(map)
+      led = true
+    }
+    carMark.setLngLat(place)
+  },
+  lead: (points) => led && goTo(points, TRIP_ZOOM),
+  go(points, lead = false) {
     if (!$('card').hidden) closeCard()
     toLatest()
     if (PHONE.matches && !$('trip-answer').hidden && $('trip-answer').contains(document.activeElement)) $('town').open = false
     goTo(points, TRIP_ZOOM)
+    led = lead
   },
   changed() {
+    hush()
     drawButton()
+    drawAlarm()
     drawRisks()
   },
 })
 
-/** The triangle that calls the person to take shelter. Only for the place of the device, and only with data of now. */
-function drawAlarm(outlook) {
+/** The alarm of the place of the device, or null. */
+function alarmHere(now) {
+  if (!town?.properties.here || !data) return null
+  const outlook = outlookOf(data, placeOfTown(), now)
+  const { cell } = outlook
+  const found = alarmOf({ outlook, alerts: alertsAt(alerts, placeOfTown(), now), name: town.properties.name, utc: data.image_utc, now })
+  return found && { ...found, see: cell && (() => openCell(cell, [town.geometry.coordinates])) }
+}
+
+/** The triangle that calls the person to take shelter. Only for where the device is or goes, and only with data of now. */
+function drawAlarm() {
   const now = Date.now()
-  const alarm = town?.properties.here && outlook ? alarmOf({ outlook, alerts: alertsAt(alerts, placeOfTown(), now), name: town.properties.name, utc: data.image_utc, now }) : null
+  const [alarm = null] = [alarmHere(now), trip.alarm(now)].filter(Boolean).toSorted((a, b) => b.rank - a.rank)
+  seeAlarm = alarm?.see
   if (!alarm) closed = rung = null // a core that comes and goes calls again: better than missing the next one
   const show = Boolean(alarm) && !isSilenced(alarm, closed, now)
   $('town').dataset.alarm = alarm?.level ?? ''
@@ -715,7 +757,7 @@ function drawAlarm(outlook) {
     $('alarm').dataset.level = alarm.level
     if ($('alarm-title').textContent !== alarm.title) $('alarm-title').textContent = alarm.title
     if ($('alarm-text').textContent !== alarm.text) $('alarm-text').textContent = alarm.text
-    $('alarm-see').hidden = !outlook.cell
+    $('alarm-see').hidden = !alarm.see
   }
   $('alarm').hidden = !show
   if (!show || (rung && alarm.rank <= rung.rank && now - rung.at < RING_MS)) return
@@ -726,7 +768,8 @@ function drawAlarm(outlook) {
 /** Follows the device. The first place opens the panel, unless it is only the page that starts again. */
 function followMe(quiet = false) {
   if (!quiet) $('town-help').textContent = 'Buscando la ubicación…'
-  follow(({ lat, lon }) => {
+  unfollow()
+  unfollow = follow(({ lat, lon }) => {
     const place = { geometry: { coordinates: [lon, lat] }, properties: { name: 'tu ubicación', here: true } }
     if (town?.properties.here) {
       if (distance(lat, lon, placeOfTown().lat, placeOfTown().lon) < MOVED_KM) return
@@ -743,9 +786,16 @@ function followMe(quiet = false) {
   })
 }
 
+/** Without a place to watch there is nothing to call for. */
+function hush() {
+  if ($('loud').ariaPressed === 'true' && !town?.properties.here && !trip.isFollowing()) toggleLoud(false)
+}
+
 async function toggleLoud(on) {
-  $('loud').ariaPressed = String(on)
-  $('loud').lastElementChild.textContent = on ? 'Aviso con sonido activado' : 'Avisar con sonido'
+  for (const button of document.querySelectorAll('.loud')) {
+    button.ariaPressed = String(on)
+    button.lastElementChild.textContent = on ? 'Aviso con sonido activado' : 'Avisar con sonido'
+  }
   try {
     await setLoud(on)
     if (on) ring(1) // so that the person knows how it sounds
@@ -1022,7 +1072,10 @@ function start() {
   map.touchZoomRotate.disableRotation()
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
   map.addControl(countryControl, 'top-right')
-  map.on('movestart', ({ originalEvent }) => { moved ||= Boolean(originalEvent) })
+  map.on('movestart', ({ originalEvent }) => {
+    moved ||= Boolean(originalEvent)
+    led &&= !originalEvent
+  })
   map.addControl(new AttributionControl({ compact: true, customAttribution: ['NOAA GOES-19', '<a href="mailto:yunque.tormentas@gmail.com">Contacto</a>'] }), 'bottom-right')
   // The sources stay behind their button after a moment, so that they do not cover the cities.
   setTimeout(foldSources, CREDITS_MS)
@@ -1190,10 +1243,10 @@ $('alarm-close').addEventListener('click', () => {
   drawTown()
 })
 $('alarm-see').addEventListener('click', () => {
-  const { cell } = outlookOf(data, placeOfTown(), Date.now())
+  const see = seeAlarm
   $('alarm-close').click()
   $('town').open = false
-  if (cell) openCell(cell, [town.geometry.coordinates])
+  see?.()
 })
 addEventListener('resize', drawNotice)
 drawFound()

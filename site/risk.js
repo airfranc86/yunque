@@ -9,7 +9,7 @@ const LIST = new Intl.ListFormat('es')
 const COLOURS = { yellow: 'amarilla', orange: 'naranja', red: 'roja' }
 const ORDER = Object.keys(COLOURS)
 
-const SURE = 40 // minutes: up to here 7 of 10 storms arrived, and later only half, see the README
+export const SURE = 40 // minutes: up to here 7 of 10 storms arrived, and later only half, see the README
 const QUIET_MS = 3600 * 1000
 const SHELTER = 'Buscar refugio en un edificio, una casa o un vehículo cerrado.' // the advice of the SMN
 

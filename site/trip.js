@@ -1,7 +1,7 @@
 /** A trip by road: where the car is at each time and what it could meet there. No DOM here. */
 
 import { ageOf, cellAt, clock, distance, isInside } from './geo.js'
-import { hazardsOf, toCome } from './risk.js'
+import { hazardsOf, SURE, toCome } from './risk.js'
 import { middle, reaches, SOUTH } from './town.js'
 
 const MIN = 60 * 1000
@@ -10,6 +10,9 @@ const EVERY = 2 * MIN // between two places of the car: some 3 km
 const HORIZON = 60 // minutes after the image: later, half of the storms cannot be followed
 const LEAVING = 5 * MIN // the person may still be at home
 const JOIN = 10 * MIN // two dangers this close are one
+const DEGREE_KM = 111.2
+const OFF_KM = 2 // from here on the car is not on the road
+const LOST_KM = 20 // and from here on what happens on the road says nothing about it
 
 /** The next or the last time that the clock of Argentina shows this hour, whichever makes sense: up to 6 hours ago. */
 export function departureOf(hour, now) {
@@ -37,6 +40,23 @@ export function pointsOf({ geometry: { coordinates: line }, duration, distance: 
   return points
 }
 
+/** The place of the road closest to the car: how many km away, and the ms that the road takes until there. */
+export function placeOn({ geometry: { coordinates: line }, duration, legs: [{ annotation }] }, { lat, lon }) {
+  // ponytail: a road that passes twice by the same place counts as its first pass; use the last place too if it ever matters.
+  const flat = Math.cos((lat * Math.PI) / 180)
+  const flatten = ([x, y]) => [(x - lon) * flat, y - lat]
+  const best = line.slice(1).reduce((found, next, i) => {
+    const [[ax, ay], [bx, by]] = [flatten(line[i]), flatten(next)]
+    const [dx, dy] = [bx - ax, by - ay]
+    const part = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)))
+    const off = Math.hypot(ax + dx * part, ay + dy * part)
+    return off < found.off ? { off, i, part } : found
+  }, { off: Infinity })
+  const seconds = totals(annotation.duration)
+  const at = seconds[best.i] + (seconds[best.i + 1] - seconds[best.i]) * best.part
+  return { off: best.off * DEGREE_KM, elapsed: (at / (seconds.at(-1) || 1)) * duration * 1000 }
+}
+
 /** What has been added up before each value of a list, and at the end. */
 function totals(values) {
   let sum = 0
@@ -55,14 +75,15 @@ function stretchesOf(points) {
   }, [])
 }
 
-/** The storms with lightning that the car could meet, as far as the latest image lets see. */
-export function stormsOnWay({ image_utc: utc, cells, frames }, points, now) {
+/** The storms with lightning that the car could meet, as far as the latest image lets see. `off` are the km from a car that is followed to the road. */
+export function stormsOnWay({ image_utc: utc, cells, frames }, points, now, off = 0) {
   const image = Date.parse(utc)
   const until = image + HORIZON * MIN
   const { cores } = frames.at(-1)
   const ahead = points.filter(({ at }) => at >= now - EVERY)
   const seen = ahead.filter(({ at }) => at <= until)
-  const say = (kind, stretches = []) => ({ kind, stretches, until, utc, arrives: points.at(-1).at })
+  const say = (kind, stretches = []) => ({ kind, stretches, until, utc, off, arrives: points.at(-1).at })
+  if (off > LOST_KM) return say('lost')
   if (!ahead.length) return say('over')
   if (ageOf(utc, now).expired) return say('late')
   if (!cores) return say('blind')
@@ -100,9 +121,10 @@ export function alertsOnWay(found, points, now) {
 export const hourOf = (time) => clock(new Date(time).toISOString())
 
 /** The answer in words: the title, and what to expect from it. */
-export function wordsOfTrip({ kind, until, utc, arrives }, points, now) {
+export function wordsOfTrip({ kind, until, utc, off, arrives }, points, now) {
   const [{ at: departs }] = points
   return {
+    lost: () => ['El auto está lejos de esta ruta', `Está a ${Math.round(off)} km. Si va por otro camino, conviene calcularla de nuevo con "Cambiar".`],
     over: () => ['Ese viaje ya terminó', 'Se puede cambiar la hora de salida.'],
     late: () => ['No se puede decir con datos atrasados', `La última imagen es de las ${clock(utc)}.`],
     blind: () => ['No se puede decir sin datos de rayos', 'La última imagen llegó sin ellos. Suele durar unos minutos.'],
@@ -113,15 +135,45 @@ export function wordsOfTrip({ kind, until, utc, arrives }, points, now) {
   }[kind]()
 }
 
-/** Where and when a danger is, from the point of view of the trip. */
-export const stretchOf = ({ from, to }, now) => [
-  from.at <= now + EVERY ? `Desde ahora hasta las ${hourOf(to.at)}` : `Entre las ${hourOf(from.at)} y las ${hourOf(to.at)}`,
-  `km ${Math.round(from.km)} a ${Math.round(to.km)}`,
-]
+/** The storms are not known better than this: 5, 10, 15… */
+const about = (value) => Math.max(5, Math.round(value / 5) * 5)
+
+/** Where and when a danger is: on the road or, with the kilometre of a car that is followed, from it. */
+export function stretchOf({ from, to }, now, km = null) {
+  const until = `hasta las ${hourOf(to.at)}`
+  const begun = from.at <= now + EVERY
+  const hours = begun ? `Desde ahora ${until}` : `Entre las ${hourOf(from.at)} y las ${hourOf(to.at)}`
+  if (km === null) return [hours, `km ${Math.round(from.km)} a ${Math.round(to.km)}`]
+  if (begun) return [hours, `${Math.round(to.km - km)} km más`]
+  const minutes = (from.at - now) / MIN
+  return [minutes > HORIZON ? hours : `En unos ${about(minutes)} min, ${until}`, `a unos ${about(from.km - km)} km`]
+}
+
+/** What to say of a car that is this far from the road, or null. */
+export const offOf = (km) => (km <= OFF_KM ? null : `El auto está a ${Math.round(km)} km de esta ruta. Los horarios cuentan desde su punto más cercano.`)
+
+/** The alarm of a car that is followed, as alarmOf in risk.js, with the stretch that it is about. Or null. */
+export function tripAlarmOf({ kind, stretches, utc }, onWay, now, km) {
+  const notice = onWay.find(({ alert, from }) => alert.short && from.at <= now + HORIZON * MIN)
+  const rankOf = ({ from, alert }) => (from.at <= now + 2 * EVERY ? 3 : alert || from.at - Date.parse(utc) <= SURE * MIN ? 2 : 1)
+  const calls = [
+    ...(kind === 'meet' ? [{ stretch: stretches[0], what: 'Tormenta con rayos', rank: rankOf(stretches[0]) }] : []),
+    ...(notice ? [{ stretch: notice, what: 'Aviso del SMN por tormenta', rank: rankOf(notice) }] : []),
+  ]
+  if (!calls.length) return null
+  const { stretch, what, rank } = calls.reduce((worst, one) => (one.rank > worst.rank ? one : worst))
+  const { from, to } = stretch
+  const named = hazardsOf(onWay.filter((one) => one.from.at <= to.at && one.to.at >= from.at).map(({ alert }) => alert.text).join(' '))
+  const text = [`Se saldría de ese tramo cerca de las ${hourOf(to.at)}.`, named && `El SMN nombra ${named}.`, rank > 1 ? 'Conviene esperar en un lugar techado.' : 'Conviene seguirla de cerca.']
+  return {
+    level: rank > 1 ? 'red' : 'orange', rank, stretch, text: text.filter(Boolean).join(' '),
+    title: rank === 3 ? `${what} en este tramo` : `${what} en unos ${about((from.at - now) / MIN)} min, a unos ${about(from.km - km)} km`,
+  }
+}
 
 /** `404 km, unas 4 h 10 min sin paradas`. */
 export function lengthOf({ duration, distance: metres }) {
-  const minutes = Math.round(duration / 300) * 5
+  const minutes = Math.max(5, Math.round(duration / 300) * 5)
   const [h, m] = [Math.floor(minutes / 60), minutes % 60]
   return `${Math.round(metres / 1000).toLocaleString('es-AR')} km, ${h ? 'unas' : 'unos'} ${[h && `${h} h`, (m || !h) && `${m} min`].filter(Boolean).join(' ')} sin paradas`
 }
