@@ -210,9 +210,13 @@ nav { display: flex; gap: 0.5rem; }
 .sheet {
   position: absolute; right: var(--edge); bottom: calc(100% + 0.6rem); width: min(30rem, calc(100% - 2 * var(--edge)));
   max-height: min(34rem, 62vh); /* FIX: respaldo sin dvh */
-  max-height: min(34rem, 62dvh); overflow: auto; overscroll-behavior: contain; padding: 1rem 1.1rem 1.1rem;
+  max-height: min(34rem, 62dvh); overflow: auto; overscroll-behavior: contain; padding: 0 1.1rem 1.1rem;
 }
 .sheet > * + * { margin-top: 0.7rem; }
+/* The way out stays on top while the panel scrolls. */
+.sheet-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-right: -0.7rem; padding: 0.4rem 0 0.2rem; background: var(--panel); }
+.sheet-close { flex: none; width: 44px; }
+.sheet-close svg { display: block; margin: auto; }
 .sheet details > summary + * { margin-top: 0.7rem; }
 .sheet h3 { margin-top: 1.4rem; }
 .sheet h3 + p { margin-top: 0.25rem; }
@@ -227,7 +231,8 @@ nav { display: flex; gap: 0.5rem; }
 .maplibregl-ctrl-group { overflow: hidden; border: 1px solid var(--line); border-radius: var(--control); background: var(--panel); }
 .maplibregl-ctrl-group:not(:empty) { box-shadow: none; }
 .maplibregl-ctrl-group button { --face: var(--panel); width: 44px; height: 44px; border: 0; border-radius: 0; background: var(--face); }
-.maplibregl-ctrl-group button:focus-visible { outline-offset: -3px; box-shadow: none; }
+.maplibregl-ctrl-group button:focus-visible { outline: 2px solid var(--move); outline-offset: -3px; box-shadow: none; }
+.maplibregl-map .maplibregl-canvas:focus-visible { outline: 2px solid var(--move); outline-offset: -2px; }
 .maplibregl-ctrl-group svg { display: block; width: 1.1rem; height: 1.1rem; margin: auto; }
 .maplibregl-ctrl-group button + button { border-top: 1px solid var(--line); }
 .maplibregl-ctrl button .maplibregl-ctrl-icon, .maplibregl-ctrl-attrib-button { filter: invert(var(--invert)); }
@@ -262,7 +267,10 @@ nav { display: flex; gap: 0.5rem; }
   .track { order: 3; flex-basis: 100%; }
   #time { min-width: 0; line-height: 1.25; text-align: right; } /* two lines, so that the map keeps its size while it plays */
   #time b { display: block; margin: 0; }
-  .sheet { max-height: 56vh; max-height: 56dvh; padding: 0.9rem 0.8rem; }
+  /* A strip of map stays above an open panel: touching it closes the panel. */
+  .sheet { max-height: 56vh; max-height: max(15rem, calc(100dvh - 25rem)); padding: 0 0.8rem 0.9rem; }
+  /* The card takes the lower part of the map, so the notice goes to the very top. */
+  main:has(#card:not([hidden])) #notice { top: 8px; right: var(--edge); z-index: 4; max-width: none; font-size: var(--small); line-height: 1.35; }
   #card { right: var(--edge); bottom: 0.75rem; width: auto; max-height: 56%; }
 }
 /* FIX: teléfonos angostos (iPhone SE 1.ª gen, Android con letra grande). A 320 px la marca de 232 px,

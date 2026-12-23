@@ -4,6 +4,7 @@ import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, 
 import { mapStyle, THEMES, unlisted } from './mapstyle.js'
 
 const DATA = 'data/'
+const LOST = 'Esta celda ya no se distingue: pudo unirse a otra, dividirse o deshacerse.'
 const NO_AIRPORTS = 'No se pudieron leer los reportes de los aeropuertos.'
 const REFRESH_MS = 2 * 60 * 1000
 const FRAME_MS = 450
@@ -32,6 +33,9 @@ let marks = [] // the points on the map that can be touched
 let popup = null
 let towns = null
 let moved = false // the map is where the person left it, and only they move it
+let lost = null // the title of the storm that was on the card and is no longer in the latest image
+let fromList = false // the card was opened from the list, and closing it goes back there
+let noSky = false // the satellite picture failed
 let timer = null
 let loading = null // the playback that waits for its images
 let growing = 0
@@ -121,6 +125,10 @@ function drawStatus() {
     $(level).replaceChildren(bold(count), `${LEVELS[level]}${count === 1 ? '' : 's'}`)
   }
   const age = ageOf(data.image_utc, Date.now())
+  // Read aloud when the image changes or gets old, not every time its age does.
+  const news = `${data.image_utc} ${age.stale}`
+  $('status').ariaLive = $('status').dataset.news === news ? 'off' : 'polite'
+  $('status').dataset.news = news
   $('status').replaceChildren(bold(clock(data.image_utc)), element('span', 'imagen de '), `${age.text}${age.stale ? ', atrasada' : ''}`)
   $('status').classList.toggle('stale', age.stale)
   if (age.expired !== expired) {
@@ -136,7 +144,8 @@ function drawStatus() {
 function drawNotice() {
   let text = ''
   if (noMap) text = 'Este navegador no puede mostrar el mapa (falta WebGL). Las celdas están en "Lista de celdas".'
-  else if (expired) text = `Datos atrasados: la última imagen es de las ${clock(data.image_utc)}, ${ageOf(data.image_utc, Date.now()).text}. Las flechas se ocultan hasta que llegue una nueva.`
+  else if (expired) text = `Datos atrasados: la última imagen es de las ${clock(data.image_utc)}. Las flechas se ocultan hasta que llegue una nueva.`
+  else if (noSky) text = 'No se pudo cargar la imagen del satélite. Las celdas y sus flechas se muestran igual.'
   else if (noBaseMap) text = 'No se pudo cargar el mapa de fondo. Las celdas y sus flechas se muestran igual.'
   if ($('notice').textContent !== text) $('notice').textContent = text
   $('notice').hidden = !text
@@ -246,20 +255,21 @@ function drawCard() {
   const port = data && airportOf(airport)
   if (!cell) selected = null
   if (!port) airport = null
-  const short = !port && (isPlaying() || !isLatest())
+  const gone = !cell && !port && lost
+  const short = !port && !gone && (isPlaying() || !isLatest())
   const hadFocus = $('card').contains(document.activeElement)
-  $('card').hidden = !cell && !port
+  $('card').hidden = !cell && !port && !gone
   drawHint()
   if ($('card').hidden) return
   const [title, ...lines] = cell ? describe(cell, expired) : []
-  $('card-title').textContent = port ? `${port.name} (${port.code})` : title
-  const text = port ? airportText(port) : short ? [] : [`Su tope ${expired ? 'estaba' : 'está'} ${place(cell)}`, flashesOf(cell, expired), ...lines].map((line) => element('p', line))
+  $('card-title').textContent = port ? `${port.name} (${port.code})` : gone || title
+  const text = port ? airportText(port) : gone ? [element('p', LOST)] : short ? [] : [`Su tope ${expired ? 'estaba' : 'está'} ${place(cell)}`, flashesOf(cell, expired), ...lines].map((line) => element('p', line))
   // Announced only when it changes, not with every image of the playback.
   if ($('card-text').textContent !== text.map((part) => part.textContent).join('')) $('card-text').replaceChildren(...text)
-  $('card-more').replaceChildren(...(port ? [originals(port)] : short ? [] : [...airportsOf(cell), cellTable(cell)]))
+  $('card-more').replaceChildren(...(port ? [originals(port)] : short || gone ? [] : [...airportsOf(cell), cellTable(cell)]))
   $('card-then').hidden = !short
   $('card-then').textContent = short ? thenOf(cell, data.frames[shown].utc) : ''
-  $('card-play').hidden = Boolean(port) || cell.track.length < 2
+  $('card-play').hidden = Boolean(port || gone) || cell.track.length < 2
   $('card-latest').hidden = !short
   $('card-back').hidden = !port || !cell
   // The button that was just used may be gone.
@@ -273,10 +283,12 @@ function openCard() {
 }
 
 function closeCard() {
-  selected = airport = null
+  selected = airport = lost = null
   drawCard()
   if (ready) paintChosen()
-  map?.getCanvas().focus()
+  if (fromList) document.querySelector('nav summary').focus()
+  else map?.getCanvas().focus()
+  fromList = false
 }
 
 /** Moves the map to some places, in the part of it that the card leaves free. */
@@ -284,7 +296,8 @@ function goTo(points, maxZoom, options = {}) {
   if (!ready) return
   const { offsetWidth: width, offsetHeight: height, offsetLeft: left } = $('card')
   const beside = width < map.getContainer().clientWidth / 2
-  const padding = { top: 76, right: 64, bottom: beside ? 40 : height + 32, left: beside ? left + width + 32 : 32 }
+  const padding = { top: 76, right: beside ? 64 : 110, // the time of the arrow hangs to its side
+    bottom: beside ? 40 : height + 32, left: beside ? left + width + 32 : 32 }
   const [lons, lats] = [0, 1].map((i) => points.map((point) => point[i]))
   map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom, ...options })
 }
@@ -300,7 +313,7 @@ function openOnStorms() {
 }
 
 function showCountry() {
-  selected = airport = null
+  selected = airport = lost = null
   drawCard()
   paintChosen()
   map.fitBounds(COUNTRY, { padding: 10 })
@@ -320,10 +333,11 @@ function toLatest() {
 /** Opens a storm: its card, its route, and its arrow and circles growing again. */
 function openCell(cell) {
   selected = cell.id
-  airport = null
+  airport = lost = null
   forgetHint()
   toLatest()
   openCard()
+  $('card').focus()
   if (!ready) return
   paintChosen()
   if (!ageOf(data.image_utc, Date.now()).expired) growProjections(cell.id)
@@ -332,6 +346,7 @@ function openCell(cell) {
 
 function openAirport(a) {
   toLatest()
+  lost = null
   airport = a.code
   openCard()
   goTo([[a.lon, a.lat]], Math.max(NEAR_ZOOM, map?.getZoom() ?? 0))
@@ -342,7 +357,7 @@ function openFromList(open) {
   $('list').closest('details').open = false
   selected = null
   open()
-  $('card').focus()
+  fromList = true
 }
 
 function listItem(cell) {
@@ -407,7 +422,9 @@ async function play(from) {
   playButtons('play', 'Cargando…')
   drawCard()
   const frames = data.frames.map(({ url }) => Object.assign(new Image(), { src: DATA + url }))
-  await Promise.allSettled(frames.map((frame) => frame.decode()))
+  let done = 0
+  const count = () => loading === turn && playButtons('play', `Cargando ${++done} de ${frames.length}`)
+  await Promise.allSettled(frames.map((frame) => frame.decode().finally(count)))
   if (loading !== turn) return // stopped while loading
   playButtons('pause', 'Pausar')
   let rest = 0
@@ -436,6 +453,8 @@ async function refresh() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const next = await response.json()
     if (data?.image_utc === next.image_utc) return drawStatus()
+    const open = data && cellOf(selected)
+    if (open && !airport && !next.cells.some(({ id }) => id === open.id)) lost = describe(open, expired)[0]
     const follow = !data || isLatest()
     const previous = data?.frames[shown].utc
     data = next
@@ -453,6 +472,7 @@ async function refresh() {
     console.warn('Data unavailable', error)
     if (data) drawStatus()
     else {
+      $('status').ariaLive = 'polite'
       $('status').textContent = 'No se pudieron cargar los datos. Se vuelve a intentar en 2 minutos.'
       $('status').classList.add('stale')
     }
@@ -612,9 +632,18 @@ function start() {
   })
   map.on('error', ({ error, sourceId }) => {
     console.warn('Map error', sourceId, error)
-    if (sourceId === 'sky') refresh() // a newer publication may have removed the picture
+    if (sourceId === 'sky') {
+      noSky = true
+      if (!timer) drawNotice() // one missing image of the playback would make the notice flash
+      refresh() // a newer publication may have removed the picture
+    }
     if (hasBaseMap || sourceId !== 'base') return
     noBaseMap = true
+    drawNotice()
+  })
+  map.on('data', ({ sourceId, sourceDataType }) => {
+    if (!noSky || sourceId !== 'sky' || sourceDataType !== 'metadata') return
+    noSky = false
     drawNotice()
   })
   map.once('style.load', () => {
@@ -642,6 +671,10 @@ function listenToCells() {
   map.on('click', (event) => {
     const hit = touched(event)
     hover(null)
+    fromList = false
+    const panel = document.querySelector('nav > details[open]')
+    if (panel) panel.open = false
+    if (panel && !hit) return // a tap that only puts the panel away keeps the card
     if (hit?.airport) openAirport(hit.airport)
     else if (hit) openCell(hit.cell)
     else if (!$('card').hidden) closeCard()
@@ -691,10 +724,14 @@ $('card-latest').addEventListener('click', () => {
   toLatest()
   $('card').focus()
 })
-$('card-back').addEventListener('click', () => {
-  openCell(cellOf(selected))
-  $('card').focus()
-})
+$('card-back').addEventListener('click', () => openCell(cellOf(selected)))
+for (const button of document.querySelectorAll('.sheet-close')) {
+  button.addEventListener('click', () => {
+    const panel = button.closest('details')
+    panel.open = false
+    panel.querySelector('summary').focus()
+  })
+}
 $('slider').addEventListener('input', (event) => {
   stop()
   show(Number(event.target.value))
@@ -708,6 +745,10 @@ document.addEventListener('keydown', ({ key }) => {
   open.querySelector('summary').focus()
 })
 refresh()
-setInterval(() => document.hidden || refresh(), REFRESH_MS)
+setInterval(() => {
+  if (document.hidden) return
+  if (noSky) map.getSource('sky').updateImage({ url: DATA + data.frames[shown].url })
+  refresh()
+}, REFRESH_MS)
 loadTowns()
 document.addEventListener('visibilitychange', () => document.hidden || refresh())

@@ -21,6 +21,7 @@
     <meta property="og:image:alt" content="Celdas de tormenta sobre el centro de Argentina, cada una con una flecha que marca su rumbo" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="vendor/b612-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="modulepreload" href="vendor/maplibre-gl.mjs" />
     <link rel="stylesheet" href="vendor/maplibre-gl.css" />
     <link rel="stylesheet" href="style.css" />
   </head>
@@ -112,7 +113,10 @@
         <details name="panel">
           <summary>Lista de celdas<svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
           <div class="sheet panel">
-            <h2>Celdas en la última imagen</h2>
+            <div class="sheet-head">
+              <h2>Celdas en la última imagen</h2>
+              <button type="button" class="bare sheet-close" aria-label="Cerrar" title="Cerrar"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
+            </div>
             <p id="quiet" class="credits" hidden></p>
             <ul id="list" class="rows"><li>Todavía no hay datos.</li></ul>
             <p id="outside" class="credits" hidden></p>
@@ -122,7 +126,10 @@
         <details name="panel">
           <summary>Cómo leer el mapa<svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
           <div class="sheet panel">
-            <h2>Cómo leer el mapa</h2>
+            <div class="sheet-head">
+              <h2>Cómo leer el mapa</h2>
+              <button type="button" class="bare sheet-close" aria-label="Cerrar" title="Cerrar"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
+            </div>
             <p>Cada celda es una zona de nube muy fría. Cuanto más frío el tope, más alta la nube: el color va del naranja al blanco. En gris, nubes menos frías.</p>
             <dl>
               <dt>Punto</dt>
