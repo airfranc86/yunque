@@ -1239,6 +1239,7 @@ document.addEventListener('keydown', ({ key }) => {
 })
 document.querySelectorAll('.sheet, #card .body').forEach(pointToMore)
 $('town').addEventListener('toggle', () => {
+  if ($('town').open) foldSources() // they would cover the end of the panel
   if ($('town').open && mode === 'town' && !town) $('town-search').focus()
 })
 for (const choice of document.querySelectorAll('input[name="mode"]')) choice.addEventListener('change', () => setMode(choice.value))
