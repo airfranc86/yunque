@@ -30,7 +30,7 @@ const LARGE = ['any', ['==', ['get', 'capital'], 1], ['>=', ['get', 'people'], 2
 /** Size of the name of a large city, a medium one and a small one. */
 const bySize = (large, medium, small) => ['case', LARGE, large, ['>=', ['get', 'people'], 50000], medium, small]
 /** Fewer names from afar, so that they do not cover the storms. From zoom 7 on, all of them that fit. */
-const PEOPLE_BY_ZOOM = ['step', ['zoom'], 290000, 5, 90000, 6, 15000, 7, 0]
+const PEOPLE_BY_ZOOM = ['step', ['zoom'], 150000, 5, 50000, 6, 8000, 7, 0]
 
 const isPlace = isClass('city', 'town', 'village')
 /** Places of the base map that are not in our list of cities, which are mostly villages. */
@@ -112,18 +112,18 @@ export function mapStyle(theme) {
       names('peak', 'mountain_peak', { minzoom: 9, filter: ['has', 'ele'] },
         { 'text-field': ['concat', NAME, '\n', ['get', 'ele'], ' m'], 'text-size': 11 }, { 'text-color': c.region }),
       // `unlisted` narrows this down when the list of cities arrives.
-      names('village', 'place', { minzoom: 8, filter: isPlace }, { ...besidePoint, 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 11, 10, 13] }),
+      names('village', 'place', { minzoom: 8, filter: isPlace }, { ...besidePoint, 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 12, 10, 14] }),
       // The base map leaves out even capitals of provinces from afar, so the cities come from a list of our own.
       {
         id: 'city', type: 'symbol', source: 'cities',
         filter: ['any', ['==', ['get', 'capital'], 1], ['>=', ['get', 'people'], PEOPLE_BY_ZOOM]],
         layout: {
-          'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-max-width': 8,
-          'text-size': ['interpolate', ['linear'], ['zoom'], 4, bySize(12.5, 11.5, 10.5), 10, bySize(20, 16, 13)],
+          'text-field': ['get', 'name'], 'text-font': ['case', LARGE, ['literal', ['Noto Sans Bold']], ['literal', ['Noto Sans Regular']]], 'text-max-width': 8,
+          'text-size': ['interpolate', ['linear'], ['zoom'], 4, bySize(14, 13, 12), 10, bySize(21, 17, 14.5)],
           'symbol-sort-key': ['-', ['+', ['get', 'people'], ['*', 5e6, ['get', 'capital']]]],
           ...besidePoint,
         },
-        paint: { 'text-color': c.label, 'text-halo-color': c.halo, 'text-halo-width': 1.6 },
+        paint: { 'text-color': c.label, 'text-halo-color': c.halo, 'text-halo-width': 2 },
       },
       {
         id: 'arrow-head', type: 'symbol', source: 'arrows', filter: isShape('Point'),

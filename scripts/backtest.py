@@ -53,7 +53,7 @@ def follow(images: list[goes.Image]) -> list[tracks.State]:
 
 
 def evaluate(states: list[tracks.State], minutes: int) -> Result:
-    later = {s.utc: {t.id: t.cell for t in s.tracks} for s in states}
+    later = {s.utc: {t.id: t.points[-1].peak for t in s.tracks} for s in states}
     errors, still, lost = [], [], 0
     for state in states:
         future = later.get(state.utc + timedelta(minutes=minutes))
@@ -66,10 +66,10 @@ def evaluate(states: list[tracks.State], minutes: int) -> Result:
             if real is None:
                 lost += 1
                 continue
-            here = track.cell
-            lat, lon = tracks.move(here.lat, here.lon, track.bearing_deg, track.speed_kmh * minutes / 60)
-            errors.append(tracks.distance_km(lat, lon, real.lat, real.lon))
-            still.append(tracks.distance_km(here.lat, here.lon, real.lat, real.lon))
+            here = track.points[-1].peak
+            lat, lon = tracks.move(*here, track.bearing_deg, track.speed_kmh * minutes / 60)
+            errors.append(tracks.distance_km(lat, lon, *real))
+            still.append(tracks.distance_km(*here, *real))
     if not errors:
         return Result(minutes, 0, lost, float("nan"), float("nan"), float("nan"))
     p50, p80 = np.percentile(errors, [50, 80])

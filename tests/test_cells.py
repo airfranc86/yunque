@@ -63,3 +63,15 @@ def test_a_storm_outside_the_map_area_is_not_a_cell():
     img = image([(-31.0, -64.5, 6, -65)])
     shifted = goes.Image(img.utc, img.top_c, img.y, img.x + 0.04)
     assert cells.detect(shifted) == []
+
+
+def test_the_top_is_the_coldest_place_of_the_cell_and_not_its_centre():
+    (found,) = cells.detect(image([(-31.4, -64.2, 40, -60), (-31.0, -64.6, 6, -80)]))
+    assert found.peaks[0] == pytest.approx((-31.0, -64.6), abs=0.03)
+    assert found.lat == pytest.approx(-31.4, abs=0.03)
+
+
+def test_tops_almost_as_cold_as_the_coldest_come_after_it():
+    blobs = [(-31.4, -64.2, 40, -60), (-31.0, -64.6, 6, -80), (-31.8, -63.8, 6, -79), (-31.0, -63.8, 6, -70)]
+    (found,) = cells.detect(image(blobs))
+    assert [tuple(round(v, 1) for v in p) for p in found.peaks] == [(-31.0, -64.6), (-31.8, -63.8)]

@@ -20,8 +20,8 @@ log = logging.getLogger("yunque")
 FRAMES = 12
 LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publishes late
 
-# 80th percentile of the error measured by scripts/backtest.py (see README): 21.0 and 37.2 km.
-MARGINS_KM = {"30": 22, "60": 38}
+# 80th percentile of the error measured by scripts/backtest.py (see README): 30.5 and 49.3 km.
+MARGINS_KM = {"30": 31, "60": 50}
 
 SITE = Path(__file__).parent.parent / "site"
 FRAME_URL = re.compile(r"frames/\d{8}T\d{4}Z\.webp")

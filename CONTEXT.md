@@ -1,0 +1,28 @@
+# Yunque
+
+A public map of the storm cells over Argentina and where each one is heading. The page speaks Spanish; the Spanish word shown on it follows each term.
+
+## Language
+
+**Cell** (celda):
+An area of very cold cloud top, followed from one image to the next. It is not proof of a storm: some have no lightning and may have no rain.
+_Avoid_: Storm, cloud
+
+**Top** (tope):
+The highest and coldest place of a cell. It is the point on the map, and the arrow starts there.
+_Avoid_: Centre
+
+**Flash** (rayo):
+Any lightning seen by the satellite, whether it reaches the ground or stays inside the cloud. The satellite cannot tell them apart.
+_Avoid_: Strike, relámpago, descarga
+
+**No flashes detected** (sin rayos detectados):
+The satellite saw no flash in a cell in the 10 minutes before its image. The cell stays on the map, dimmed, because the satellite misses some flashes.
+_Avoid_: No lightning, not a storm
+
+**Flash trend** (en aumento, estable, en baja):
+How the flashes of a cell in the 10 minutes before its image compare with the 10 minutes before those.
+_Avoid_: Lightning jump, alert
+
+**Flashes outside the cells** (rayos fuera de las celdas):
+Flashes more than 20 km away from every cell. They can belong to storms that are just being born.

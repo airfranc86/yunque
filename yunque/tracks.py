@@ -1,7 +1,7 @@
 """Follows each cell from one image to the next: direction, speed and trend."""
 
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import pairwise
 from statistics import median
@@ -24,6 +24,7 @@ class Point:
     lat: float
     lon: float
     top_c: float
+    peak: tuple[float, float]  # the highest top, which is the point on the map
 
 
 @dataclass(frozen=True)
@@ -112,10 +113,20 @@ def _velocity(points: tuple[Point, ...]) -> tuple[float, float]:
     return math.hypot(e, n), math.degrees(math.atan2(e, n)) % 360
 
 
+def _point(cell: Cell, utc: datetime, expected: tuple[float, float] | None = None) -> Point:
+    """The coldest top; in a cell already followed, the one nearest to where its top should be by now."""
+    peaks = cell.peaks or ((cell.lat, cell.lon),)
+    peak = min(peaks, key=lambda p: distance_km(*expected, *p)) if expected else peaks[0]
+    return Point(utc, cell.lat, cell.lon, cell.top_c, peak)
+
+
 def _continue(track: Track, cell: Cell, utc: datetime) -> Track:
-    points = tuple(p for p in track.points if utc - p.utc <= KEEP) + (
-        Point(utc, cell.lat, cell.lon, cell.top_c),
-    )
+    last, expected = track.points[-1], track.points[-1].peak
+    if track.speed_kmh is not None:
+        expected = move(
+            *expected, track.bearing_deg, track.speed_kmh * ((utc - last.utc) / timedelta(hours=1))
+        )
+    points = tuple(p for p in track.points if utc - p.utc <= KEEP) + (_point(cell, utc, expected),)
     first = next(p for p in points if utc - p.utc <= TREND_WINDOW or p is points[-2])
     speed, bearing = _velocity(tuple(p for p in points if utc - p.utc <= SPEED_WINDOW))
     return Track(
@@ -140,7 +151,7 @@ def update(state: State, found: list[Cell], utc: datetime) -> State:
         if i in matches:
             tracks.append(_continue(matches[i], cell, utc))
         else:
-            tracks.append(Track(f"c{next_id:04d}", cell, (Point(utc, cell.lat, cell.lon, cell.top_c),)))
+            tracks.append(Track(f"c{next_id:04d}", cell, (_point(cell, utc),)))
             next_id += 1
     return State(utc, next_id, tuple(tracks))
 
@@ -156,23 +167,35 @@ def to_json(state: State) -> dict:
         "cells": [
             {
                 "id": t.id,
-                **asdict(t.cell),
+                "level": t.cell.level,
+                "lat": t.points[-1].peak[0],
+                "lon": t.points[-1].peak[1],
+                "area_km2": t.cell.area_km2,
+                "top_c": t.cell.top_c,
                 "trend": t.trend,
                 "bearing_deg": t.bearing_deg,
                 "speed_kmh": t.speed_kmh,
-                "track": [[iso(p.utc), p.lat, p.lon, p.top_c] for p in t.points],
+                # The highest top, its temperature and the centre of the cell.
+                "track": [[iso(p.utc), *p.peak, p.top_c, p.lat, p.lon] for p in t.points],
             }
             for t in state.tracks
         ],
     }
 
 
+def _points(track: list) -> tuple[Point, ...]:
+    return tuple(
+        Point(datetime.fromisoformat(utc), lat, lon, top, (peak_lat, peak_lon))
+        for utc, peak_lat, peak_lon, top, lat, lon in track
+    )
+
+
 def from_json(data: dict) -> State:
     tracks = tuple(
         Track(
             id=c["id"],
-            cell=Cell(c["level"], c["lat"], c["lon"], c["area_km2"], c["top_c"]),
-            points=tuple(Point(datetime.fromisoformat(u), lat, lon, top) for u, lat, lon, top in c["track"]),
+            cell=Cell(c["level"], *c["track"][-1][4:], c["area_km2"], c["top_c"]),
+            points=_points(c["track"]),
             speed_kmh=c["speed_kmh"],
             bearing_deg=c["bearing_deg"],
             trend=c["trend"],

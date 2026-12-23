@@ -96,3 +96,22 @@ def test_a_merge_that_moves_the_centre_does_not_turn_the_arrow():
     (moving,) = state.tracks
     assert moving.bearing_deg == pytest.approx(90, abs=3)
     assert moving.speed_kmh == pytest.approx(57.2, abs=3)
+
+
+def two_tops(lon, first, second):
+    return Cell("intense", -31, lon, 50000, -80, peaks=((-31 + first, lon), (-31 + second, lon)))
+
+
+def test_the_point_stays_on_the_same_top_while_another_is_almost_as_cold():
+    # A large storm has several towers: the coldest one changes from image to image without any real movement.
+    state = follow((0, [two_tops(-64, 0.5, -0.5)]), (10, [two_tops(-63.9, -0.5, 0.5)]))
+    assert [p.peak for p in state.tracks[0].points] == [(-30.5, -64), (-30.5, -63.9)]
+    assert state.tracks[0].bearing_deg == pytest.approx(90, abs=0.5)
+
+
+def test_the_published_position_is_the_top():
+    state = follow((0, [two_tops(-64, 0.5, -0.5)]))
+    (published,) = tracks.to_json(state)["cells"]
+    assert (published["lat"], published["lon"]) == (-30.5, -64)
+    assert "peaks" not in published
+    assert tracks.from_json(tracks.to_json(state)).tracks[0].points == state.tracks[0].points

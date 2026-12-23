@@ -46,10 +46,10 @@ uv run python -m scripts.backtest --from 2026-12-22T21:00Z --to 2026-12-23T01:00
 
 | Ahead | Compared | Lost | Median error | 80% of errors under | Same, if cells stood still |
 |---|---|---|---|---|---|
-| 30 min | 226 | 168 | 10.5 km | 21.0 km | 48.2 km |
-| 60 min | 144 | 208 | 18.4 km | 37.2 km | 88.3 km |
+| 30 min | 226 | 168 | 13.0 km | 30.5 km | 55.7 km |
+| 60 min | 144 | 208 | 26.1 km | 49.3 km | 74.0 km |
 
-The circles on the page use the 80% column, rounded up (22 and 38 km). Read these numbers with care:
+The circles on the page use the 80% column, rounded up (31 and 50 km). Read these numbers with care:
 
 - "Lost" are cells that merged, split, faded or changed identity before the time was up. They have no error to measure,
   so the table only speaks for the cells that could be followed.
@@ -60,8 +60,10 @@ The circles on the page use the 80% column, rounded up (22 and 38 km). Read thes
 
 ## Known limits
 
-- The arrow leaves from the centre of the cold cloud, not from the rain. On 2026-12-22 the coldest part of the Córdoba
-  storm passed north of the city while the centre of its cloud stayed to the south.
+- The point is the highest top of the cell, not the place of the rain. A large storm can have several tops: the point
+  stays on the same one while it is among the coldest (3 °C), and jumps when another one wins.
+- The speed comes from the centre of the cell, which is steadier than its top: around the centre 80% of the errors were
+  under 21 and 37 km, but the centre of a large storm can be far from its strongest part.
 - Merging cells move the centre without real movement. The speed is the median of the steps of the last hour, so one jump
   does not turn the arrow once the cell is in four images. Newer cells and several jumps in a row still can.
 - The page stops at zoom 10: the satellite pixels are 2 km wide, so a closer view would only show a blur.

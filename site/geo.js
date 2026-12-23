@@ -74,7 +74,7 @@ export function before(utc, latest) {
   return minutes === 0 ? 'la última' : `${duration(minutes)} antes`
 }
 
-/** Estimated centre and margin at each time. `part` (0 to 1) shortens both while the arrow is being drawn. */
+/** Estimated place of the top and its margin at each time. `part` (0 to 1) shortens both while the arrow is being drawn. */
 export function reach(cell, margins, part = 1) {
   return [30, 60].map((min) => ({
     min,

@@ -154,7 +154,7 @@ function select(id) {
   const [title, ...lines] = describe(cell, expired)
   const rows = [['Tope de la nube', degrees(cell.top_c)]]
   if (isMoving(cell) && !expired) {
-    for (const min of [30, 60]) rows.push([`Centro a las ${clock(data.image_utc, min)}`, `margen de ${data.margins_km[min]} km`])
+    for (const min of [30, 60]) rows.push([`Tope a las ${clock(data.image_utc, min)}`, `margen de ${data.margins_km[min]} km`])
   }
   const details = element('dl')
   details.append(...rows.flatMap(([term, value]) => [element('dt', term), element('dd', value)]))
