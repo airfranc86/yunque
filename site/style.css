@@ -302,8 +302,9 @@ main { position: relative; flex: 1; min-height: 0; }
 /* Beside the button of the sources, in the strip that no card covers. With the edge of the names of the map. */
 #seal { position: absolute; z-index: 1; right: calc(3rem + env(safe-area-inset-right)); bottom: 0.7rem; pointer-events: none; font-size: 0.75rem; -webkit-text-stroke: 4px var(--ground); paint-order: stroke fill; }
 
+/* Above the sources while they are open. */
 #hint {
-  position: absolute; z-index: 2; bottom: 1rem; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 0.6rem;
+  position: absolute; z-index: 2; bottom: 3.5rem; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 0.6rem;
   width: max-content; max-width: calc(100% - 2 * var(--edge)); padding: 0.6rem 0.9rem; pointer-events: none;
 }
 #hint svg { flex: none; width: 1.25rem; height: 1.25rem; color: var(--move); }
@@ -455,7 +456,7 @@ nav { display: flex; gap: 0.5rem; }
   /* A strip of map stays above an open panel: touching it closes the panel. */
   .sheet { max-height: 56vh; max-height: max(15rem, calc(100dvh - 16.75rem)); --inside: 0.8rem; --under: 0.9rem; }
   #town > summary { padding: 0 0.6rem; font-size: var(--small); }
-  #hint { bottom: 4.5rem; } /* above the sources while they are open */
+  #hint { bottom: 4.5rem; } /* there the sources take three lines */
   #alarm { gap: 0.6rem 0.8rem; }
   .sign { width: 4.25rem; height: 3.85rem; }
   #notice { right: calc(var(--button) + 20px); max-width: none; font-size: var(--small); line-height: 1.35; }
@@ -489,7 +490,6 @@ nav { display: flex; gap: 0.5rem; }
   #status b { display: inline; margin-right: 0.45rem; font-size: 1.125rem; line-height: 1.25; }
   .trial { margin: 0; font-size: 0.75rem; line-height: 1.25; }
   .sheet { max-height: 70dvh; }
-  #hint { bottom: 3.5rem; } /* above the sources while they are open */
   #notice { top: 10px; left: auto; right: calc(var(--button) + 26px); max-width: calc(54% - 7rem); } /* the card takes the other side */
   /* At one side, so that the storm stays in view. */
   #card { right: auto; bottom: 0.75rem; width: min(20rem, 46%); max-height: calc(100% - 1.5rem); }
