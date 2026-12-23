@@ -99,3 +99,13 @@ test('the active cores are outlined and never filled, so that the cloud stays in
     assert.ok(ids.indexOf('core') > ids.indexOf('sky') && ids.indexOf('core') < ids.indexOf('arrow-halo'))
   }
 })
+
+test('an alert of the SMN is a triangle over the names and never over a storm, and its area is only a line', () => {
+  for (const theme of Object.keys(THEMES)) {
+    const layers = mapStyle(theme).layers
+    const ids = layers.map(({ id }) => id)
+    assert.ok(ids.indexOf('risk') > ids.indexOf('city') && ids.indexOf('risk') < ids.indexOf('cell-room'))
+    assert.notEqual(layer(theme, 'risk').layout['icon-allow-overlap'], true)
+    assert.equal(layer(theme, 'risk-area').type, 'line')
+  }
+})

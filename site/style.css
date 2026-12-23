@@ -234,6 +234,53 @@ main { position: relative; flex: 1; min-height: 0; }
 .pin { pointer-events: none; }
 .pin svg { display: block; width: 2.25rem; height: 2.25rem; color: var(--ink); stroke: var(--ground); stroke-width: 14; paint-order: stroke fill; }
 
+/* The alerts of the SMN, in its colours. */
+[data-risk='yellow'], .risk[data-level='yellow'] { --risk: #ffd60a; }
+[data-risk='orange'], .risk[data-level='orange'] { --risk: #ff8a1f; }
+[data-risk='red'], .risk[data-level='red'] { --risk: #ff3b30; }
+#town:not([data-risk='']) > summary svg:first-child { color: var(--risk, var(--ink)); }
+[data-theme='relief'] #town:not([data-risk='']) > summary svg:first-child { stroke: #14161a; stroke-width: 12; paint-order: stroke fill; }
+.risk { display: flex; gap: 0.7rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-left: 4px solid var(--risk); border-radius: var(--control); background: var(--raised); font-size: 0.875rem; line-height: 1.4; }
+.risk > svg { flex: none; width: 1.5rem; height: 1.5rem; color: var(--risk); }
+[data-theme='relief'] .risk > svg { stroke: #14161a; stroke-width: 12; paint-order: stroke fill; }
+.risk p { margin-top: 0.15rem; }
+.risk-key { color: #ffd60a !important; }
+[data-theme='relief'] .risk-key { stroke: #14161a; stroke-width: 12; paint-order: stroke fill; }
+.maplibregl-popup:has(.risk-text) { pointer-events: auto; z-index: 3; }
+.risk-text { display: grid; gap: 0.25rem; padding-right: 1.5rem; line-height: 1.4; }
+.maplibregl-popup-close-button { width: 2.25rem; height: 2.25rem; min-height: 0; border: 0; background: none; font-size: 1.25rem; }
+#locate, #loud { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; }
+#town #locate + label { margin-top: 0.8rem; }
+#watch { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+#loud svg { color: var(--move); }
+#loud[aria-pressed='true'] { --face: var(--move); border-color: transparent; color: var(--on-move); font-weight: 700; }
+#loud[aria-pressed='true'] svg { color: inherit; }
+.pin.here svg { width: 1.75rem; height: 1.75rem; color: var(--move); }
+
+/* The alarm: over everything of the map until it is closed. */
+#alarm {
+  --alarm: #b3141d; --on-alarm: #ffffff;
+  position: absolute; z-index: 5; top: 10px; left: 50%; translate: -50% 0; width: min(34rem, calc(100% - 20px)); max-height: calc(100% - 20px); overflow: auto;
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.6rem 1rem; padding: 0.9rem 1rem 1rem;
+  border: 2px solid color-mix(in srgb, var(--alarm), #fff 45%); border-radius: var(--surface); background: var(--alarm); color: var(--on-alarm);
+}
+#alarm[data-level='orange'] { --alarm: #ff8a1f; --on-alarm: #14161a; }
+#alarm h2 { font-size: 1.1875rem; }
+#alarm p { margin-top: 0.3rem; line-height: 1.4; }
+#alarm .fine { font-size: var(--small); }
+#alarm .actions { grid-column: 1 / -1; display: flex; gap: 0.6rem; }
+#alarm .actions button { --face: transparent; flex: 1; border-color: currentColor; color: inherit; }
+#alarm .actions button:last-child { --face: var(--on-alarm); color: var(--alarm); font-weight: 700; }
+#alarm[data-level='orange'] .actions button:last-child { color: #ffffff; }
+#alarm :focus-visible { outline-color: var(--on-alarm); }
+.sign { overflow: visible; width: 5.5rem; height: 5rem; stroke-linejoin: round; }
+.sign path { transform-origin: 60px 68px; }
+.sign .face { fill: #ff3b30; stroke: #ffffff; stroke-width: 7; }
+.sign .bolt { fill: #ffffff; }
+.sign .wave { fill: none; stroke: currentColor; stroke-width: 3; opacity: 0; }
+#alarm[data-level='orange'] .face { fill: #14161a; stroke: #14161a; }
+#alarm[data-level='orange'] .bolt { fill: #ffd60a; }
+
 #copied { position: absolute; z-index: 6; top: 4.5rem; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 2 * var(--edge)); padding: 0.6rem 0.9rem; border-color: var(--move); overflow-wrap: anywhere; }
 #copied:empty { display: none; }
 
@@ -392,6 +439,8 @@ nav { display: flex; gap: 0.5rem; }
   .sheet { max-height: 56vh; max-height: max(15rem, calc(100dvh - 25rem)); --inside: 0.8rem; --under: 0.9rem; }
   #town > summary { padding: 0 0.6rem; font-size: var(--small); }
   #hint { bottom: 4.5rem; } /* above the sources while they are open */
+  #alarm { gap: 0.6rem 0.8rem; }
+  .sign { width: 4.25rem; height: 3.85rem; }
   #notice { right: calc(var(--button) + 20px); max-width: none; font-size: var(--small); line-height: 1.35; }
   /* A tall card leaves no room for it, and says by itself that its data are old. */
   main:has(#card:not([hidden]) #card-full[open]:not([hidden])) #notice { visibility: hidden; }
@@ -486,6 +535,18 @@ nav { display: flex; gap: 0.5rem; }
   .tower { animation-delay: 0.1s; }
   .top { animation-delay: 0.2s; }
 }
+/* It falls into place, beats like a heart, sends waves out and its bolt flashes: only while the alarm is open. */
+@media (prefers-reduced-motion: no-preference) {
+  #alarm { animation: land 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+  .sign .wave { animation: wave 1.8s ease-out infinite; }
+  .sign .wave + .wave { animation-delay: 0.9s; }
+  .sign .face { animation: beat 1.8s ease-in-out infinite; }
+  .sign .bolt { animation: beat 1.8s ease-in-out infinite, flash 1.8s linear infinite; }
+}
+@keyframes land { from { transform: translateY(-120%); } }
+@keyframes wave { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+@keyframes beat { 0%, 30%, 100% { transform: scale(1); } 12% { transform: scale(1.08); } }
+@keyframes flash { 0%, 8%, 14%, 20%, 100% { opacity: 1; } 11%, 17% { opacity: 0.15; } }
 @keyframes spread { from { transform: scaleX(0); } }
 @keyframes rise { from { transform: translateY(50px); } }
 @media (prefers-reduced-motion: reduce) {

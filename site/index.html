@@ -53,6 +53,10 @@
       <symbol id="i-map" viewBox="0 0 256 256"><path d="M231.38,46.54a12,12,0,0,0-10.29-2.18L161.4,59.28l-60-30a12,12,0,0,0-8.28-.91l-64,16A12,12,0,0,0,20,56V200a12,12,0,0,0,14.91,11.64L94.6,196.72l60,30a12,12,0,0,0,8.28.91l64-16A12,12,0,0,0,236,200V56A12,12,0,0,0,231.38,46.54ZM108,59.42l40,20V196.58l-40-20Zm-64,6,40-10V174.63l-40,10ZM212,190.63l-40,10V81.37l40-10Z" /></symbol>
       <symbol id="i-core" viewBox="0 0 40 24"><path d="M7 8c4-6 11-4 16-3s12 2 12 8-6 8-12 7-5-4-10-4S3 14 7 8Z" /></symbol>
       <symbol id="i-pin" viewBox="0 0 256 256"><path d="M128,16a88.1,88.1,0,0,0-88,88c0,75.3,80,132.17,83.41,134.55a8,8,0,0,0,9.18,0C136,236.17,216,179.3,216,104A88.1,88.1,0,0,0,128,16Zm0,56a32,32,0,1,1-32,32A32,32,0,0,1,128,72Z" /></symbol>
+      <symbol id="i-warning" viewBox="0 0 256 256"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z" /></symbol>
+      <symbol id="i-storm" viewBox="0 0 256 256"><path d="M156,168H132.53l-14.4,24H144a8,8,0,0,1,6.86,12.12l-24,40a8,8,0,0,1-13.72-8.24L129.87,208H104a8,8,0,0,1-6.86-12.12L113.87,168h-37C48.12,168,24.2,145.07,24,116.36A52.09,52.09,0,0,1,61.35,66.1a4,4,0,0,1,5,4.78A92.48,92.48,0,0,0,64,87.39,8.14,8.14,0,0,0,71.41,96l.6,0a8.18,8.18,0,0,0,8.08-7.72A76,76,0,1,1,156,168Z" /></symbol>
+      <symbol id="i-here" viewBox="0 0 256 256"><path d="M232,120h-8.34A96.14,96.14,0,0,0,136,32.34V24a8,8,0,0,0-16,0v8.34A96.14,96.14,0,0,0,32.34,120H24a8,8,0,0,0,0,16h8.34A96.14,96.14,0,0,0,120,223.66V232a8,8,0,0,0,16,0v-8.34A96.14,96.14,0,0,0,223.66,136H232a8,8,0,0,0,0-16Zm-32,16h7.6A80.15,80.15,0,0,1,136,207.6V200a8,8,0,0,0-16,0v7.6A80.15,80.15,0,0,1,48.4,136H56a8,8,0,0,0,0-16H48.4A80.15,80.15,0,0,1,120,48.4V56a8,8,0,0,0,16,0V48.4A80.15,80.15,0,0,1,207.6,120H200a8,8,0,0,0,0,16Zm-32-8a40,40,0,1,1-40-40A40,40,0,0,1,168,128Z" /></symbol>
+      <symbol id="i-bell" viewBox="0 0 256 256"><path d="M224,71.1a8,8,0,0,1-10.78-3.42,94.13,94.13,0,0,0-33.46-36.91,8,8,0,1,1,8.54-13.54,111.46,111.46,0,0,1,39.12,43.09A8,8,0,0,1,224,71.1ZM35.71,72a8,8,0,0,0,7.1-4.32A94.13,94.13,0,0,1,76.27,30.77a8,8,0,1,0-8.54-13.54A111.46,111.46,0,0,0,28.61,60.32,8,8,0,0,0,35.71,72Zm186.1,103.94A16,16,0,0,1,208,200H167.2a40,40,0,0,1-78.4,0H48a16,16,0,0,1-13.79-24.06C43.22,160.39,48,138.28,48,112a80,80,0,0,1,160,0C208,138.27,212.78,160.38,221.81,175.94ZM150.62,200H105.38a24,24,0,0,0,45.24,0Z" /></symbol>
       <symbol id="i-dot" viewBox="0 0 256 256"><circle cx="128" cy="128" r="56" /></symbol>
     </svg>
 
@@ -90,7 +94,7 @@
 
       <div class="state">
         <p id="status" role="status">Cargando la última imagen…</p>
-        <p class="trial">Estimaciones en prueba, no alertas. <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">Alertas del SMN</a></p>
+        <p class="trial">Estimaciones en prueba, no alertas. <a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">Alertas del SMN</a></p>
       </div>
     </header>
 
@@ -101,10 +105,15 @@
         <label title="Mapa claro con relieve"><input type="radio" name="theme" value="relief" aria-label="Claro con relieve" /><svg aria-hidden="true"><use href="#i-sun" /></svg></label>
       </fieldset>
       <details id="town" name="panel">
-        <summary><svg aria-hidden="true"><use href="#i-pin" /></svg><span id="town-name">¿Viene a mi ciudad?</span><svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
+        <summary><svg aria-hidden="true"><use id="town-sign" href="#i-pin" /></svg><span id="town-name">¿Viene a mi ciudad?</span><svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
         <div class="panel">
           <div id="town-answer" aria-live="polite" tabindex="-1" hidden></div>
+          <div id="watch" hidden>
+            <button id="loud" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-bell" /></svg><span>Avisar con sonido</span></button>
+            <p id="loud-help" class="credits">Yunque avisa solo mientras está abierto en la pantalla. Con el teléfono bloqueado o en otra aplicación, no.</p>
+          </div>
           <div id="town-ask">
+            <button id="locate" type="button"><svg aria-hidden="true"><use href="#i-here" /></svg>Usar mi ubicación</button>
             <label for="town-search">Buscar una localidad argentina</label>
             <input id="town-search" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" />
             <ul id="town-found" class="rows"></ul>
@@ -114,6 +123,19 @@
       </details>
       <div id="map"></div>
 
+      <!-- Only for the place of the person, see alarmOf in risk.js. -->
+      <section id="alarm" role="alert" hidden>
+        <svg class="sign" viewBox="0 0 120 108" aria-hidden="true">
+          <path class="wave" d="M60 12 108 96H12Z" /><path class="wave" d="M60 12 108 96H12Z" />
+          <path class="face" d="M60 12 108 96H12Z" /><path class="bolt" d="M66 34 46 64H59L53 88 75 56H61Z" />
+        </svg>
+        <div>
+          <h2 id="alarm-title"></h2>
+          <p id="alarm-text"></p>
+          <p class="fine">Estimación de Yunque, no una alerta oficial.</p>
+        </div>
+        <div class="actions"><button id="alarm-see" type="button">Ver la tormenta</button><button id="alarm-close" type="button">Entendido</button></div>
+      </section>
       <p id="notice" class="panel" role="alert" hidden></p>
       <p id="copied" class="panel" role="status"></p>
       <!-- Goes with every screenshot of the map. The header already says it to who does not see it. -->
@@ -178,8 +200,10 @@
               <li><svg class="core" aria-hidden="true"><use href="#i-core" /></svg><span><b>Contorno violeta.</b> Un núcleo activo: la zona donde se concentran los rayos, con un promedio de 8 o más cada 100 km² en 10 minutos. Una nube grande puede tener varios, y un foco chico puede quedar sin contorno. Suele estar en el borde por donde la tormenta crece, que no siempre es la parte más clara de la nube.</span></li>
               <li><svg class="east" aria-hidden="true"><use href="#i-arrow" /></svg><span><b>Flecha.</b> Hacia dónde iría en 60 minutos si la celda sigue como venía. Sin flecha, la celda es nueva o casi no se mueve. Más tenue, no tiene rayos detectados.</span></li>
               <li><svg class="rings" viewBox="0 0 40 24" aria-hidden="true"><circle cx="10" cy="12" r="6" /><circle cx="28" cy="12" r="10" /></svg><span><b>Círculos.</b> Dónde estaría ese punto a los 30 y a los 60 minutos de la imagen. En una noche de prueba, 8 de cada 10 puntos que se pudieron seguir cayeron dentro, pero a los 60 minutos cerca de la mitad ya no se pudo seguir. La celda ocupa más que el círculo.</span></li>
-              <li><svg class="port" aria-hidden="true"><use href="#i-pin" /></svg><span><b>Marca.</b> La localidad elegida en "¿Viene a mi ciudad?".</span></li>
+              <li><svg class="port risk-key" aria-hidden="true"><use href="#i-warning" /></svg><span><b>Triángulo.</b> Una zona con alerta por tormentas del SMN, vigente o para las próximas 24 horas, con su color: amarilla, naranja o roja. Al tocarlo se ven su horario, sus peligros y su contorno. De lejos no entran todos.</span></li>
+              <li><svg class="port" aria-hidden="true"><use href="#i-pin" /></svg><span><b>Marca.</b> La localidad elegida en "¿Viene a mi ciudad?", o la ubicación de este equipo.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-plane" /></svg><span><b>Avión.</b> Un aeropuerto debajo de una celda o a 30 km o menos de su borde. Al tocarlo se lee su reporte y su pronóstico.</span></li>
+              <li><svg class="port" aria-hidden="true"><use href="#i-storm" /></svg><span><b>Nube con rayo.</b> Un aeropuerto que espera tormentas en las próximas 12 horas, aunque todavía no haya ninguna.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-fog" /></svg><span><b>Nube con rayas.</b> Un aeropuerto de cualquier parte del país que reportó niebla, neblina o menos de 5 km de visibilidad en la última hora y media.</span></li>
             </ul>
 
@@ -191,6 +215,7 @@
               <li><span class="tile level"><svg aria-hidden="true"><use href="#i-dot" /></svg></span><span><b>Nivel.</b> Moderada, fuerte o intensa: Yunque compara la temperatura de lo alto de la nube con la prevista ese día para la tropopausa de ese lugar. Si falta ese dato, usa la habitual del mes.<small><a href="https://registry.opendata.aws/noaa-gfs-bdp-pds/" target="_blank" rel="noopener">Modelo GFS (NOAA)</a></small></span></li>
               <li><span class="tile level"><svg aria-hidden="true"><use href="#i-up" /></svg></span><span><b>Crece o se debilita.</b> Según si lo alto de la nube se enfrió o se calentó 2 °C o más en la última media hora.<small><a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">Satélite GOES-19, banda 13 (NOAA)</a></small></span></li>
               <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-plane" /></svg></span><span><b>Aeropuertos.</b> El reporte (METAR) es lo observado, y el pronóstico (TAF), lo esperado.<small><a href="https://aviationweather.gov/" target="_blank" rel="noopener">aviationweather.gov (NOAA)</a></small></span></li>
+              <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-warning" /></svg></span><span><b>Alertas.</b> Las emite el SMN, que es la fuente oficial. Yunque las repite y resume, y puede demorar unos minutos en mostrarlas.<small><a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">Servicio Meteorológico Nacional</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener">CC BY 4.0</a></small></span></li>
               <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-map" /></svg></span><span><b>Mapa.</b> Fondo de OpenFreeMap con datos de OpenStreetMap, relieve de Mapterhorn y ciudades de GeoNames.</span></li>
             </ul>
 
@@ -217,7 +242,9 @@
                 <dt>Cuenta de los rayos</dt>
                 <dd>Se suman a la celda más cercana hasta 20 km. En aumento o en baja es la comparación con los 10 minutos anteriores.</dd>
                 <dt>¿Viene a mi ciudad?</dt>
-                <dd>Yunque mueve cada núcleo activo con la flecha de su celda, durante 60 minutos desde la imagen, y mira si pasa a menos de 15 km de la localidad, con más margen cuanto más lejos en el tiempo. Se probó con la noche del 22 de diciembre de 2026. Cuando avisó, hubo rayos cerca en la hora siguiente 8 de cada 10 veces, casi siempre dentro del horario dado. Aun así solo anticipó 3 de cada 10 llegadas, porque muchas tormentas nacen o crecen cerca. La localidad queda guardada solo en este equipo.</dd>
+                <dd>Yunque mueve cada núcleo activo con la flecha de su celda, durante 60 minutos desde la imagen, y mira si pasa a menos de 15 km de la localidad, con más margen cuanto más lejos en el tiempo. Se probó con cinco noches de diciembre de 2026. Cuando avisó, hubo rayos cerca 9 de cada 10 veces si faltaban hasta 20 minutos, 7 de cada 10 entre 21 y 40, y 5 de cada 10 desde ahí. Aun así solo anticipó 2 de cada 10 llegadas, porque muchas tormentas nacen o crecen cerca. La localidad queda guardada solo en este equipo.</dd>
+                <dt>Aviso en mi ubicación</dt>
+                <dd>Con la ubicación activada, Yunque avisa en rojo si hay una tormenta con rayos a 15 km o menos, si va hacia ahí y llegaría hasta 40 minutos después de la imagen, o si el SMN da un aviso a muy corto plazo para ese lugar. En naranja, si llegaría entre 41 y 60 minutos después. La imagen llega entre 12 y 22 minutos tarde, así que el aviso se adelanta media hora como mucho. Que no avise no quiere decir que no haya peligro. La ubicación no sale de este equipo ni se guarda.</dd>
                 <dt>Reportes de los aeropuertos</dt>
                 <dd>La ficha de una celda solo muestra los que están a 15 minutos o menos de la imagen. Un giro del viento puede tener otras causas, como un frente frío.</dd>
                 <dt>Niebla y poca visibilidad</dt>

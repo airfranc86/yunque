@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { isInside } from './geo.js'
+import { alarmOf, alertsAt, hazardsOf, isSilenced, middleOf, titleOf, toCome, whenOf } from './risk.js'
+
+const NOW = Date.parse('2026-12-23T19:45:00Z') // 16:45 in Argentina
+const utc = '2026-12-23T19:30:00Z'
+const HOME = { lat: -31.4, lon: -64.2 }
+const square = (west, south, side = 2) => [[west, south], [west + side, south], [west + side, south + side], [west, south + side], [west, south]]
+const MODERATE = 'El área será afectada por tormentas de variada intensidad. Estas podrían estar acompañadas por abundantes precipitaciones en cortos períodos, granizo, ráfagas intensas de hasta 90 km/h y actividad eléctrica frecuente.'
+const alert = (more = {}) => ({ short: false, level: 'yellow', from_utc: '2026-12-24T00:00:00Z', to_utc: '2026-12-24T11:59:59Z', text: MODERATE, areas: [square(-65, -32)], ...more })
+const found = (...alerts) => ({ checked_utc: utc, pending: 0, alerts })
+const now = { from_utc: '2026-12-23T19:00:00Z', to_utc: '2026-12-23T21:00:00Z' }
+
+test('the alerts of a place are those whose area has it, in the next 24 hours', () => {
+  const far = alert({ areas: [square(-60, -40)] })
+  const late = alert({ from_utc: '2026-12-25T00:00:00Z', to_utc: '2026-12-25T06:00:00Z' })
+  const over = alert({ from_utc: '2026-12-23T12:00:00Z', to_utc: '2026-12-23T18:00:00Z' })
+  const mine = alert()
+  assert.deepEqual(alertsAt(found(far, late, over, mine), HOME, NOW), [mine])
+  assert.deepEqual(toCome(found(far, late, over, mine), NOW), [far, mine])
+  assert.deepEqual(alertsAt(null, HOME, NOW), [])
+})
+
+test('first what is about to happen, then what is worse, then what comes sooner', () => {
+  const tomorrow = alert({ from_utc: '2026-12-24T15:00:00Z', to_utc: '2026-12-24T18:00:00Z' })
+  const orange = alert({ level: 'orange' })
+  const active = alert(now)
+  const notice = alert({ ...now, short: true, level: 'orange' })
+  assert.deepEqual(alertsAt(found(tomorrow, alert(), orange, active, notice), HOME, NOW), [notice, active, orange, alert(), tomorrow])
+})
+
+test('an alert says who gives it, its colour and its hours', () => {
+  assert.equal(titleOf(alert()), 'Alerta amarilla del SMN por tormentas')
+  assert.equal(titleOf(alert({ level: 'orange', short: true })), 'Aviso del SMN a muy corto plazo')
+  assert.equal(whenOf(alert(), NOW), 'Desde las 21:00 hasta las 09:00 de mañana')
+  assert.equal(whenOf(alert(now), NOW), 'Vigente hasta las 18:00')
+  const next = alert({ from_utc: '2026-12-24T18:00:00Z', to_utc: '2026-12-25T05:59:59Z' })
+  assert.equal(whenOf(next, NOW), 'Desde las 15:00 de mañana hasta las 03:00 de pasado mañana')
+})
+
+test('only the dangers that the SMN names, in few words', () => {
+  assert.equal(hazardsOf(MODERATE), 'granizo, ráfagas de hasta 90 km/h y mucha lluvia en poco tiempo')
+  assert.equal(hazardsOf('granizo de diversos tamaños, ráfagas que pueden superar los 100 km/h'), 'granizo y ráfagas de más de 100 km/h')
+  assert.equal(hazardsOf('TORMENTAS FUERTES CON RAFAGAS Y CAIDA DE GRANIZO - AVISO NARANJA'), 'granizo y ráfagas')
+  assert.equal(hazardsOf('Tormentas aisladas.'), '')
+})
+
+test('the mark of an area is inside it, even when its centre is not', () => {
+  const horseshoe = [[0, 0], [9, 0], [9, 9], [8, 9], [8, 1], [1, 1], [1, 9], [0, 9], [0, 0]]
+  for (const ring of [square(-65, -32), horseshoe]) {
+    const [lon, lat] = middleOf(ring)
+    assert.ok(isInside(ring, lat, lon))
+  }
+})
+
+const coming = (minutes) => ({ kind: 'coming', minutes, cell: { id: 'c1' }, km: 50, from: 270 })
+const alarm = (outlook, alerts = []) => alarmOf({ outlook, alerts, name: 'tu ubicación', utc, now: NOW })
+
+test('red when a storm is here or about to come, orange when it is less sure', () => {
+  assert.equal(alarm({ kind: 'here', cell: { id: 'c1' } }).level, 'red')
+  assert.equal(alarm(coming(40)).level, 'red')
+  assert.equal(alarm(coming(50)).level, 'orange')
+  assert.match(alarm(coming(40)).title, /va hacia tu ubicación/)
+  assert.match(alarm(coming(40)).text, /Buscar refugio/)
+  assert.doesNotMatch(alarm(coming(50)).text, /Buscar refugio/)
+  for (const kind of ['near', 'under', 'clear', 'late', 'blind', 'south']) assert.equal(alarm({ kind }), null)
+})
+
+test('hail only in the words of the SMN, and only while its alert is in force', () => {
+  assert.doesNotMatch(alarm(coming(20)).text, /granizo/)
+  assert.doesNotMatch(alarm(coming(20), [alert()]).text, /granizo/) // it starts tonight
+  assert.match(alarm(coming(20), [alert(now)]).text, /El SMN nombra granizo, ráfagas/)
+})
+
+test('a very short term notice of the SMN is an alarm by itself, and a usual alert is not', () => {
+  const notice = alert({ ...now, short: true, level: 'orange' })
+  const { level, title, text } = alarm({ kind: 'clear' }, [notice])
+  assert.equal(level, 'red')
+  assert.match(title, /El SMN avisa/)
+  assert.match(text, /Vigente hasta las 18:00/)
+  assert.equal(alarm({ kind: 'clear' }, [alert(now)]), null)
+})
+
+test('a closed alarm comes back only if it gets worse, or after an hour', () => {
+  const closed = { rank: alarm(coming(30)).rank, at: NOW }
+  assert.equal(isSilenced(alarm(coming(20)), closed, NOW), true)
+  assert.equal(isSilenced(alarm({ kind: 'here' }), closed, NOW), false)
+  assert.equal(isSilenced(alarm(coming(20)), closed, NOW + 61 * 60000), false)
+  assert.equal(isSilenced(alarm(coming(30)), { rank: alarm(coming(50)).rank, at: NOW }, NOW), false)
+  assert.equal(isSilenced(alarm(coming(30)), null, NOW), false)
+})
+
+test('an area without height does not break the map', () => {
+  assert.deepEqual(middleOf([[-64, -31], [-63, -31], [-62, -31], [-64, -31]])[0], -64)
+})

@@ -44,6 +44,16 @@ export function destination(lat, lon, bearing, km) {
   return [lon + dlon / RAD, p2 / RAD]
 }
 
+/** If a place is inside a closed line of [lon, lat]. */
+export function isInside(line, lat, lon) {
+  let inside = false
+  line.forEach(([x, y], i) => {
+    const [px, py] = line.at(i - 1)
+    if (y > lat !== py > lat && lon < ((px - x) * (lat - y)) / (py - y) + x) inside = !inside
+  })
+  return inside
+}
+
 /** Closed ring of [lon, lat] points around a place. */
 export function circle(lat, lon, km, steps = 48) {
   const ring = Array.from({ length: steps }, (_, i) => destination(lat, lon, (i * 360) / steps, km))

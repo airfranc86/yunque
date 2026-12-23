@@ -54,12 +54,19 @@ export function changeOf(change) {
   return what && WHEN[change.kind] ? `${WHEN[change.kind](change)}: ${what}` : null
 }
 
+/** The first storm that the forecast of an airport expects, or null. */
+export function stormOf(taf, now) {
+  if (!taf?.storm) return null
+  const next = taf.changes.find(({ sky, to_utc: to }) => sky?.storm && Date.parse(to) > now)
+  return next ? changeOf(next) : 'Tormentas en el pronóstico de las próximas 12 horas'
+}
+
 export function forecastOf(taf, now) {
   if (!taf) return ['Sin pronóstico para este aeropuerto']
   // The other two kinds stay true after their hour.
   const passed = ({ kind, to_utc: to }) => ['sometimes', 'chance'].includes(kind) && Date.parse(to) <= now
   const lines = taf.changes.filter((change) => !passed(change)).map(changeOf).filter(Boolean)
-  return lines.length ? lines : ['Sin cambios de viento ni tormentas previstos en 6 horas']
+  return lines.length ? lines : ['Sin cambios de viento ni tormentas previstos en 12 horas']
 }
 
 /** The report and the image talk about the same moment. */

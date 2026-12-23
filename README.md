@@ -21,6 +21,8 @@ These are estimates, not alerts. Official alerts for Argentina come from the
 | `yunque/cells.py` | Finds the cells and counts the flashes of each one. The thresholds start here; its comment says where they are repeated |
 | `yunque/tracks.py` | Matches cells between images: speed, bearing, trend |
 | `yunque/render.py` | Draws each image as a WebP aligned with the map |
+| `yunque/metar.py` | Reads the reports and forecasts of the airports |
+| `yunque/alerts.py` | Reads the storm alerts of the SMN |
 | `yunque/run.py` | One complete run. It continues from the last published `data/cells.json` and catches up on missed images |
 | `site/` | The page: MapLibre (vendored) over two maps drawn in `site/mapstyle.js`, grey and light with relief |
 | `scripts/cities.py` | Writes `site/cities.json`, the names of the cities |
@@ -139,24 +141,54 @@ The search takes one of the 1,187 Argentine towns of `site/cities.json` and answ
 image (`site/town.js`). Each core moves with the arrow of its cell for 60 minutes. If it passes within 15 km of the town,
 plus 0.2 km per minute ahead, the storm is coming. The town is kept in the browser and is never sent.
 
-Measured on 61 images of the night of 2026-12-22, over 653 towns at least 25 km apart. "Lightning" is one flash or more
-within 15 km of the town from 10 to 60 minutes after the start of the image:
+Measured on 214 images of five nights of December 2026 (1, 8, 13, 18 and 22), over 653 towns at least 25 km apart.
+"Lightning" is one flash or more within 15 km of the town from 10 to 60 minutes after the start of the image:
 
 | Answer | Times | Followed by lightning |
 |---|---|---|
-| Here: a core within 15 km | 1,488 | 93% |
-| Coming | 1,576 | 77% |
-| Under the cloud of a storm, with its cores elsewhere | 4,738 | 36% |
-| Near: a core within 60 km, not coming | 1,707 | 30% |
-| None | 30,141 | 2% |
+| Here: a core within 15 km | 4,350 | 94% |
+| Coming, up to 20 minutes after the image | | 91% |
+| Coming, from 21 to 40 | | 71% |
+| Coming, from 41 to 60 | | 48% |
+| Coming, all of them | 3,079 | 70% |
+| Near: a core within 60 km, not coming | 5,902 | 38% |
+| Under the cloud of a storm, with its cores elsewhere | 11,237 | 34% |
+| None | 114,532 | 2% |
 
+- It depends on the night: "coming" went from 54 to 77%. The distances were chosen with the night of the 22nd; without it,
+  62%.
 - The hours on the page go from 30 minutes before the time of the arrow to 20 after it: 87% of the storms that came did so
   in them.
-- Only 29% of the 2,821 arrivals had been called "coming": many storms are born or grow near the town. That is why the page
+- Only 20% of the 7,244 arrivals had been called "coming": many storms are born or grow near the town. That is why the page
   never says that there is no risk, and gives the hour until which it looks.
 - Moving the whole cloud instead of its cores was tried first: only 33 to 37% of its warnings came true.
-- It is one night, the same one that was used to choose the distances. More nights have to be measured.
 - South of 52° S the satellite sees almost no lightning, so the page gives no answer there.
+
+## Alerts and the alarm
+
+The storm alerts are those of the SMN, the Argentine weather service, from its public CAP feed (`yunque/alerts.py`). Yunque
+repeats them and never makes its own. The colour comes from the severity: Moderate is yellow, Severe orange, Extreme red.
+
+- Each run asks for the two lists of the feed and only for the documents that it does not have yet. The SMN allows 200
+  requests every 10 minutes. The first run needs two rounds.
+- If the feed fails, the last alerts stay published with the hour of their reading, and the page says when it is old.
+- The map shows a triangle for each area with an alert in force or that starts in the next 24 hours.
+- An airport that expects a storm in the next 12 hours, in its TAF, gets a mark even with no cell near.
+
+The alarm is only for the place of the device, and only while the page is open (`alarmOf` in `site/risk.js`):
+
+| Colour | When |
+|---|---|
+| Red | An active core within 15 km, one that would come up to 40 minutes after the image, or a very short term notice of the SMN |
+| Orange | A core that would come from 41 to 60 minutes after the image |
+
+- The image is 12 to 22 minutes old when it arrives, so the alarm is half an hour early at best. Four of five arrivals have
+  no warning before the storm is near.
+- Hail and wind are named only when the text of the SMN names them. The satellite cannot see them.
+- The place is never sent nor written down: the browser keeps only that the person chose to use it.
+- A closed alarm comes back if it gets worse, or after an hour.
+- With the phone locked, or with another application in front, there is no alarm. That needs a server that sends
+  notifications.
 
 ## Airports
 
@@ -206,7 +238,7 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 Images: NOAA GOES-19, from the [NOAA Open Data Dissemination bucket](https://registry.opendata.aws/noaa-goes/).
 Tropopause and coast: [GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) (NOAA).
 Base map: OpenFreeMap, OpenMapTiles, OpenStreetMap. Relief: [Mapterhorn](https://mapterhorn.com/attribution).
-Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0; filtered and rounded). Map library: MapLibre GL JS (BSD-3-Clause). Typeface: B612 (OFL-1.1). Icons: Phosphor (MIT). Licences in `site/vendor/`.
+Alerts: [Servicio Meteorológico Nacional](https://www.smn.gob.ar/) (CC BY 4.0; only those of storms, summarised). Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0; filtered and rounded). Map library: MapLibre GL JS (BSD-3-Clause). Typeface: B612 (OFL-1.1). Icons: Phosphor (MIT). Licences in `site/vendor/`.
 
 ## Rights
 

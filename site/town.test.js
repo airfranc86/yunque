@@ -107,8 +107,10 @@ test('where the satellite hardly sees lightning, it does not guess', () => {
 })
 
 test('how often each answer was followed by lightning, only for those that look ahead', () => {
-  assert.match(oddsOf('coming'), /8 de cada 10 veces/)
-  assert.deepEqual(['here', 'late', 'blind'].map(oddsOf), [null, null, null])
+  const times = [10, 20, 30, 40, 50, 60].map((minutes) => oddsOf({ kind: 'coming', minutes }).match(/(\d) de cada 10 veces/)[1])
+  assert.deepEqual(times, ['9', '9', '7', '7', '5', '5'])
+  assert.match(oddsOf({ kind: 'under' }), /3 de cada 10 veces/)
+  assert.deepEqual(['here', 'late', 'blind'].map((kind) => oddsOf({ kind })), [null, null, null])
 })
 
 test('far from every storm it says until when, and never that there is no risk', () => {

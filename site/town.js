@@ -1,6 +1,6 @@
 /** "Does it come to my town?": the search of a town and what its nearest storms are about to do. No DOM here. */
 
-import { ageOf, cellAt, clock, destination, direction, distance, isMoving } from './geo.js'
+import { ageOf, cellAt, clock, destination, direction, distance, isInside, isMoving } from './geo.js'
 
 const RAD = Math.PI / 180
 const MOST = 8 // towns in the answer to a search
@@ -9,7 +9,7 @@ const ALIASES = {
   general: 'gral', coronel: 'cnel', gobernador: 'gdor', santa: 'sta', santo: 'sto', 'ciudad de buenos aires': 'caba capital federal',
 }
 
-// Measured with the night of 22 December 2026, see "Does it come to my town?" in the README.
+// Measured with five nights of December 2026, see "Does it come to my town?" in the README.
 const HERE_KM = 15
 const SPREAD_KM = 0.2 // more margin per minute ahead
 const STEPS = [0, 10, 20, 30, 40, 50, 60]
@@ -17,7 +17,8 @@ const EARLY = 30 // minutes that a storm may come before its time, and after it
 const LATE = 20
 const NEAR_KM = 60
 const SOUTH = -52 // past it the satellite sees almost no lightning
-const ODDS = { coming: '8 de cada 10', under: '4 de cada 10', near: '3 de cada 10', clear: '2 de cada 100' }
+const ODDS = { under: '3 de cada 10', near: '4 de cada 10', clear: '2 de cada 100' }
+const COMING = [[20, '9 de cada 10'], [40, '7 de cada 10'], [60, '5 de cada 10']] // up to these minutes from the image
 
 const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const wordsIn = (text) => plain(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
@@ -50,16 +51,6 @@ export function labelOf({ properties: { name, province, people } }, towns) {
 }
 
 const farFrom = (line, lat, lon) => Math.min(...line.map(([x, y]) => distance(lat, lon, y, x)))
-
-/** If a place is inside a closed line of [lon, lat]. */
-function isInside(line, lat, lon) {
-  let inside = false
-  line.forEach(([x, y], i) => {
-    const [px, py] = line.at(i - 1)
-    if (y > lat !== py > lat && lon < ((px - x) * (lat - y)) / (py - y) + x) inside = !inside
-  })
-  return inside
-}
 
 /** Minutes until a core reaches a place with the course of its cell, or null. The place moves back instead of the whole core. */
 function minutesTo({ line, cell }, lat, lon) {
@@ -119,4 +110,7 @@ export function wordsOf({ kind, cell, km, from, minutes }, name, utc, now) {
 }
 
 /** How often lightning came within the next hour after each answer, or null for the answers that do not look ahead. */
-export const oddsOf = (kind) => (ODDS[kind] ? `En una noche de prueba, ${ODDS[kind]} veces que dio esta respuesta hubo rayos a ${HERE_KM} km o menos en la hora siguiente.` : null)
+export function oddsOf({ kind, minutes }) {
+  const times = kind === 'coming' ? COMING.find(([most]) => minutes <= most)[1] : ODDS[kind]
+  return times ? `En cinco noches de prueba, ${times} veces que dio esta respuesta hubo rayos a ${HERE_KM} km o menos en la hora siguiente.` : null
+}

@@ -1,0 +1,79 @@
+/** What the SMN warns about, and when a storm deserves an alarm where the person is. No DOM here. */
+
+import { clock, isInside } from './geo.js'
+import { wordsOf } from './town.js'
+
+const AHEAD_MS = 24 * 3600 * 1000
+const DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' })
+const LIST = new Intl.ListFormat('es')
+const COLOURS = { yellow: 'amarilla', orange: 'naranja', red: 'roja' }
+const ORDER = Object.keys(COLOURS)
+
+const SURE = 40 // minutes: up to here 7 of 10 storms arrived, and later only half, see the README
+const QUIET_MS = 3600 * 1000
+const SHELTER = 'Buscar refugio en un edificio, una casa o un vehículo cerrado.' // the advice of the SMN
+
+export const isCurrent = (alert, now) => Date.parse(alert.from_utc) <= now && Date.parse(alert.to_utc) > now
+
+/** The alerts in force or that start in the next 24 hours: first what is about to happen, then the worst, then the soonest. */
+export function toCome(found, now) {
+  return (found?.alerts ?? [])
+    .filter(({ from_utc: from, to_utc: to }) => Date.parse(to) > now && Date.parse(from) <= now + AHEAD_MS)
+    .sort((a, b) => b.short - a.short || isCurrent(b, now) - isCurrent(a, now) || ORDER.indexOf(b.level) - ORDER.indexOf(a.level) || a.from_utc.localeCompare(b.from_utc))
+}
+
+export const alertsAt = (found, { lat, lon }, now) => toCome(found, now).filter(({ areas }) => areas.some((ring) => isInside(ring, lat, lon)))
+
+export const titleOf = ({ short, level }) => (short ? 'Aviso del SMN a muy corto plazo' : `Alerta ${COLOURS[level]} del SMN por tormentas`)
+
+/** Its hours, with the day when it is not today. The SMN ends them at 08:59:59. */
+export function whenOf({ from_utc: from, to_utc: to }, now) {
+  const today = Date.parse(DAY.format(now))
+  const at = (time) => {
+    const days = (Date.parse(DAY.format(time)) - today) / 86400000
+    return `las ${clock(new Date(time).toISOString())}${['', ' de mañana', ' de pasado mañana'][days] ?? ''}`
+  }
+  const end = at(Math.ceil(Date.parse(to) / 60000) * 60000)
+  return Date.parse(from) <= now ? `Vigente hasta ${end}` : `Desde ${at(Date.parse(from))} hasta ${end}`
+}
+
+/** The dangers that a text of the SMN names, or an empty text. Yunque cannot see hail or wind. */
+export function hazardsOf(text) {
+  const plain = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const [, more, kmh] = plain.match(/rafagas[^.;]*?(superar[^.;]*?)?(\d+) km\/h/) ?? []
+  return LIST.format([
+    plain.includes('granizo') && 'granizo',
+    kmh ? `ráfagas de ${more ? 'más de' : 'hasta'} ${kmh} km/h` : plain.includes('rafagas') && 'ráfagas',
+    /abundantes precipitaciones|lluvias? intensas?/.test(plain) && 'mucha lluvia en poco tiempo',
+  ].filter(Boolean))
+}
+
+/** A place inside a closed line of [lon, lat]: the middle of its widest stretch at half its height. */
+export function middleOf(ring) {
+  const lats = ring.map(([, y]) => y)
+  const lat = (Math.min(...lats) + Math.max(...lats)) / 2 + 1e-6 // clear of the corners, which are on a grid
+  const cuts = ring.flatMap(([x, y], i) => {
+    const [px, py] = ring.at(i - 1)
+    return y > lat !== py > lat ? [((px - x) * (lat - y)) / (py - y) + x] : []
+  }).sort((a, b) => a - b)
+  const stretches = cuts.flatMap((west, i) => (i % 2 ? [] : [[west, cuts[i + 1]]]))
+  const [west, east] = stretches.reduce((best, one) => (one[1] - one[0] > best[1] - best[0] ? one : best), [ring[0][0], ring[0][0]])
+  return [(west + east) / 2, lat]
+}
+
+/** The alarm for where the person is, or null. `alerts` are those of the SMN for that place. */
+export function alarmOf({ outlook, alerts, name, utc, now }) {
+  const active = alerts.filter((alert) => isCurrent(alert, now))
+  const notice = active.find(({ short }) => short)
+  const here = outlook.kind === 'here'
+  const coming = outlook.kind === 'coming'
+  if (!notice && !here && !coming) return null
+  const rank = notice || here ? 3 : outlook.minutes <= SURE ? 2 : 1
+  const [title, when] = here || coming ? wordsOf(outlook, name, utc, now) : [`El SMN avisa de una tormenta en ${name}`, `${whenOf(notice, now)}.`]
+  const named = hazardsOf(notice ? notice.text : active.map(({ text }) => text).join(' '))
+  const text = [when, named && `El SMN nombra ${named}.`, rank > 1 ? SHELTER : 'Conviene seguirla de cerca.'].filter(Boolean).join(' ')
+  return { level: rank > 1 ? 'red' : 'orange', rank, title, text }
+}
+
+/** Once closed, an alarm waits an hour, unless it gets worse. After it, a storm that is still there is worth another call. */
+export const isSilenced = ({ rank }, closed, now) => Boolean(closed) && rank <= closed.rank && now - closed.at < QUIET_MS

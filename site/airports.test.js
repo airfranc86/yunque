@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { changeOf, forecastOf, isFresh, reportOf, skyOf, turnOf, viewOf, windOf } from './airports.js'
+import { changeOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
 
 const NOTHING = { storm: null, rain: null, hail: false }
 const change = {
@@ -56,7 +56,7 @@ test('wind and sky of a change go together, and a change without them is not tol
 
 test('no forecast is not the same as a forecast without changes', () => {
   assert.deepEqual(forecastOf(null, NOW), ['Sin pronóstico para este aeropuerto'])
-  assert.deepEqual(forecastOf({ raw: 'TAF', changes: [] }, NOW), ['Sin cambios de viento ni tormentas previstos en 6 horas'])
+  assert.deepEqual(forecastOf({ raw: 'TAF', changes: [] }, NOW), ['Sin cambios de viento ni tormentas previstos en 12 horas'])
   assert.deepEqual(forecastOf({ raw: 'TAF', changes: [change] }, NOW), [changeOf(change)])
 })
 
@@ -81,4 +81,14 @@ test('low visibility, with its cause when the report tells one', () => {
   assert.equal(viewOf({ cause: 'mist', m: 2000 }), 'Neblina: se ve hasta 2.000 m')
   assert.equal(viewOf({ cause: 'patches', m: null }), 'Bancos de niebla')
   assert.equal(viewOf({ cause: null, m: 3000 }), 'Poca visibilidad: se ve hasta 3.000 m')
+})
+
+test('the storm that an airport expects, and never the sentence that says there is none', () => {
+  const sky = { storm: 'here', rain: null, hail: false }
+  const change = { kind: 'sometimes', from_utc: '2026-12-24T05:00:00Z', to_utc: '2026-12-24T09:00:00Z', wind: null, sky }
+  const now = Date.parse('2026-12-23T19:45:00Z')
+  assert.match(stormOf({ raw: 'TAF', storm: true, changes: [change] }, now), /^Por momentos entre las 02:00 y las 06:00: tormenta/)
+  assert.match(stormOf({ raw: 'TAF', storm: true, changes: [] }, now), /^Tormentas en el pronóstico/)
+  assert.equal(stormOf({ raw: 'TAF', storm: false, changes: [] }, now), null)
+  assert.equal(stormOf(null, now), null)
 })

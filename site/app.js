@@ -1,8 +1,10 @@
 import { AttributionControl, Map, Marker, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
-import { forecastOf, isFresh, reportOf, skyOf, turnOf, viewOf, windOf } from './airports.js'
-import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
-import { mapStyle, THEMES, unlisted } from './mapstyle.js'
+import { forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
+import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
+import { mapStyle, RISK, THEMES, unlisted } from './mapstyle.js'
+import { alarmOf, alertsAt, hazardsOf, isSilenced, middleOf, titleOf, toCome, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
+import { follow, mayFollow, ring, setLoud, unfollow } from './watch.js'
 
 const DATA = 'data/'
 const LOST = 'Esta celda ya no se distingue: pudo unirse a otra, dividirse, deshacerse o irse al mar.'
@@ -24,6 +26,11 @@ const SMALL_PX = 480 // the shorter side of the map of a phone, upright or not: 
 const THEME_KEY = 'yunque-map'
 const HINT_KEY = 'yunque-hint'
 const TOWN_KEY = 'yunque-town'
+const HERE = 'here' // kept instead of the place, which is never written down
+const MOVED_KM = 1
+const ALERTS = 'https://www.smn.gob.ar/alertas'
+const OLD_ALERTS_MS = 3 * 3600 * 1000 // the page reads them every 10 minutes: something is wrong
+const RING_MS = 110 * 1000 // an alarm that nobody closes rings again with each reading of the data
 const PHONE = matchMedia('(max-width: 720px), (max-height: 480px)') // the card opens short, to leave the map in view
 
 const $ = (id) => document.getElementById(id)
@@ -38,9 +45,14 @@ let airport = null // code of the airport on the card; its cell stays chosen
 let hovered = null // what is under the mouse, as `touched` gives it
 let marks = [] // the points on the map that can be touched
 let popup = null
+let sheet = null // the text of the alert that was touched
 let towns = null
 let town = null // the one that the person chose, from `towns`
 let pin = null // its mark on the map
+let alerts = null // those of the SMN
+let risk = null // the alert that was touched
+let closed = null // the alarm that the person closed: how bad it was, and when
+let rung = null // the last one that sounded, in the same way
 let moved = false // the map is where the person left it, and only they move it
 let lost = null // the title of the storm that was on the card and is no longer in the latest image
 let fromList = false // the card was opened from the list, and closing it goes back there
@@ -60,6 +72,7 @@ const isLatest = () => shown === data.frames.length - 1
 const isPlaying = () => Boolean(timer || loading)
 const cellOf = (id) => data.cells.find((cell) => cell.id === id)
 const isLow = ({ view }) => Boolean(view) && !expired // fog of old data may have lifted
+const signOf = (a) => (isLow(a) ? 'fog' : a.taf?.storm ? 'storm' : 'plane')
 const airportOf = (code) => data.airports?.find((a) => a.code === code)
 
 /** Zones and arrows of the latest image. `part` goes from 0 to 1 while they grow: all of them, or only those of one cell. */
@@ -110,7 +123,8 @@ function drawFrame() {
     : positionsAt(data.cells, frame.utc)
   const airports = latest ? (data.airports ?? []) : []
   marks = [...centres.map(({ cell, lat, lon }) => ({ cell, lat, lon })), ...airports.map((a) => ({ airport: a, lat: a.lat, lon: a.lon }))]
-  map.getSource('airports').setData(collection(airports.map((a) => feature('Point', [a.lon, a.lat], { low: isLow(a) }))))
+  map.getSource('airports').setData(collection(airports.map((a) => feature('Point', [a.lon, a.lat], { sign: signOf(a) }))))
+  drawRisks()
   map.getSource('sky').updateImage({ url: DATA + frame.url })
   map.getSource('cores').setData(collection((frame.cores ?? []).map((line) => feature('LineString', line, {}))))
   map.getSource('cells').setData(
@@ -218,8 +232,8 @@ function row({ sign, title, aside, lines, open }) {
 }
 
 const airportRow = (a, open) => row({
-  sign: icon(isLow(a) ? 'fog' : 'plane'), title: a.name, aside: `METAR ${clock(a.utc)}`,
-  lines: [viewOf(a.view), hasWeather(a) && skyOf(a.sky), windOf(a.wind), turnOf(a.turn)],
+  sign: icon(signOf(a)), title: a.name, aside: `METAR ${clock(a.utc)}`,
+  lines: [viewOf(a.view), hasWeather(a) && skyOf(a.sky), windOf(a.wind), turnOf(a.turn), stormOf(a.taf, Date.now())],
   open,
 })
 const hasWeather = ({ sky }) => Boolean(sky && (sky.storm || sky.rain || sky.hail))
@@ -482,7 +496,7 @@ function drawList() {
   $('airports').hidden = data.airports === undefined || data.airports?.length === 0
   if (!data.airports) return $('airports').replaceChildren(element('p', NO_AIRPORTS))
   const near = new Set(data.cells.flatMap((cell) => cell.airports ?? []))
-  const drawn = [['Niebla o poca visibilidad', 'fog', isLow], ['Aeropuertos cerca de las celdas', 'plane', (a) => near.has(a.code)]].map(([title, sign, belongs]) => {
+  const drawn = [['Tormentas previstas', 'storm', (a) => a.taf?.storm], ['Niebla o poca visibilidad', 'fog', isLow], ['Aeropuertos cerca de las celdas', 'plane', (a) => near.has(a.code)]].map(([title, sign, belongs]) => {
     const some = data.airports.filter(belongs)
     const details = element('details')
     details.dataset.title = title
@@ -501,28 +515,35 @@ const placeOfTown = () => ({ lat: town.geometry.coordinates[1], lon: town.geomet
 
 /** The chosen town: its name on the button, its mark on the map and what the latest image says about it. */
 function drawTown() {
-  $('town-name').textContent = town?.properties.name ?? ASK_TOWN
+  const here = Boolean(town?.properties.here)
+  $('town-name').textContent = town ? capital(town.properties.name) : ASK_TOWN
+  $('watch').hidden = !here
   $('town-answer').hidden = !town
   $('town-ask').hidden = Boolean(town)
   if (ready && town && !pin) {
     const mark = element('div')
     mark.className = 'pin'
-    mark.append(icon('pin'))
-    pin = new Marker({ element: mark, anchor: 'bottom' }).setLngLat(town.geometry.coordinates).addTo(map)
+    mark.append(icon(here ? 'here' : 'pin'))
+    mark.classList.toggle('here', here)
+    pin = new Marker({ element: mark, anchor: here ? 'center' : 'bottom' }).setLngLat(town.geometry.coordinates).addTo(map)
     mark.ariaHidden = 'true'
   }
-  if (!town || !data) return
+  const [alert] = town ? alertsAt(alerts, placeOfTown(), Date.now()) : []
+  $('town-sign').setAttribute('href', `#i-${alert ? 'warning' : here ? 'here' : 'pin'}`)
+  $('town').dataset.risk = alert?.level ?? ''
+  if (!town || !data) return drawAlarm(null)
   const outlook = outlookOf(data, placeOfTown(), Date.now())
+  drawAlarm(outlook)
   const [title, text] = wordsOf(outlook, town.properties.name, data.image_utc, Date.now())
-  const from = element('p', ['Es una estimación, no una alerta.', oddsOf(outlook.kind), ''].filter((part) => part !== null).join(' '))
+  const from = element('p', ['Es una estimación, no una alerta.', oddsOf(outlook), ''].filter((part) => part !== null).join(' '))
   from.className = 'credits'
-  from.append(Object.assign(element('a', 'Alertas del SMN'), { href: 'https://www.smn.gob.ar/', target: '_blank', rel: 'noopener' }))
+  from.append(smnLink('Alertas del SMN'))
   const change = Object.assign(element('button', 'Cambiar'), { type: 'button', ariaLabel: 'Cambiar de localidad' })
   change.addEventListener('click', () => {
     chooseTown(null)
     $('town-search').focus()
   })
-  const where = element('p', labelOf(town, towns))
+  const where = element('p', here ? 'Tu ubicación' : labelOf(town, towns))
   where.className = 'where'
   where.append(change)
   const see = outlook.cell && Object.assign(element('button', 'Ver esa tormenta'), { type: 'button' })
@@ -530,20 +551,25 @@ function drawTown() {
     $('town').open = false
     openCell(outlook.cell, [town.geometry.coordinates])
   })
-  const answer = [where, element('h2', title), element('p', text), see, from].filter(Boolean)
+  const answer = [where, element('h2', title), element('p', text), see, ...risksOfTown(), from].filter(Boolean)
   // Announced only when it changes.
   if ($('town-answer').innerHTML !== answer.map((part) => part.outerHTML).join('')) $('town-answer').replaceChildren(...answer)
 }
 
 /** Keeps a town, on this device only, or forgets it. */
 function chooseTown(next) {
+  if (town?.properties.here && !next?.properties.here) {
+    unfollow()
+    toggleLoud(false)
+  }
   town = next
-  keep(TOWN_KEY, town ? idOf(town) : '')
+  keep(TOWN_KEY, town?.properties.here ? HERE : town ? idOf(town) : '')
   pin?.remove()
   pin = null
   $('town-search').value = ''
   drawFound()
   drawTown()
+  drawRisks()
 }
 
 function openTown(next) {
@@ -564,6 +590,109 @@ function drawFound() {
   $('town-help').textContent = !towns ? 'La lista de localidades todavía no cargó.'
     : text.length > 1 && !found.length ? 'No está en la lista. Probar con la localidad más cercana.'
       : text ? '' : 'Queda guardada solo en este equipo: Yunque no la recibe.'
+}
+
+/** A triangle for each area with an alert, and the line around the one that was touched or that has the chosen place. */
+function drawRisks() {
+  if (!ready || !data) return
+  const now = Date.now()
+  const shownNow = isLatest() ? toCome(alerts, now) : [] // they talk about now, not about an earlier image
+  map.getSource('risks').setData(collection(shownNow.flatMap(({ level, areas }, order) => areas.map((ring) => feature('Point', middleOf(ring), { level, order })))))
+  const around = risk ?? (town && alertsAt({ alerts: shownNow }, placeOfTown(), now)[0])
+  map.getSource('risk-area').setData(collection(around ? around.areas.map((ring) => feature('LineString', ring, { level: around.level })) : []))
+}
+
+/** What the SMN says about an area, over its triangle. */
+function openRisk(next, at) {
+  risk = next
+  sheet?.remove()
+  sheet = null
+  drawRisks()
+  if (!risk) return
+  if (!$('card').hidden) closeCard()
+  const text = element('div')
+  text.append(...riskText(risk), smnLink('Ver en el sitio del SMN'))
+  text.className = 'risk-text'
+  const opened = new Popup({ offset: 16, maxWidth: '19rem', locale: { 'Popup.Close': 'Cerrar' } }).setLngLat(at).setDOMContent(text).addTo(map)
+  sheet = opened
+  if (map.getContainer().clientWidth < 640) map.panTo(at) // beside the edge of a phone it does not fit
+  opened.on('close', () => sheet === opened && openRisk(null))
+}
+
+const smnLink = (text) => Object.assign(element('a', text), { href: ALERTS, target: '_blank', rel: 'noopener' })
+
+function riskText(alert) {
+  const named = hazardsOf(alert.text)
+  return [bold(titleOf(alert)), element('p', `${whenOf(alert, Date.now())}.`), named && element('p', `Peligros que nombra: ${named}.`)].filter(Boolean)
+}
+
+/** The alert of the chosen place, or a line that says that there is none, or that it is not known. */
+function risksOfTown() {
+  if (!alerts) return [element('p', 'No se pudieron leer las alertas del SMN.')]
+  const now = Date.now()
+  const [first, ...others] = alertsAt(alerts, placeOfTown(), now)
+  const old = now - Date.parse(alerts.checked_utc) > OLD_ALERTS_MS
+  if (first) {
+    const box = element('div')
+    box.className = 'risk'
+    box.dataset.level = first.level
+    const words = element('div')
+    words.append(...riskText(first), others.length ? element('p', `Después hay ${others.length === 1 ? 'otra' : `otras ${others.length}`} en las próximas 24 horas.`) : '', old ? element('p', `Leída a las ${clock(alerts.checked_utc)}: puede haber cambiado.`) : '')
+    box.append(icon('warning'), words)
+    return [box]
+  }
+  return [element('p', alerts.pending || old ? `No se pudieron leer todas las alertas del SMN de las ${clock(alerts.checked_utc)}.` : 'Sin alertas del SMN por tormentas en las próximas 24 horas.')]
+}
+
+/** The triangle that calls the person to take shelter. Only for the place of the device, and only with data of now. */
+function drawAlarm(outlook) {
+  const now = Date.now()
+  const alarm = town?.properties.here && outlook ? alarmOf({ outlook, alerts: alertsAt(alerts, placeOfTown(), now), name: town.properties.name, utc: data.image_utc, now }) : null
+  if (!alarm) closed = rung = null // a core that comes and goes calls again: better than missing the next one
+  const show = Boolean(alarm) && !isSilenced(alarm, closed, now)
+  $('town').dataset.alarm = alarm?.level ?? ''
+  if (show) {
+    $('alarm').dataset.level = alarm.level
+    if ($('alarm-title').textContent !== alarm.title) $('alarm-title').textContent = alarm.title
+    if ($('alarm-text').textContent !== alarm.text) $('alarm-text').textContent = alarm.text
+    $('alarm-see').hidden = !outlook.cell
+  }
+  $('alarm').hidden = !show
+  if (!show || (rung && alarm.rank <= rung.rank && now - rung.at < RING_MS)) return
+  rung = { rank: alarm.rank, at: now }
+  ring(alarm.rank)
+}
+
+/** Follows the device. The first place opens the panel, unless it is only the page that starts again. */
+function followMe(quiet = false) {
+  if (!quiet) $('town-help').textContent = 'Buscando la ubicación…'
+  follow(({ lat, lon }) => {
+    const place = { geometry: { coordinates: [lon, lat] }, properties: { name: 'tu ubicación', here: true } }
+    if (town?.properties.here) {
+      if (distance(lat, lon, placeOfTown().lat, placeOfTown().lon) < MOVED_KM) return
+      town = place
+      pin?.setLngLat([lon, lat])
+      drawTown()
+    } else if (quiet) chooseTown(place)
+    else openTown(place)
+  }, (refused) => {
+    if (town?.properties.here) return // the last place is still good
+    unfollow()
+    drawFound()
+    $('town-help').textContent = refused ? 'El navegador no tiene permiso para usar la ubicación. Se puede buscar la localidad más cercana.' : 'No se pudo saber la ubicación. Se puede buscar la localidad más cercana.'
+  })
+}
+
+async function toggleLoud(on) {
+  $('loud').ariaPressed = String(on)
+  $('loud').lastElementChild.textContent = on ? 'Aviso con sonido activado' : 'Avisar con sonido'
+  try {
+    await setLoud(on)
+    if (on) ring(1) // so that the person knows how it sounds
+  } catch (error) {
+    console.warn('No sound', error)
+    $('loud-help').textContent = 'Este navegador no deja usar el sonido. El aviso se ve igual en la pantalla.'
+  }
 }
 
 /** The hint goes away for good the first time that a cell is opened. */
@@ -626,7 +755,21 @@ function playCell() {
   if (starts) goToCell(cell)
 }
 
+/** Those of the SMN. If they cannot be read the last ones stay, and the page says when they are from. */
+async function loadAlerts() {
+  try {
+    const response = await fetch(`${DATA}alerts.json`, { cache: 'no-cache' })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    alerts = await response.json()
+  } catch (error) {
+    console.warn('Alerts unavailable', error)
+  }
+  drawRisks()
+  drawTown()
+}
+
 async function refresh() {
+  loadAlerts()
   try {
     const response = await fetch(`${DATA}cells.json`, { cache: 'no-cache' })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
@@ -684,6 +827,20 @@ const badge = (name, across, face, ink) => picture(across, (context, size) => {
   context.fill(new Path2D(document.querySelector(`#i-${name} path`).getAttribute('d')))
 })
 
+/** The sign of an alert, with an edge that can be seen over the clouds of both maps. */
+const triangle = (colour) => picture(60, (context, size) => {
+  const sign = new Path2D(document.querySelector('#i-warning path').getAttribute('d'))
+  context.scale(size / 256, size / 256)
+  context.lineJoin = 'round'
+  context.lineWidth = 30
+  context.strokeStyle = '#14161a'
+  context.stroke(sign)
+  context.fillStyle = '#14161a'
+  context.fillRect(100, 80, 56, 130) // the mark inside is a hole: this is its colour
+  context.fillStyle = colour
+  context.fill(sign)
+})
+
 const pictures = {
   'arrow-head': () => picture(36, (context, size) => {
     context.moveTo(size / 2, 3)
@@ -704,6 +861,8 @@ const pictures = {
   // The plane is quieter than the point of a cell; the fog stands out, because it may be far from every storm.
   plane: () => badge('plane', 40, THEMES[theme].halo, THEMES[theme].region),
   fog: () => badge('fog', 52, THEMES[theme].label, THEMES[theme].halo),
+  storm: () => badge('storm', 52, THEMES[theme].flash, THEMES[theme].edge),
+  ...Object.fromEntries(Object.entries(RISK).map(([level, colour]) => [`risk-${level}`, () => triangle(colour)])),
   room: () => picture(28, () => {}), // invisible: keeps the names away from the cells
 }
 
@@ -752,7 +911,7 @@ async function loadTowns() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     towns = (await response.json()).features
     hideRepeatedNames()
-    town = towns.find((one) => idOf(one) === recall(TOWN_KEY)) ?? null
+    town ??= towns.find((one) => idOf(one) === recall(TOWN_KEY)) ?? null
     drawFound()
     drawTown()
     if (!data) return
@@ -845,8 +1004,12 @@ function start() {
 /** The cell or the airport at a place of the screen: first the points, then the clouds. */
 function touched({ point, lngLat }) {
   if (!ready || !data) return null
-  const near = marks.map((mark) => ({ ...mark, px: map.project([mark.lon, mark.lat]).dist(point) })).filter(({ airport: a, px }) => px <= (a && !isLow(a) && map.getZoom() < NEAR_ZOOM ? FAR_TOUCH_PX : TOUCH_PX))
+  const near = marks.map((mark) => ({ ...mark, px: map.project([mark.lon, mark.lat]).dist(point) })).filter(({ airport: a, px }) => px <= (a && signOf(a) === 'plane' && map.getZoom() < NEAR_ZOOM ? FAR_TOUCH_PX : TOUCH_PX))
   if (near.length) return near.reduce((best, mark) => (mark.px < best.px ? mark : best))
+  const far = (sign) => map.project(sign.geometry.coordinates).dist(point)
+  const [sign] = map.queryRenderedFeatures([[point.x - 12, point.y - 12], [point.x + 12, point.y + 12]], { layers: ['risk'] }).sort((a, b) => far(a) - far(b))
+  const alert = sign && toCome(alerts, Date.now())[sign.properties.order]
+  if (alert) return { risk: alert, at: sign.geometry.coordinates }
   const cell = cellAt(data.cells, lngLat.lat, lngLat.lng, isLatest() ? null : data.frames[shown].utc)
   return cell && { cell }
 }
@@ -859,7 +1022,9 @@ function listenToCells() {
     const panel = document.querySelector('nav > details[open], #town[open]')
     if (panel) panel.open = false
     if (panel && !hit) return // a tap that only puts the panel away keeps the card
-    if (hit?.airport) openAirport(hit.airport)
+    if (risk && !hit?.risk) openRisk(null)
+    if (hit?.risk) openRisk(hit.risk, hit.at)
+    else if (hit?.airport) openAirport(hit.airport)
     else if (hit) openCell(hit.cell)
     else if (!$('card').hidden) closeCard()
   })
@@ -870,7 +1035,7 @@ function listenToCells() {
 
 /** The mouse shows what a click would open: a ring on the cell, or the report of the airport. */
 function hover(hit) {
-  const key = (h) => h?.airport?.code ?? h?.cell?.id
+  const key = (h) => h?.airport?.code ?? h?.cell?.id ?? h?.risk?.sources[0]
   if (key(hit) === key(hovered)) return
   hovered = hit
   map.getCanvas().style.cursor = hit ? 'pointer' : ''
@@ -880,7 +1045,7 @@ function hover(hit) {
   if (!hit?.airport || hit.airport.code === airport) return
   const a = hit.airport
   const text = element('div')
-  text.append(bold(a.name), ...[reportOf(a, Date.now()), viewOf(a.view), skyOf(a.sky), windOf(a.wind), turnOf(a.turn)].filter(Boolean).map((line) => element('p', line)))
+  text.append(bold(a.name), ...[reportOf(a, Date.now()), viewOf(a.view), skyOf(a.sky), windOf(a.wind), turnOf(a.turn), stormOf(a.taf, Date.now())].filter(Boolean).map((line) => element('p', line)))
   popup = new Popup({ closeButton: false, closeOnClick: false, focusAfterOpen: false, offset: 14, maxWidth: '18rem' })
     .setLngLat([a.lon, a.lat]).setDOMContent(text).addTo(map)
 }
@@ -954,6 +1119,18 @@ $('town-search').addEventListener('input', drawFound)
 $('town-search').addEventListener('keydown', ({ key }) => {
   if (key === 'Enter') $('town-found').querySelector('button')?.click()
 })
+$('locate').addEventListener('click', () => followMe())
+$('loud').addEventListener('click', () => toggleLoud($('loud').ariaPressed !== 'true'))
+$('alarm-close').addEventListener('click', () => {
+  closed = { rank: rung?.rank ?? 0, at: Date.now() }
+  drawTown()
+})
+$('alarm-see').addEventListener('click', () => {
+  const { cell } = outlookOf(data, placeOfTown(), Date.now())
+  $('alarm-close').click()
+  $('town').open = false
+  if (cell) openCell(cell, [town.geometry.coordinates])
+})
 addEventListener('resize', drawNotice)
 drawFound()
 refresh()
@@ -963,4 +1140,5 @@ setInterval(() => {
   refresh()
 }, REFRESH_MS)
 loadTowns()
+if (recall(TOWN_KEY) === HERE) mayFollow().then((may) => may && followMe(true))
 document.addEventListener('visibilitychange', () => document.hidden || refresh())
