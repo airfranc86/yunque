@@ -490,6 +490,7 @@ nav { display: flex; gap: 0.5rem; }
   #status b { display: inline; margin-right: 0.45rem; font-size: 1.125rem; line-height: 1.25; }
   .trial { margin: 0; font-size: 0.75rem; line-height: 1.25; }
   .sheet { max-height: 70dvh; }
+  #hint { bottom: 3.5rem; max-width: calc(100% - 2 * (var(--button) + 26px)); } /* clear of the controls of the map */
   #notice { top: 10px; left: auto; right: calc(var(--button) + 26px); max-width: calc(54% - 7rem); } /* the card takes the other side */
   /* At one side, so that the storm stays in view. */
   #card { right: auto; bottom: 0.75rem; width: min(20rem, 46%); max-height: calc(100% - 1.5rem); }
