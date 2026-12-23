@@ -207,3 +207,18 @@ def test_without_reports_there_is_no_airport_data(answer):
 
 def test_airports_that_are_not_in_the_list_are_ignored():
     assert observe([report("03:35", code="SUMU")]) == []
+
+
+def test_a_report_that_cannot_be_read_only_costs_its_airport(caplog):
+    broken = {key: value for key, value in report("03:00", code="SACO").items() if key != "rawOb"}
+    assert [a["code"] for a in observe([broken, report("03:00")])] == ["SAAV"]
+    assert "SACO" in caplog.text
+
+
+def test_a_forecast_that_cannot_be_read_only_costs_its_airport(caplog):
+    broken = {"icaoId": "SACO", "rawTAF": "TAF SACO", "fcsts": [period(1, 23), period(4, 6, change="NEW")]}
+    airports = observe(
+        [report("03:00"), report("03:00", code="SACO")], [broken, *taf(period(1, 23, wdir=90, kt=5))]
+    )
+    assert {a["code"]: a["taf"] and a["taf"]["raw"] for a in airports} == {"SAAV": "TAF SAAV", "SACO": None}
+    assert "SACO" in caplog.text

@@ -178,40 +178,62 @@ def _changes(periods: list[dict], now: datetime) -> list[dict]:
     return changes
 
 
+def _each(name: str, groups: dict[str, list[dict]], read: Callable[[list[dict]], dict]) -> dict[str, dict]:
+    """What each airport says. One that cannot be read is left out, and the rest go on."""
+    found = {}
+    for code, entries in sorted(groups.items()):
+        try:
+            found[code] = read(entries)
+        except (ValueError, KeyError, TypeError, IndexError) as error:
+            log.warning("%s of %s not understood: %r", name, code, error)
+    return found
+
+
+def _by_code(answer: bytes) -> dict[str, list[dict]]:
+    groups: dict[str, list[dict]] = {}
+    for entry in json.loads(answer):
+        if entry["icaoId"] in NAMES:
+            groups.setdefault(entry["icaoId"], []).append(entry)
+    return groups
+
+
 def _forecasts(now: datetime, fetch: Callable[[str], bytes]) -> dict[str, dict]:
     try:
-        answer = json.loads(fetch(f"{API}/taf?ids={','.join(NAMES)}&format=json"))
-        return {f["icaoId"]: {"raw": f["rawTAF"], "changes": _changes(f["fcsts"], now)} for f in answer}
-    except (goes.SatelliteError, ValueError, KeyError, TypeError, IndexError) as error:
+        groups = _by_code(fetch(f"{API}/taf?ids={','.join(NAMES)}&format=json"))
+    except (goes.SatelliteError, ValueError, KeyError, TypeError) as error:
         log.warning("no airport forecasts: %s", error)
         return {}
+    return _each(
+        "forecast", groups, lambda f: {"raw": f[-1]["rawTAF"], "changes": _changes(f[-1]["fcsts"], now)}
+    )
+
+
+def _airport(reports: list[dict], now: datetime) -> dict:
+    reports = sorted(reports, key=lambda r: r["obsTime"])
+    last = reports[-1]
+    return {
+        "code": last["icaoId"],
+        "name": NAMES[last["icaoId"]],
+        "lat": last["lat"],
+        "lon": last["lon"],
+        "utc": iso(_utc(last["obsTime"])),
+        "wind": _wind(last),
+        "sky": _sky(last.get("wxString")),
+        "view": _view(last, now),
+        "raw": last["rawOb"],
+        "turn": _turn(reports, now),
+    }
 
 
 def airports(now: datetime, fetch: Callable[[str], bytes] = goes.fetch) -> list[dict] | None:
     """The latest report of each airport, its last wind turn and its forecast; None when the source fails."""
     try:
-        answer = json.loads(fetch(f"{API}/metar?ids={','.join(NAMES)}&hours={HISTORY_HOURS}&format=json"))
-        by_code: dict[str, list[dict]] = {}
-        for report in sorted(answer, key=lambda r: r["obsTime"]):
-            if report["icaoId"] in NAMES:
-                by_code.setdefault(report["icaoId"], []).append(report)
-        found = [
-            {
-                "code": code,
-                "name": NAMES[code],
-                "lat": reports[-1]["lat"],
-                "lon": reports[-1]["lon"],
-                "utc": iso(_utc(reports[-1]["obsTime"])),
-                "wind": _wind(reports[-1]),
-                "sky": _sky(reports[-1].get("wxString")),
-                "view": _view(reports[-1], now),
-                "raw": reports[-1]["rawOb"],
-                "turn": _turn(reports, now),
-            }
-            for code, reports in sorted(by_code.items())
-        ]
+        groups = _by_code(fetch(f"{API}/metar?ids={','.join(NAMES)}&hours={HISTORY_HOURS}&format=json"))
     except (goes.SatelliteError, ValueError, KeyError, TypeError) as error:
         log.warning("no airport reports: %s", error)
         return None
+    found = _each("report", groups, lambda reports: _airport(reports, now))
+    if groups and not found:
+        return None  # none can be read: the source changed
     forecasts = _forecasts(now, fetch) if found else {}
-    return [{**airport, "taf": forecasts.get(airport["code"])} for airport in found]
+    return [{**airport, "taf": forecasts.get(code)} for code, airport in found.items()]

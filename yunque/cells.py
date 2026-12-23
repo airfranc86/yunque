@@ -22,8 +22,8 @@ MIN_PIXELS = 25  # smaller areas flicker: on 2026-12-22 half of them were lost w
 # A large cloud can hold several storms: each area colder than this and at least this large is one.
 CORE_C = -65.0
 CORE_KM2 = 1000
-# An active core is where flashes crowd together: 8 or more every 100 km2 in 10 minutes, once smoothed. A small spot
-# needs many more. The cold tells less, because the anvil of an old storm is as cold as a new one.
+# An active core is where flashes crowd together: 8 or more every 100 km2 in 10 minutes, once smoothed.
+# A small spot needs many more. The cold tells less: the anvil of an old storm is as cold as a new one.
 ACTIVE_PER_KM2 = 0.08
 ACTIVE_PIXELS = 4  # about 10 km, the size of a pixel of the lightning mapper
 MIN_LINE = 24  # points of a line around some 15 km: a smaller one comes and goes
