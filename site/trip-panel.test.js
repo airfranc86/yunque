@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 
 import { destination } from './geo.js'
-import { isSame } from './risk.js'
+import { isSame, wasTold } from './risk.js'
 
 // watch.js listens to the page as soon as it is read.
 globalThis.document = { addEventListener: () => {} }
@@ -113,6 +113,27 @@ test('a storm that is less urgent for a standing car does not take the headline 
   assert.ok(car.told().includes('<h2>Hay riesgo de cruzarse con una tormenta con rayos</h2>'))
   assert.ok(!car.told().includes(COMING))
   assert.ok(wait.odds && !car.told().includes(wait.odds))
+})
+
+/** The alarms that still call after the person closes the first one. */
+const afterClosing = (alarms) => alarms.filter((one) => !wasTold(one, [{ ...alarms[0], at: Date.now() }], Date.now() - 1))
+
+test('two storms far apart on one stretch call each by itself, and both say where the stretch ends', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const car = await followedAt50(weather(stormAt(70, 0), stormAt(140, 0)))
+  const [near, far, ...more] = car.alarms()
+  assert.deepEqual([more, afterClosing(car.alarms()).map(({ road }) => road)], [[], [far.road]])
+  assert.ok(far.road[0] > near.road[0] && far.road[1] === near.road[1])
+  assert.equal(far.text.split('.')[0], near.text.split('.')[0]) // when the car would be out of it
+  assert.equal(car.told().match(/<li>/g).length, 1) // the list still tells one stretch
+})
+
+test('two storms close to each other call once', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const car = await followedAt50(weather(stormAt(70, 0), stormAt(90, 0)))
+  assert.equal(car.alarms().length, 1)
 })
 
 test('a car that keeps driving is not warned of what it leaves behind', async (t) => {

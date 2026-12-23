@@ -103,6 +103,15 @@ test('closing the alarm of a storm says nothing of another one farther on, nor o
   assert.equal(told({}, storm), false) // the one of the place of the device
   assert.equal(told(storm, {}), false)
 })
+test('the alarm of a storm stays closed while it moves, and says nothing of one far away on the same stretch', () => {
+  const alarm = (id, lon) => ({ rank: 2, what: 'Tormenta con rayos', road: [40, 60], cell: { id, lat: -32, lon } })
+  const told = (one) => wasTold(one, [{ ...alarm('a', -64), at: NOW }], NOW - 1)
+  assert.equal(told({ ...alarm('a', -63), road: [50, 70] }), true) // the same cell, which moved
+  assert.equal(told({ ...alarm('a', -64), road: [120, 130] }), false) // another stretch of the road, as before
+  assert.equal(told(alarm('b', -63.8)), true) // another one, 19 km away
+  assert.equal(told(alarm('b', -63.5)), false) // 47 km away
+})
+
 test('an area without height does not break the map', () => {
   assert.deepEqual(middleOf([[-64, -31], [-63, -31], [-62, -31], [-64, -31]])[0], -64)
 })

@@ -265,7 +265,8 @@ The alarm is only for the place of the device, and only while the page is open (
 - Hail and wind are named only when the text of the SMN names them. The satellite cannot see them.
 - The place is never sent nor written down: the browser keeps only that the person chose to use it.
 - A closed alarm comes back if it gets worse, or after an hour. On a trip, closing the one of a storm does not silence the
-  others: a storm more than 15 km farther on the road, or a notice of the SMN, calls by itself.
+  others: a storm more than 30 km away from it (not measured), even on the same stretch of the road, one more than 15 km
+  farther on the road, or a notice of the SMN, calls by itself.
 - With the phone locked, or with another application in front, there is no alarm. That needs a server that sends
   notifications.
 
