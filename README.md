@@ -47,17 +47,17 @@ uv run python -m scripts.backtest --from 2026-12-22T21:00Z --to 2026-12-23T04:50
 
 | Ahead | Compared | Lost | Median error | 80% of errors under | Same, if cells stood still |
 |---|---|---|---|---|---|
-| 30 min | 317 | 171 | 15.2 km | 32.6 km | 51.6 km |
-| 60 min | 231 | 241 | 30.5 km | 52.6 km | 84.1 km |
+| 30 min | 287 | 195 | 14.4 km | 29.5 km | 47.0 km |
+| 60 min | 198 | 271 | 28.1 km | 50.1 km | 74.2 km |
 
-The circles on the page use the 80% column, rounded up (33 and 53 km). Read these numbers with care:
+The circles on the page are 33 and 53 km, the 80% column before large clouds were divided, which is on the safe side. Read these numbers with care:
 
 - "Lost" are cells that merged, split, faded or changed identity before the time was up. They have no error to measure,
   so the table only speaks for the cells that could be followed.
 - One night is a small sample, and the margins were measured on the same night that was used to choose the
   minimum cell size.
-- Trend: of the cells whose top was cooling and could be followed, 78 of 89 were larger 30 minutes later. A warming top
-  says less: 37 of 103 still grew, so the page only says that the cell "may be" weakening.
+- Trend: of the cells whose top was cooling and could be followed, 72 of 82 were larger 30 minutes later. A warming top
+  says less: 33 of 94 still grew, so the page only says that the cell "may be" weakening.
 
 ## Lightning
 
@@ -84,17 +84,22 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 
 ## Known limits
 
+- A large cloud can hold several storms. Each area of it at −65 °C or colder and at least 1,000 km² is a cell of its
+  own, with the part of the cloud nearest to it. Before this, a strong storm next to a huge one had no point and no arrow
+  (2026-12-23, between Córdoba and Rosario). Warmer or smaller cores stay inside their cloud. Dividing them lost the
+  track of a few more cells at 60 minutes: 271 against 241 on the night above.
 - The point is the highest top of the cell, not the place of the rain. A large storm can have several tops: the point
   stays on the same one while it is among the coldest (3 °C), and jumps when another one wins.
-- The speed comes from the centre of the cell, which is steadier than its top: around the centre, 80% of the errors were
-  under 21 and 37 km in the first four hours, but the centre of a large storm can be far from its strongest part.
+- The speed comes from the centre of the cell, which is steadier than its top: the centre of its cold core (−65 °C, at
+  least 1,000 km²), or of the whole cell when it has none. With the whole cloud always as the centre, a large storm lost
+  its arrow each time that a second core appeared.
 - Merging cells move the centre without real movement. The speed is the median of the steps of the last hour, so one jump
   does not turn the arrow once the cell is in four images. Several jumps in a row still can.
 - The arrow waits for the third image of a cell. With two, about one arrow in eight pointed against the nearest large
   storm; with three, one in ten. Some of those are real, because cells do not all move the same way.
 - The page stops at zoom 10: the satellite pixels are 2 km wide, so a closer view would only show a blur.
 - A cell slower than 5 km/h is called almost still and gets no arrow and no circles.
-- A cold high cloud without a storm can count as a cell. Those without flashes are dimmed.
+- A cold high cloud without a storm can count as a cell. Those without flashes have a hollow point.
 - The satellite sees about 70 to 90% of the flashes, cannot tell which ones reach the ground, and sees almost nothing south
   of 52° S. Flashes say nothing about rain or hail.
 - The cloud top can look shifted 10 to 17 km from its real place (no parallax correction).

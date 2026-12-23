@@ -8,7 +8,7 @@ from scipy import ndimage
 from yunque import glm, goes
 
 # Provisional thresholds in degrees Celsius: there is no universal value, adjust them with real storms.
-# RAMP in render.py, the scale in site/style.css and the texts of site/index.html repeat them.
+# RAMP in render.py, the scale in site/style.css and the texts of site/index.html repeat them, and CORE_C.
 CELL_C = -52.0
 STRONG_C = -60.0
 INTENSE_C = -70.0
@@ -18,6 +18,9 @@ FLASH_KM = 20.0  # the cloud top looks shifted 10 to 17 km, so a flash can fall 
 AIRPORT_KM = 30.0  # an airport this close to the edge of a cell is near it
 AREA_PIXELS = 14  # about 35 km between the points that cover a cell
 MIN_PIXELS = 25  # smaller areas flicker: on 2026-12-22 half of them were lost within 30 min
+# A large cloud can hold several storms: each area colder than this and at least this large is one.
+CORE_C = -65.0
+CORE_KM2 = 1000
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,34 @@ def _pixel_area_km2(image: goes.Image) -> np.ndarray:
     dlat_row, dlat_col = np.gradient(lat)
     dlon_row, dlon_col = np.gradient(lon)
     return np.abs(dlat_row * dlon_col - dlat_col * dlon_row) * km * east
+
+
+def _split(image: goes.Image, labels: np.ndarray, ids: list[int], pixel_km2: np.ndarray):
+    """Divides the clouds that have two or more large cold cores, each pixel going to the nearest one.
+
+    Returns the labels, their ids, and the pixels that tell where each one is: its large core, so that the
+    centre does not jump when a second one appears, or the whole cloud when it has none.
+    """
+    labels, ids, centre = labels.copy(), list(ids), labels > 0
+    boxes = ndimage.find_objects(labels)
+    following = int(labels.max()) + 1
+    for label in list(ids):
+        box = boxes[label - 1]
+        cloud = labels[box] == label
+        cores, _ = ndimage.label(cloud & (image.top_c[box] < CORE_C))
+        sizes = np.bincount(cores.ravel(), weights=pixel_km2[box].ravel())[1:]
+        large = [core for core, km2 in enumerate(sizes, start=1) if km2 >= CORE_KM2]
+        if not large:
+            continue
+        inside = np.isin(cores, large)
+        rows, cols = ndimage.distance_transform_edt(~inside, return_distances=False, return_indices=True)
+        nearest = cores[rows, cols]
+        centre[box][cloud] = inside[cloud]
+        for core in large[1:]:  # the first one keeps the label of the cloud
+            labels[box][cloud & (nearest == core)] = following
+            ids.append(following)
+            following += 1
+    return labels, ids, centre
 
 
 def _to_latlon(image: goes.Image, rows, cols):
@@ -129,9 +160,11 @@ def detect(
     ids = [i for i in range(1, count + 1) if sizes[i] >= MIN_PIXELS and i not in cut]
     if not ids:
         return []
-    areas = ndimage.sum(_pixel_area_km2(image), labels, ids)
+    pixel_km2 = _pixel_area_km2(image)
+    labels, ids, centre = _split(image, labels, ids, pixel_km2)
+    areas = ndimage.sum(pixel_km2, labels, ids)
     tops = ndimage.minimum(image.top_c, labels, ids)
-    rows, cols = zip(*ndimage.center_of_mass(cold, labels, ids), strict=True)
+    rows, cols = zip(*ndimage.center_of_mass(centre, labels, ids), strict=True)
     lats, lons = _to_latlon(image, rows, cols)
     peaks = _peaks(image, labels)
     near = _airports(image, labels, ids, places or {})

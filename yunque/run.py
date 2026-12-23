@@ -24,7 +24,7 @@ FRAMES = 12
 KEEP_TURNS = 5000  # about 1 MB; the page never reads this file
 LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publishes late
 
-# 80th percentile of the error measured by scripts/backtest.py (see README): 32.6 and 52.6 km.
+# 80th percentile of the error in scripts/backtest.py (see README): 29.5 and 50.1 km, rounded up with slack.
 MARGINS_KM = {"30": 33, "60": 53}
 
 SITE = Path(__file__).parent.parent / "site"

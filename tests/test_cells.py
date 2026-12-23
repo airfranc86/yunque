@@ -109,3 +109,24 @@ def test_the_area_covers_the_cloud_and_even_the_smallest_cell_has_a_point():
     assert len(large.area) > 10
     assert max(abs(lat + 31.4) for lat, _ in large.area) > 0.7
     assert len(small.area) >= 1
+
+
+def test_each_cold_core_of_a_large_cloud_is_a_cell_of_its_own():
+    cloud = (-31.4, -64.2, 90, -55)
+    img = image([cloud, (-31.0, -64.8, 14, -75), (-31.8, -63.6, 14, -68)])
+    at = np.array([(-31.0, -64.8), (-31.8, -63.6), (-31.85, -63.6)])
+    found = cells.detect(img, at)
+    assert sorted((c.level, c.flashes) for c in found) == [("intense", 1), ("strong", 2)]
+    west = next(c for c in found if c.level == "intense")
+    assert (west.lat, west.lon) == pytest.approx((-31.0, -64.8), abs=0.03)
+    assert west.peaks[0] == pytest.approx((-31.0, -64.8), abs=0.2)  # anywhere on the flat top of its core
+    # The two share the whole cloud between them: nothing of it is lost.
+    (whole,) = cells.detect(image([cloud]))
+    assert sum(c.area_km2 for c in found) == pytest.approx(whole.area_km2, abs=2)
+
+
+def test_a_spot_too_small_to_last_does_not_split_a_cloud_and_its_centre_is_its_core():
+    # The centre must not jump, and lose its arrow, when a second core appears.
+    img = image([(-31.4, -64.2, 90, -55), (-31.0, -64.8, 14, -75), (-31.8, -63.6, 6, -75)])
+    (found,) = cells.detect(img)
+    assert (found.lat, found.lon) == pytest.approx((-31.0, -64.8), abs=0.03)
