@@ -17,7 +17,7 @@ INTENSE_FROM_C = 3.0
 STRONG_FROM_C = 15.0
 SMOOTH_PIXELS = 2  # the single coldest pixel flickers; this looks at the coldest few kilometres
 SAME_TOP_C = 3.0  # a storm can have several tops: these are as cold as the coldest, for practical purposes
-FLASH_KM = 20.0  # the cloud top looks shifted 10 to 17 km, so a flash can fall outside its own cell
+FLASH_KM = 20.0  # a storm grows at its edge, where its cloud is not cold yet and is not part of the cell
 AIRPORT_KM = 30.0  # an airport this close to the edge of a cell is near it
 AREA_PIXELS = 14  # about 35 km between the points that cover a cell
 MIN_PIXELS = 25  # smaller areas flicker: on 2026-12-22 half of them were lost within 30 min
@@ -27,7 +27,8 @@ CORE_KM2 = 1000
 # An active core is where flashes crowd together: 8 or more every 100 km2 in 10 minutes, once smoothed.
 # A small spot needs many more. The cold tells less: the anvil of an old storm is as cold as a new one.
 ACTIVE_PER_KM2 = 0.08
-ACTIVE_PIXELS = 4  # about 10 km, the size of a pixel of the lightning mapper
+ACTIVE_PIXELS = 3  # some 8 km, the size of a pixel of the lightning mapper: wider, the line left the cloud
+NO_CLOUD_C = (-35.0, -25.0)  # where the cloud ends: the lines fade out between these, and do not leave it
 MIN_LINE = 24  # points of a line around some 15 km: a smaller one comes and goes
 
 
@@ -39,7 +40,7 @@ class Cell:
     area_km2: int
     top_c: float
     peaks: tuple[tuple[float, float], ...] = ()  # where its highest tops are, coldest first
-    flashes: int | None = None  # in the 10 minutes before the image; None without lightning data
+    flashes: int | None = None  # in the 10 minutes of the image; None without lightning data
     airports: tuple[str, ...] = ()  # codes of those near it
     area: tuple[tuple[float, float], ...] = ()  # points that cover its cloud, so that the page can be touched
     height_km: float | None = None  # of its highest top above the sea; None without that data
@@ -126,6 +127,7 @@ def active_cores(image: goes.Image, flashes: np.ndarray) -> list[list[tuple[floa
     counts = np.zeros(image.top_c.shape)
     np.add.at(counts, _pixels_of(image, flashes), 1)
     crowding = ndimage.gaussian_filter(counts, ACTIVE_PIXELS) / _pixel_area_km2(image)
+    crowding *= np.interp(np.nan_to_num(image.top_c, nan=NO_CLOUD_C[0]), NO_CLOUD_C, (1, 0))
     found = []
     for line in contourpy.contour_generator(z=crowding).lines(ACTIVE_PER_KM2):
         if len(line) < MIN_LINE or (line[0] != line[-1]).any():  # small, or cut by the edge of the image

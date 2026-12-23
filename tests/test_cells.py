@@ -184,11 +184,19 @@ def crowd(lat, lon, count=200, spread=0.08):
 
 
 def test_the_core_where_flashes_crowd_together_gets_a_closed_outline():
-    (line,) = cells.active_cores(image([]), crowd(-31.0, -64.0))
+    (line,) = cells.active_cores(image([(-31.0, -64.0, 60, -60)]), crowd(-31.0, -64.0))
     assert line[0] == line[-1]
     lon, lat = np.array(line).T
     assert lon.min() < -64.0 < lon.max() and lat.min() < -31.0 < lat.max()
     assert np.hypot(lat + 31.0, (lon + 64.0) * 0.86).max() * 111.2 < 45
+
+
+def test_the_outline_of_a_core_does_not_leave_its_cloud():
+    img = image([(-31.0, -63.6, 40, -60)])  # its western edge is near the crowd
+    (line,) = cells.active_cores(img, crowd(-31.0, -64.0))
+    rows, cols = cells._pixels_of(img, np.array(line)[:, ::-1])
+    assert (img.top_c[rows, cols] < 0).mean() > 0.9
+    assert cells.active_cores(image([]), crowd(-31.0, -64.0)) == []
 
 
 def test_two_cores_of_the_same_cloud_get_an_outline_each():
@@ -199,11 +207,12 @@ def test_two_cores_of_the_same_cloud_get_an_outline_each():
 
 
 def test_scattered_flashes_have_no_core():
-    assert cells.active_cores(image([]), crowd(-31.5, -64.0, spread=1.0)) == []
-    assert cells.active_cores(image([]), np.empty((0, 2))) == []
+    img = image([(-31.5, -64.0, 90, -60)])
+    assert cells.active_cores(img, crowd(-31.5, -64.0, spread=1.0)) == []
+    assert cells.active_cores(img, np.empty((0, 2))) == []
 
 
 def test_a_core_at_sea_has_no_outline():
-    img = image([], centre=(-38.0, -57.5))
+    img = image([(-38.5, -55.5, 60, -60), (-37.5, -59.0, 60, -60)], centre=(-38.0, -57.5))
     lines = cells.active_cores(img, np.concatenate([crowd(-38.5, -55.5), crowd(-37.5, -59.0)]))
     assert [round(np.array(line)[:, 0].mean()) for line in lines] == [-59]

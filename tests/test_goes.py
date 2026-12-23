@@ -18,15 +18,24 @@ KEY = "ABI-L2-CMIPF/2026/356/22/OR_ABI-L2-CMIPF-M6C13_G19_s20263562250204_e20263
 
 
 def test_scan_angles_to_lat_lon_match_the_noaa_example():
-    lat, lon = goes.scan_to_latlon(GUIDE_Y, GUIDE_X)
+    lat, lon = goes.scan_to_latlon(GUIDE_Y, GUIDE_X, height_m=0)
     assert lat == pytest.approx(GUIDE_LAT, abs=1e-6)
     assert lon == pytest.approx(GUIDE_LON, abs=1e-6)
 
 
 def test_lat_lon_to_scan_angles_match_the_noaa_example():
-    y, x = goes.latlon_to_scan(GUIDE_LAT, GUIDE_LON)
+    y, x = goes.latlon_to_scan(GUIDE_LAT, GUIDE_LON, height_m=0)
     assert y == pytest.approx(GUIDE_Y, abs=1e-6)
     assert x == pytest.approx(GUIDE_X, abs=1e-6)
+
+
+def test_a_cloud_is_placed_under_its_top_and_not_where_it_is_seen_against_the_ground():
+    lat, lon = -32.0, -64.0
+    seen_lat, seen_lon = goes.scan_to_latlon(*goes.latlon_to_scan(lat, lon), height_m=0)
+    # The satellite looks from the north-west: the top hides ground to the south-east.
+    assert (seen_lat - lat) * 111.2 == pytest.approx(-9.2, abs=0.3)
+    assert (seen_lon - lon) * 111.2 * np.cos(np.radians(lat)) == pytest.approx(3.4, abs=0.3)
+    assert goes.scan_to_latlon(*goes.latlon_to_scan(lat, lon)) == pytest.approx((lat, lon), abs=1e-6)
 
 
 def test_scan_angles_off_the_earth_are_nan():

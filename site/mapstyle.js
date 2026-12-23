@@ -106,8 +106,8 @@ export function mapStyle(theme) {
       { id: 'zone-halo', type: 'line', source: 'zones', paint: { 'line-color': c.edge, 'line-width': 3.2, 'line-opacity': dimmed(byLevel(0.6, 0.45, 0.25)) } },
       { id: 'zone-edge', type: 'line', source: 'zones', paint: { 'line-color': c.move, 'line-width': 1.2, 'line-opacity': dimmed(byLevel(0.85, 0.7, 0.5)) } },
       // Only a line, above the circles: what is inside is the part of the image that matters most.
-      { id: 'core-halo', type: 'line', source: 'cores', layout: { 'line-join': 'round' }, paint: { 'line-color': c.edge, 'line-width': byZoom(3.8, 6) } },
-      { id: 'core', type: 'line', source: 'cores', layout: { 'line-join': 'round' }, paint: { 'line-color': c.flash, 'line-width': byZoom(1.7, 2.8) } },
+      { id: 'core-halo', type: 'line', source: 'cores', layout: { 'line-join': 'round' }, paint: { 'line-color': c.edge, 'line-width': byZoom(2.6, 3.8) } },
+      { id: 'core', type: 'line', source: 'cores', layout: { 'line-join': 'round' }, paint: { 'line-color': c.flash, 'line-width': byZoom(1.1, 1.7) } },
       { id: 'airport', type: 'symbol', source: 'airports', layout: { 'icon-image': ['case', ['get', 'low'], 'fog', 'plane'], 'symbol-sort-key': ['case', ['get', 'low'], 1, 0], 'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.7, 6, 1.1], 'icon-allow-overlap': true } },
       // Where the chosen cell came from: dashed, with a point per image. Where it goes is the solid arrow.
       { id: 'route-halo', type: 'line', source: 'route', filter: isShape('LineString'), paint: { 'line-color': c.edge, 'line-width': 5, 'line-opacity': 0.6 } },

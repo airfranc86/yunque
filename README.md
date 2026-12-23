@@ -13,7 +13,7 @@ These are estimates, not alerts. Official alerts for Argentina come from the
 | File | What it does |
 |---|---|
 | `yunque/goes.py` | Finds and downloads the images, crops Argentina, converts to °C, satellite grid to latitude and longitude |
-| `yunque/glm.py` | Reads the flashes seen by the satellite in the 10 minutes before each image |
+| `yunque/glm.py` | Reads the flashes seen by the satellite in the 10 minutes that each image takes |
 | `yunque/height.py` | Reads the height of the cloud tops worked out by NOAA (ACHA) |
 | `yunque/gfs.py` | Reads single fields of the GFS weather model of NOAA, a few tens of KB of files of 40 MB |
 | `yunque/tropopause.py` | How cold the tropopause of the day is at each place, and the usual one of each month if it is missing |
@@ -52,8 +52,8 @@ uv run python -m scripts.backtest --from 2026-12-22T21:00Z --to 2026-12-23T04:50
 
 | Ahead | Compared | Lost | Median error | 80% of errors under | Same, if cells stood still |
 |---|---|---|---|---|---|
-| 30 min | 285 | 191 | 14.5 km | 29.7 km | 47.2 km |
-| 60 min | 198 | 265 | 28.1 km | 50.1 km | 74.2 km |
+| 30 min | 285 | 191 | 14.3 km | 29.7 km | 47.1 km |
+| 60 min | 198 | 265 | 27.9 km | 50.0 km | 74.0 km |
 
 The circles on the page are 33 and 53 km, the 80% column before large clouds were divided, which is on the safe side. Read these numbers with care:
 
@@ -94,13 +94,13 @@ the level of one storm in four, so it is only a spare part.
 
 A storm is not measured when its centre and all its highest tops are at sea: no point, no arrow, no outline and no count.
 The cloud stays in the picture. Lakes, the Río de la Plata up to the line between Punta Rasa and Punta del Este, and some
-25 km from the coast count as land, because the satellite sees the cloud tops 10 to 17 km towards the sea. A storm that
-comes in from the sea starts as a new cell, so its arrow takes 20 minutes.
+25 km from the coast count as land, so that a storm over the coast is not lost. A storm that comes in from
+the sea starts as a new cell, so its arrow takes 20 minutes.
 
 ## Lightning
 
-Each cell carries the flashes of the 10 minutes before its image. A flash goes to the nearest cell up to 20 km away,
-because the cloud top looks shifted; the rest are counted apart. Measured on 2026-12-22 22:40 to 2026-12-23 01:00 UTC:
+Each cell carries the flashes of the 10 minutes that its image takes. A flash goes to the nearest cell up to 20 km away,
+because a storm grows at its edge, where the cloud is not cold yet; the rest are counted apart. Measured on 2026-12-22 22:40 to 2026-12-23 01:00 UTC:
 
 - 82% of the flashes belong to a cell.
 - About half of the cells have no flash in 10 minutes. They stay moderate (see Levels).
@@ -110,13 +110,25 @@ because the cloud top looks shifted; the rest are counted apart. Measured on 202
 ## Active cores
 
 A violet line goes around each place where the flashes crowd together: a smoothed mean of 8 or more every 100 km² in the
-10 minutes before the image. The mean spreads each flash over some 10 km, so a small spot needs many more flashes to get
+10 minutes of the image. The mean spreads each flash over some 8 km, so a small spot needs many more flashes to get
 a line, and some groups with 8 every 100 km² have none. A line cut by the edge of the image is left out. It tells the storm that is active now from the old cloud around it, which can be just as cold: on 2026-12-23
 at 11:00 UTC a storm with more than 600 flashes near Monte Caseros had no mark of its own, because its cloud had joined
 one of 360,000 km² that was all at −65 °C or colder. Measured over 8 images of that morning (10:00 to 11:10 UTC):
 
-- 8 to 12 cores in each image, with 78 to 85% of all the flashes inside.
+- 6 to 8 cores over land in each image, with 74 to 88% of the flashes over land inside.
 - An outline of the cold (−75 °C) was tried first: it marked parts of the old cloud and left out active storms.
+
+The lines were first drawn some 18 km to the north-west of their clouds, for two reasons (2026-12-23):
+
+- The satellite takes 10 minutes for the whole disk, from north to south, and Argentina comes in the last 3. The flashes
+  of the 10 minutes before the start were 13 minutes older than the cloud on average, which is 13 km at 60 km/h. Now they are those
+  of the 10 minutes of the scan.
+- The lightning positions of NOAA take the height of the cloud into account and those of the image do not. A top at 12 km
+  over Córdoba is seen 10 km to the south-east. Now every pixel is placed as a cloud top at 12 km (`CLOUD_M`).
+
+Over 17 images of the night of 2026-12-22, 62% of the flashes fell on cold cloud (−52 °C) before and 77% do now. The rest
+are mostly at the western edge, where the storms grow and their new towers are not that cold yet. A line ends where the
+cloud does (between −35 and −25 °C).
 
 Each image has its own lines, so they move when the last 2 hours are played. They are not followed from one image to the
 next, so they have no name and no arrow. Without lightning data there are no lines.
@@ -128,21 +140,21 @@ image (`site/town.js`). Each core moves with the arrow of its cell for 60 minute
 plus 0.2 km per minute ahead, the storm is coming. The town is kept in the browser and is never sent.
 
 Measured on 61 images of the night of 2026-12-22, over 653 towns at least 25 km apart. "Lightning" is one flash or more
-within 15 km of the town in the hour after the image:
+within 15 km of the town from 10 to 60 minutes after the start of the image:
 
 | Answer | Times | Followed by lightning |
 |---|---|---|
-| Here: a core within 15 km | 1,539 | 90% |
-| Coming | 1,356 | 83% |
-| Under the cloud of a storm, with its cores elsewhere | 4,952 | 40% |
-| Near: a core within 60 km, not coming | 1,718 | 31% |
-| None | 30,268 | 3% |
+| Here: a core within 15 km | 1,488 | 93% |
+| Coming | 1,576 | 77% |
+| Under the cloud of a storm, with its cores elsewhere | 4,738 | 36% |
+| Near: a core within 60 km, not coming | 1,707 | 30% |
+| None | 30,141 | 2% |
 
-- The hours on the page go from 30 minutes before the time of the arrow to 20 after it: 83% of the storms that came did so
+- The hours on the page go from 30 minutes before the time of the arrow to 20 after it: 87% of the storms that came did so
   in them.
-- Only 24% of the 3,252 arrivals had been called "coming": many storms are born or grow near the town. That is why the page
+- Only 29% of the 2,821 arrivals had been called "coming": many storms are born or grow near the town. That is why the page
   never says that there is no risk, and gives the hour until which it looks.
-- Moving the whole cloud instead of its cores was tried first: only 33 to 37% of its warnings were followed by lightning.
+- Moving the whole cloud instead of its cores was tried first: only 33 to 37% of its warnings came true.
 - It is one night, the same one that was used to choose the distances. More nights have to be measured.
 - South of 52° S the satellite sees almost no lightning, so the page gives no answer there.
 
@@ -183,7 +195,7 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 - A cold high cloud without a storm can count as a cell. Those without flashes have a hollow point.
 - The satellite sees about 70 to 90% of the flashes, cannot tell which ones reach the ground, and sees almost nothing south
   of 52° S. Flashes say nothing about rain or hail.
-- The cloud top can look shifted 10 to 17 km from its real place (no parallax correction).
+- The height of 12 km is the same for every cloud: a storm of 17 km is still 5 km off, and a low cloud up to 10 km.
 - A storm cut by the edge of the area (longitude −76 to −52, latitude −56 to −20) gets no arrow.
 - GitHub starts schedules hours late or not at all. Each run starts the next one instead, after the wait timer of the
   environment `next-update` (7 minutes, free on public repositories). The schedule only revives a broken chain, and

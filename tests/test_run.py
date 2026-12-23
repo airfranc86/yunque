@@ -124,6 +124,15 @@ def test_damaged_previous_data_starts_from_zero(tmp_path):
     assert execute(tmp_path, NOON, Bucket()) == run.FRAMES
 
 
+def test_data_worked_out_in_an_earlier_way_is_not_mixed_with_the_new_one(tmp_path):
+    execute(tmp_path, NOON, Bucket())
+    path = tmp_path / "data" / "cells.json"
+    old = json.loads(path.read_text("utf-8"))
+    del old["method"]
+    path.write_text(json.dumps(old), "utf-8")
+    assert execute(tmp_path, NOON, Bucket()) == run.FRAMES
+
+
 def test_after_a_long_outage_the_old_pictures_are_not_shown_as_the_last_two_hours(tmp_path):
     execute(tmp_path, NOON - timedelta(minutes=60), Bucket())
     late = NOON + timedelta(minutes=170)

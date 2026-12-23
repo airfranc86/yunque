@@ -22,7 +22,7 @@ PUNTA_RASA, PUNTA_DEL_ESTE = (-36.30, -56.77), (-34.97, -54.95)
 def land(mask: np.ndarray) -> np.ndarray:
     """True on land, lakes and the Rio de la Plata, and up to one pixel (some 25 km) off the coast.
 
-    That pixel is there because a cloud top looks shifted 10 to 17 km, towards the sea on the Atlantic coast.
+    That pixel is there so that a storm over the coast is not lost.
     """
     water, _ = ndimage.label(~mask)
     edges = {*water[0], *water[-1], *water[:, 0], *water[:, -1]} - {0}

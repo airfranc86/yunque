@@ -25,7 +25,9 @@ WEST, EAST, SOUTH, NORTH = -76.0, -52.0, -56.0, -20.0
 R_EQ, R_POL = 6378137.0, 6356752.31414
 H = 35786023.0 + R_EQ
 LON_0 = -75.0
-ECC2 = 1 - (R_POL / R_EQ) ** 2
+# The satellite looks from the north-west, so a high cloud is seen over ground some 10 km to its south-east.
+# Every pixel is placed as a cloud top of this height: right to 5 km for storms, to 10 for low clouds.
+CLOUD_M = 12_000.0
 
 KELVIN = 273.15
 MAX_BYTES = 100_000_000  # an image is about 24 MB
@@ -46,13 +48,14 @@ class Image:
     x: np.ndarray
 
 
-def scan_to_latlon(y, x):
-    """Scan angles (radians) to latitude and longitude (degrees); NaN off the Earth."""
+def scan_to_latlon(y, x, height_m=CLOUD_M):
+    """Scan angles (radians) to latitude and longitude (degrees) at that height; NaN off the Earth."""
     y, x = np.asarray(y, dtype=float), np.asarray(x, dtype=float)
-    ratio = (R_EQ / R_POL) ** 2
+    r_eq, r_pol = R_EQ + height_m, R_POL + height_m
+    ratio = (r_eq / r_pol) ** 2
     a = np.sin(x) ** 2 + np.cos(x) ** 2 * (np.cos(y) ** 2 + ratio * np.sin(y) ** 2)
     b = -2 * H * np.cos(x) * np.cos(y)
-    c = H**2 - R_EQ**2
+    c = H**2 - r_eq**2
     with np.errstate(invalid="ignore"):
         distance = (-b - np.sqrt(b**2 - 4 * a * c)) / (2 * a)
     sx = distance * np.cos(x) * np.cos(y)
@@ -63,11 +66,12 @@ def scan_to_latlon(y, x):
     return lat, lon
 
 
-def latlon_to_scan(lat, lon):
-    """Latitude and longitude (degrees) to scan angles y, x (radians). For points the satellite sees."""
+def latlon_to_scan(lat, lon, height_m=CLOUD_M):
+    """Latitude and longitude (degrees) at that height to scan angles y, x (radians), if in sight."""
+    r_eq, r_pol = R_EQ + height_m, R_POL + height_m
     phi, dlon = np.radians(lat), np.radians(np.asarray(lon) - LON_0)
-    phi_c = np.arctan((R_POL / R_EQ) ** 2 * np.tan(phi))
-    rc = R_POL / np.sqrt(1 - ECC2 * np.cos(phi_c) ** 2)
+    phi_c = np.arctan((r_pol / r_eq) ** 2 * np.tan(phi))
+    rc = r_pol / np.sqrt(1 - (1 - (r_pol / r_eq) ** 2) * np.cos(phi_c) ** 2)
     sx = H - rc * np.cos(phi_c) * np.cos(dlon)
     sy = -rc * np.cos(phi_c) * np.sin(dlon)
     sz = rc * np.sin(phi_c)

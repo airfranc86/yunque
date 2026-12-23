@@ -20,6 +20,8 @@ from yunque import cells, glm, goes, height, metar, render, tracks, tropopause
 
 log = logging.getLogger("yunque")
 
+# Raise it when a change moves the cells or the lines: the last 2 hours are then worked out again.
+METHOD = 2
 FRAMES = 12
 KEEP_TURNS = 5000  # about 1 MB; the page never reads this file
 LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publishes late
@@ -39,6 +41,9 @@ def _load_previous(path: Path, now: datetime) -> tuple[tracks.State, list[dict]]
         return zero, []
     try:
         data = json.loads(path.read_text("utf-8"))
+        if data.get("method") != METHOD:
+            log.info("previous data was worked out in another way, starting from zero")
+            return zero, []
         state, frames = tracks.from_json(data), list(data["frames"])
         if state.utc is None or state.utc > now:  # also fails without a time zone
             raise ValueError(f"impossible image time: {state.utc}")
@@ -52,10 +57,10 @@ def _load_previous(path: Path, now: datetime) -> tuple[tracks.State, list[dict]]
         return zero, []
 
 
-def _flashes(end: datetime, read: Callable[[datetime], np.ndarray]) -> np.ndarray | None:
+def _flashes(start: datetime, read: Callable[[datetime], np.ndarray]) -> np.ndarray | None:
     """Without lightning data the map goes on; the page says that there is none."""
     try:
-        return read(end)
+        return read(start)
     except goes.SatelliteError as error:
         log.warning("no lightning data: %s", error)
         return None
@@ -157,6 +162,7 @@ def run(
         (data_dir / url).write_bytes(drawn[url])
     near = {code for t in state.tracks for code in t.cell.airports}
     payload = {
+        "method": METHOD,
         "generated_utc": tracks.iso(now),
         "bounds": {"west": goes.WEST, "south": goes.SOUTH, "east": goes.EAST, "north": goes.NORTH},
         "frames": frames,

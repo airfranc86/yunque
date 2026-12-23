@@ -136,7 +136,7 @@ button svg, :is(footer, #card, #town) summary svg { flex: none; width: 1rem; hei
 .key .port { width: 1.5rem; height: 1.5rem; justify-self: center; color: var(--ink); }
 .key .hollow { fill: none; stroke: currentColor; stroke-width: 1.5; }
 .key .rings { fill: none; stroke: currentColor; stroke-width: 1.5; }
-.core { fill: none; stroke: var(--flash); stroke-width: 2.5; }
+.core { fill: none; stroke: var(--flash); stroke-width: 1.7; }
 
 .rows { display: grid; gap: 0.4rem; padding: 0; list-style: none; }
 .rows button { display: grid; grid-template-columns: 1.25rem 1fr 0.8rem; align-items: center; gap: 0 0.7rem; width: 100%; padding: 0.45rem 0.7rem; text-align: left; }

@@ -31,8 +31,11 @@ def _read(content: bytes) -> np.ndarray:
     return at[good & inside]
 
 
-def flashes(end: datetime, fetch: Callable[[str], bytes] = goes.fetch) -> np.ndarray:
-    """Latitude and longitude of each flash of the 10 minutes before `end`, one per row."""
+def flashes(start: datetime, fetch: Callable[[str], bytes] = goes.fetch) -> np.ndarray:
+    """Latitude and longitude of each flash of the 10 minutes that a scan takes from its `start`, one per row.
+
+    Argentina is scanned in the last 3 of them. With the 10 minutes before the start, the storms had moved on.
+    """
 
     def one(key: str) -> np.ndarray | None:
         try:
@@ -41,9 +44,9 @@ def flashes(end: datetime, fetch: Callable[[str], bytes] = goes.fetch) -> np.nda
             log.warning("skipping one lightning file: %s", error)
             return None
 
-    keys = goes.product_keys("GLM-L2-LCFA", end - WINDOW, end, fetch)
+    keys = goes.product_keys("GLM-L2-LCFA", start, start + WINDOW, fetch)
     with ThreadPoolExecutor(8) as pool:
         found = [f for f in pool.map(one, keys) if f is not None]
     if len(found) < MIN_FILES:
-        raise goes.SatelliteError(f"only {len(found)} of {FILES} lightning files before {end:%H:%M} UTC")
+        raise goes.SatelliteError(f"only {len(found)} of {FILES} lightning files from {start:%H:%M} UTC")
     return np.concatenate(found)

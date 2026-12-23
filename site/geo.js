@@ -79,7 +79,7 @@ export const flashCount = (count) => `${NUMBER.format(count)} rayo${count === 1 
 /** The satellite saw no flash. Without data (null) nothing can be said. */
 export const isQuiet = (flashes) => flashes === 0
 
-/** What the page says about the flashes of a cell in the 10 minutes before its image. */
+/** What the page says about the flashes of a cell in the 10 minutes of its image. */
 export function flashesOf({ flashes, flash_trend: trend }, expired = false) {
   if (isQuiet(flashes)) return 'Sin rayos detectados'
   if (flashes == null) return 'Sin datos de rayos'
