@@ -566,3 +566,13 @@ nav { display: flex; gap: 0.5rem; }
   * { transition: none !important; }
   :active { transform: none !important; }
 }
+/* The high contrast of the system: its colours, over either map. Backgrounds go away in it, but these say something. */
+@media (forced-colors: active) {
+  :root, [data-theme] {
+    --ground: Canvas; --panel: Canvas; --raised: Canvas; --ink: CanvasText; --muted: CanvasText; --invert: 0;
+    --move: Highlight; --on-move: HighlightText; --flash: CanvasText; --on-flash: Canvas;
+  }
+  #alarm, .primary, .ramp, .tile, #slider, #seal, label:has(:checked), [aria-pressed='true'], .counts li::before, :is(h2, h3)[data-level]::before, [data-level] > h2::before { forced-color-adjust: none; }
+  .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: none; } /* the library brings its own for this */
+}
+@media (forced-colors: active) and (prefers-color-scheme: dark) { :root, [data-theme] { --invert: 1; } }
