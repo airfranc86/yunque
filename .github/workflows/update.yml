@@ -33,7 +33,7 @@ jobs:
           uv run pytest -q
           node --test "site/*.test.js"
       - name: Build the page
-        run: uv run python -m yunque.run --out public --restore https://airfranc86.github.io/yunque
+        run: uv run python -m yunque.run --out public --restore https://yunque-ar.github.io
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: public
