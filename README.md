@@ -13,7 +13,8 @@ These are estimates, not alerts. Official alerts for Argentina come from the
 | File | What it does |
 |---|---|
 | `yunque/goes.py` | Finds and downloads the images, crops Argentina, converts to °C, satellite grid to latitude and longitude |
-| `yunque/cells.py` | Finds the cells. The thresholds start here; its comment says where they are repeated |
+| `yunque/glm.py` | Reads the flashes seen by the satellite in the 10 minutes before each image |
+| `yunque/cells.py` | Finds the cells and counts the flashes of each one. The thresholds start here; its comment says where they are repeated |
 | `yunque/tracks.py` | Matches cells between images: speed, bearing, trend |
 | `yunque/render.py` | Draws each image as a WebP aligned with the map |
 | `yunque/run.py` | One complete run. It continues from the last published `data/cells.json` and catches up on missed images |
@@ -24,7 +25,7 @@ These are estimates, not alerts. Official alerts for Argentina come from the
 
 ```bash
 uv sync
-uv run python -m yunque.run --out public   # the first run downloads 12 images, about 290 MB
+uv run python -m yunque.run --out public   # the first run downloads 12 images and their lightning, about 430 MB
 uv run python -m http.server 8000 --directory public
 ```
 
@@ -58,6 +59,16 @@ The circles on the page use the 80% column, rounded up (31 and 50 km). Read thes
 - Trend: of the cells whose top was cooling and could be followed, 49 of 56 were larger 30 minutes later. A warming top
   says less: 24 of 65 still grew, so the page only says that the cell "may be" weakening.
 
+## Lightning
+
+Each cell carries the flashes of the 10 minutes before its image. A flash goes to the nearest cell up to 20 km away,
+because the cloud top looks shifted; the rest are counted apart. Measured on 2026-12-22 22:40 to 2026-12-23 01:00 UTC:
+
+- 82% of the flashes belong to a cell.
+- Without any flash in 10 minutes: 80% of the moderate cells, 22% of the strong ones and 2% of the intense ones.
+- "En aumento" and "en baja" need a change of 25% and 10 flashes. With that limit, 12% of the changes turned back in the
+  next image; with 10%, it was 23%.
+
 ## Known limits
 
 - The point is the highest top of the cell, not the place of the rain. A large storm can have several tops: the point
@@ -68,7 +79,9 @@ The circles on the page use the 80% column, rounded up (31 and 50 km). Read thes
   does not turn the arrow once the cell is in four images. Newer cells and several jumps in a row still can.
 - The page stops at zoom 10: the satellite pixels are 2 km wide, so a closer view would only show a blur.
 - A cell slower than 5 km/h is called almost still and gets no arrow and no circles.
-- A cold high cloud without a storm can count as a cell.
+- A cold high cloud without a storm can count as a cell. Those without flashes are dimmed.
+- The satellite sees about 70 to 90% of the flashes, cannot tell which ones reach the ground, and sees almost nothing south
+  of 52° S. Flashes say nothing about rain or hail.
 - The cloud top can look shifted 10 to 17 km from its real place (no parallax correction).
 - A storm cut by the edge of the area (longitude −76 to −52, latitude −56 to −20) gets no arrow.
 - The GitHub schedule is not punctual, and GitHub may stop schedules of repositories without activity for 60 days.

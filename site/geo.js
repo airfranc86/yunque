@@ -12,6 +12,8 @@ const TRENDS = {
   warming: 'Se está calentando: puede estar debilitándose',
   steady: 'Sin cambios en la temperatura del tope',
 }
+const FLASH_TRENDS = { rising: ', en aumento', steady: ', estable', falling: ', en baja' }
+const NUMBER = new Intl.NumberFormat('es-AR')
 const DIRECTIONS = ['norte', 'noreste', 'este', 'sureste', 'sur', 'suroeste', 'oeste', 'noroeste']
 
 const TIME = new Intl.DateTimeFormat('es-AR', {
@@ -53,6 +55,20 @@ export function describe(cell, expired = false) {
   if (expired) return [title, isMoving(cell) ? `Iba ${course}` : 'Estaba casi quieta']
   const movement = isMoving(cell) ? `Va ${course}` : 'Casi quieta'
   return [title, movement, TRENDS[cell.trend]]
+}
+
+/** `Rayos` with their number: 1 rayo, 4.597 rayos. */
+export const flashCount = (count) => `${NUMBER.format(count)} rayo${count === 1 ? '' : 's'}`
+
+/** The satellite saw no flash. Without data (null) nothing can be said. */
+export const isQuiet = (flashes) => flashes === 0
+
+/** What the page says about the flashes of a cell in the 10 minutes before its image. */
+export function flashesOf({ flashes, flash_trend: trend }, expired = false) {
+  if (isQuiet(flashes)) return 'Sin rayos detectados'
+  if (flashes == null) return 'Sin datos de rayos'
+  if (expired) return `Tenía ${flashCount(flashes)} en 10 min`
+  return `Tormenta eléctrica: ${flashCount(flashes)} en 10 min${FLASH_TRENDS[trend] ?? ''}`
 }
 
 function duration(minutes) {
@@ -99,10 +115,10 @@ export function countByLevel(cells) {
   return count
 }
 
-/** Where the current cells were in an earlier image. */
+/** Where the current cells were in an earlier image, with the flashes they had then. */
 export function positionsAt(cells, utc) {
   return cells.flatMap((cell) => {
     const point = cell.track.find(([time]) => time === utc)
-    return point ? [{ cell, lat: point[1], lon: point[2] }] : []
+    return point ? [{ cell, lat: point[1], lon: point[2], flashes: point[6] }] : []
   })
 }

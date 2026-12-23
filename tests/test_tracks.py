@@ -115,3 +115,31 @@ def test_the_published_position_is_the_top():
     assert (published["lat"], published["lon"]) == (-30.5, -64)
     assert "peaks" not in published
     assert tracks.from_json(tracks.to_json(state)).tracks[0].points == state.tracks[0].points
+
+
+def storm(flashes):
+    return Cell("strong", -31, -64, 5000, -65, flashes=flashes)
+
+
+@pytest.mark.parametrize(
+    ("before", "now", "trend"),
+    [(100, 200, "rising"), (200, 100, "falling"), (100, 105, "steady"), (0, 3, "steady"), (0, 60, "rising")],
+)
+def test_flashes_are_compared_with_the_ten_minutes_before(before, now, trend):
+    state = follow((0, [storm(before)]), (10, [storm(now)]))
+    assert state.tracks[0].flash_trend == trend
+
+
+@pytest.mark.parametrize(("before", "now", "minutes"), [(None, 200, 10), (100, None, 10), (100, 200, 20)])
+def test_no_flash_trend_without_both_counts_or_after_a_missing_image(before, now, minutes):
+    state = follow((0, [storm(before)]), (minutes, [storm(now)]))
+    assert state.tracks[0].flash_trend is None
+
+
+def test_the_flashes_of_every_image_are_kept_and_published():
+    state = follow((0, [storm(100)]), (10, [storm(200)]))
+    data = tracks.to_json(state)
+    (published,) = data["cells"]
+    assert (published["flashes"], published["flash_trend"]) == (200, "rising")
+    assert [p[6] for p in published["track"]] == [100, 200]
+    assert tracks.from_json(data).tracks[0].points == state.tracks[0].points

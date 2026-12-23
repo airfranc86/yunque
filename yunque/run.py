@@ -13,7 +13,9 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from yunque import cells, goes, render, tracks
+import numpy as np
+
+from yunque import cells, glm, goes, render, tracks
 
 log = logging.getLogger("yunque")
 
@@ -48,11 +50,21 @@ def _load_previous(path: Path, now: datetime) -> tuple[tracks.State, list[dict]]
         return zero, []
 
 
+def _flashes(end: datetime, read: Callable[[datetime], np.ndarray]) -> np.ndarray | None:
+    """Without lightning data the map goes on; the page says that there is none."""
+    try:
+        return read(end)
+    except goes.SatelliteError as error:
+        log.warning("no lightning data: %s", error)
+        return None
+
+
 def run(
     out: Path,
     now: datetime,
     list_keys: Callable[[datetime, datetime], list[str]] = goes.keys_since,
     download: Callable[[str], goes.Image] = goes.download,
+    flashes: Callable[[datetime], np.ndarray] = glm.flashes,
 ) -> int:
     """Processes every image that is not published yet. Returns how many were added."""
     data_dir = out / "data"
@@ -67,13 +79,17 @@ def run(
         return 0
 
     drawn: dict[str, bytes] = {}
+    outside = None  # flashes far from every cell in the latest image
     for key in new:
         try:
             image = download(key)
         except goes.SatelliteError as error:
             log.warning("skipping one image: %s", error)
             continue
-        state = tracks.update(state, cells.detect(image), image.utc)
+        seen = _flashes(image.utc, flashes)
+        found = cells.detect(image, seen)
+        outside = None if seen is None else len(seen) - sum(c.flashes or 0 for c in found)
+        state = tracks.update(state, found, image.utc)
         url = f"frames/{image.utc:%Y%m%dT%H%MZ}.webp"
         drawn[url] = render.frame(image)
         frames = [*frames, {"utc": tracks.iso(image.utc), "url": url}]
@@ -92,6 +108,7 @@ def run(
         "bounds": {"west": goes.WEST, "south": goes.SOUTH, "east": goes.EAST, "north": goes.NORTH},
         "frames": frames,
         "margins_km": MARGINS_KM,
+        "flashes_outside": outside,
         **tracks.to_json(state),
     }
     json_path.write_text(json.dumps(payload, separators=(",", ":")), "utf-8", newline="\n")

@@ -16,6 +16,9 @@ TREND_WINDOW = timedelta(minutes=30)
 SPEED_WINDOW = timedelta(minutes=60)
 KEEP = timedelta(minutes=120)  # the path, for every picture the page can show
 TREND_C = 2.0
+FLASH_WINDOW = timedelta(minutes=10)
+FLASH_CHANGE = 0.25  # a change smaller than this part of the larger count is noise
+FLASH_MIN = 10  # and so is a difference of fewer flashes than these
 
 
 @dataclass(frozen=True)
@@ -25,6 +28,7 @@ class Point:
     lon: float
     top_c: float
     peak: tuple[float, float]  # the highest top, which is the point on the map
+    flashes: int | None = None
 
 
 @dataclass(frozen=True)
@@ -35,6 +39,7 @@ class Track:
     speed_kmh: int | float | None = None
     bearing_deg: int | float | None = None
     trend: str | None = None
+    flash_trend: str | None = None
 
 
 @dataclass(frozen=True)
@@ -97,6 +102,15 @@ def _trend(change_c: float) -> str:
     return "warming" if change_c >= TREND_C else "steady"
 
 
+def _flash_trend(last: Point, now: Point) -> str | None:
+    if last.flashes is None or now.flashes is None or now.utc - last.utc != FLASH_WINDOW:
+        return None  # after a missing image, the flashes in between were not counted
+    change = now.flashes - last.flashes
+    if abs(change) < max(FLASH_MIN, FLASH_CHANGE * max(now.flashes, last.flashes)):
+        return "steady"
+    return "rising" if change > 0 else "falling"
+
+
 def _velocity(points: tuple[Point, ...]) -> tuple[float, float]:
     """Speed and bearing from the median of the steps between images.
 
@@ -117,7 +131,7 @@ def _point(cell: Cell, utc: datetime, expected: tuple[float, float] | None = Non
     """The coldest top; in a cell already followed, the one nearest to where its top should be by now."""
     peaks = cell.peaks or ((cell.lat, cell.lon),)
     peak = min(peaks, key=lambda p: distance_km(*expected, *p)) if expected else peaks[0]
-    return Point(utc, cell.lat, cell.lon, cell.top_c, peak)
+    return Point(utc, cell.lat, cell.lon, cell.top_c, peak, cell.flashes)
 
 
 def _continue(track: Track, cell: Cell, utc: datetime) -> Track:
@@ -136,6 +150,7 @@ def _continue(track: Track, cell: Cell, utc: datetime) -> Track:
         speed_kmh=round(speed, 1),
         bearing_deg=round(bearing, 1),
         trend=_trend(cell.top_c - first.top_c),
+        flash_trend=_flash_trend(last, points[-1]),
     )
 
 
@@ -173,10 +188,12 @@ def to_json(state: State) -> dict:
                 "area_km2": t.cell.area_km2,
                 "top_c": t.cell.top_c,
                 "trend": t.trend,
+                "flashes": t.cell.flashes,
+                "flash_trend": t.flash_trend,
                 "bearing_deg": t.bearing_deg,
                 "speed_kmh": t.speed_kmh,
-                # The highest top, its temperature and the centre of the cell.
-                "track": [[iso(p.utc), *p.peak, p.top_c, p.lat, p.lon] for p in t.points],
+                # The highest top, its temperature, the centre of the cell and its flashes.
+                "track": [[iso(p.utc), *p.peak, p.top_c, p.lat, p.lon, p.flashes] for p in t.points],
             }
             for t in state.tracks
         ],
@@ -185,8 +202,8 @@ def to_json(state: State) -> dict:
 
 def _points(track: list) -> tuple[Point, ...]:
     return tuple(
-        Point(datetime.fromisoformat(utc), lat, lon, top, (peak_lat, peak_lon))
-        for utc, peak_lat, peak_lon, top, lat, lon in track
+        Point(datetime.fromisoformat(utc), lat, lon, top, (peak_lat, peak_lon), flashes)
+        for utc, peak_lat, peak_lon, top, lat, lon, flashes in track
     )
 
 
@@ -194,11 +211,12 @@ def from_json(data: dict) -> State:
     tracks = tuple(
         Track(
             id=c["id"],
-            cell=Cell(c["level"], *c["track"][-1][4:], c["area_km2"], c["top_c"]),
+            cell=Cell(c["level"], *c["track"][-1][4:6], c["area_km2"], c["top_c"], flashes=c["flashes"]),
             points=_points(c["track"]),
             speed_kmh=c["speed_kmh"],
             bearing_deg=c["bearing_deg"],
             trend=c["trend"],
+            flash_trend=c["flash_trend"],
         )
         for c in data["cells"]
     )

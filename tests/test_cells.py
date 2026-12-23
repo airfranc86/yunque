@@ -75,3 +75,16 @@ def test_tops_almost_as_cold_as_the_coldest_come_after_it():
     blobs = [(-31.4, -64.2, 40, -60), (-31.0, -64.6, 6, -80), (-31.8, -63.8, 6, -79), (-31.0, -63.8, 6, -70)]
     (found,) = cells.detect(image(blobs))
     assert [tuple(round(v, 1) for v in p) for p in found.peaks] == [(-31.0, -64.6), (-31.8, -63.8)]
+
+
+def test_each_flash_belongs_to_the_nearest_cell_up_to_20_km():
+    img = image([(-31.0, -64.5, 6, -65), (-32.5, -63.0, 8, -75)])
+    # The cells reach about 16 and 21 km from their centre; 0.3 degrees of latitude are 33 km.
+    at = np.array([(-32.5, -63.0), (-32.8, -63.0), (-31.0, -64.5), (-31.75, -63.75)])
+    assert [(c.level, c.flashes) for c in cells.detect(img, at)] == [("intense", 2), ("strong", 1)]
+
+
+def test_a_cell_without_flashes_has_zero_and_without_data_has_none():
+    img = image([(-31.0, -64.5, 6, -65)])
+    assert cells.detect(img, np.empty((0, 2)))[0].flashes == 0
+    assert cells.detect(img)[0].flashes is None

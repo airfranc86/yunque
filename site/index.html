@@ -98,6 +98,7 @@
           <div class="sheet panel">
             <h2>Celdas en la última imagen</h2>
             <ul id="list"><li>Todavía no hay datos.</li></ul>
+            <p id="outside" class="credits" hidden></p>
           </div>
         </details>
         <details name="panel">
@@ -114,12 +115,14 @@
               <dd>Recorrido estimado en 60 minutos si la celda sigue como venía. Si la celda es nueva, el rumbo es menos seguro. Sin flecha, la celda se acaba de detectar o casi no se mueve.</dd>
               <dt>Círculos</dt>
               <dd>Dónde estaría ese tope a los 30 y a los 60 minutos de la imagen. En la tormenta de prueba, 8 de cada 10 topes que se pudieron seguir cayeron dentro. La celda ocupa más que el círculo.</dd>
+              <dt>Rayos</dt>
+              <dd>Los que vio el satélite en los 10 minutos previos a la imagen, sumados a la celda más cercana hasta 20 km. Incluye los que no tocan tierra, porque el satélite no los distingue. En aumento o en baja es la comparación con los 10 minutos anteriores. Las celdas sin rayos detectados se ven atenuadas.</dd>
               <dt>Relieve</dt>
               <dd>En el mapa claro, el terreno va del verde de las llanuras al marrón de las sierras y la cordillera. Las sierras suelen ayudar a que se formen tormentas, pero la flecha no lo tiene en cuenta.</dd>
             </dl>
             <h3>Límites</h3>
-            <p>El punto marca el tope de la nube, no el lugar de la lluvia, que puede caer a un costado. Una nube alta y fría sin tormenta puede contar como celda. El tope puede verse corrido entre 10 y 17 km de su lugar real. Las celdas también nacen, se unen y se deshacen, y eso no se anticipa. El mapa se acerca hasta donde alcanza el detalle del satélite, unos 2 km.</p>
-            <p class="credits">Imágenes: NOAA GOES-19, banda 13, cada 10 minutos. Análisis: Fran Aucar. Este sitio no pertenece a NOAA ni al SMN.</p>
+            <p>El punto marca el tope de la nube, no el lugar de la lluvia, que puede caer a un costado. Una nube alta y fría sin tormenta puede contar como celda. El satélite no ve todos los rayos, y los rayos no dicen cuánto llueve ni si hay granizo. El tope puede verse corrido entre 10 y 17 km de su lugar real. Las celdas también nacen, se unen y se deshacen, y eso no se anticipa. El mapa se acerca hasta donde alcanza el detalle del satélite, unos 2 km.</p>
+            <p class="credits">Imágenes y rayos: NOAA GOES-19 (banda 13 y GLM), cada 10 minutos. Análisis: Fran Aucar. Este sitio no pertenece a NOAA ni al SMN.</p>
           </div>
         </details>
       </nav>

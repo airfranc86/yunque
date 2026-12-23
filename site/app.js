@@ -1,5 +1,5 @@
 import { AttributionControl, Map, NavigationControl } from './vendor/maplibre-gl.mjs'
-import { ageOf, before, circle, clock, countByLevel, degrees, describe, isMoving, LEVELS, positionsAt, reach, strongestFirst } from './geo.js'
+import { ageOf, before, circle, clock, countByLevel, degrees, describe, flashCount, flashesOf, isMoving, isQuiet, LEVELS, positionsAt, reach, strongestFirst } from './geo.js'
 import { mapStyle, THEMES, unlisted } from './mapstyle.js'
 
 const DATA = 'data/'
@@ -33,7 +33,7 @@ function projections(part) {
   const zones = []
   const arrows = []
   for (const cell of data.cells.filter(isMoving)) {
-    const properties = { id: cell.id, level: cell.level }
+    const properties = { id: cell.id, level: cell.level, quiet: isQuiet(cell.flashes) }
     const steps = reach(cell, data.margins_km, part)
     // The times go to one side of the arrow, so that they cover neither it nor the cell.
     const side = (cell.bearing_deg * Math.PI) / 180
@@ -71,11 +71,11 @@ function drawFrame() {
   const frame = data.frames[shown]
   const latest = isLatest()
   const centres = latest
-    ? data.cells.map((cell) => ({ cell, lat: cell.lat, lon: cell.lon }))
+    ? data.cells.map((cell) => ({ cell, lat: cell.lat, lon: cell.lon, flashes: cell.flashes }))
     : positionsAt(data.cells, frame.utc)
   map.getSource('sky').updateImage({ url: DATA + frame.url })
   map.getSource('cells').setData(
-    collection(centres.map(({ cell, lat, lon }) => feature('Point', [lon, lat], { id: cell.id, level: cell.level }))),
+    collection(centres.map(({ cell, lat, lon, flashes }) => feature('Point', [lon, lat], { id: cell.id, level: cell.level, quiet: isQuiet(flashes) }))),
   )
   cancelAnimationFrame(growing)
   if (latest && !ageOf(data.image_utc, Date.now()).expired) growProjections()
@@ -158,7 +158,7 @@ function select(id) {
   }
   const details = element('dl')
   details.append(...rows.flatMap(([term, value]) => [element('dt', term), element('dd', value)]))
-  $('card-text').replaceChildren(element('h2', title), ...lines.map((line) => element('p', line)), details)
+  $('card-text').replaceChildren(element('h2', title), element('p', flashesOf(cell, expired)), ...lines.map((line) => element('p', line)), details)
 }
 
 function closeCard() {
@@ -191,7 +191,7 @@ function listItem(cell) {
   const sign = points ? icon('arrow') : element('span')
   if (points) sign.style.rotate = `${cell.bearing_deg}deg`
   const words = element('span')
-  words.append(bold(title), ' ', movement)
+  words.append(bold(title), ' ', movement, element('br'), flashesOf(cell, expired))
   button.append(sign, words, element('span', place(cell)))
   button.addEventListener('click', () => openFromList(cell))
   const item = element('li')
@@ -202,6 +202,8 @@ function listItem(cell) {
 function drawList() {
   const items = strongestFirst(data.cells).map(listItem)
   $('list').replaceChildren(...(items.length ? items : [element('li', 'No hay celdas de tormenta en la última imagen.')]))
+  $('outside').hidden = !data.flashes_outside
+  $('outside').textContent = `Además, ${flashCount(data.flashes_outside)} en 10 min a más de 20 km de todas las celdas.`
 }
 
 function show(index) {

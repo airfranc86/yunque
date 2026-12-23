@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy import ndimage
 
-from yunque import goes
+from yunque import glm, goes
 
 # Provisional thresholds in degrees Celsius: there is no universal value, adjust them with real storms.
 # RAMP in render.py, the scale in site/style.css and the texts of site/index.html repeat them.
@@ -14,6 +14,7 @@ STRONG_C = -60.0
 INTENSE_C = -70.0
 SMOOTH_PIXELS = 2  # the single coldest pixel flickers; this looks at the coldest few kilometres
 SAME_TOP_C = 3.0  # a storm can have several tops: these are as cold as the coldest, for practical purposes
+FLASH_KM = 20.0  # the cloud top looks shifted 10 to 17 km, so a flash can fall outside its own cell
 MIN_PIXELS = 25  # smaller areas flicker: on 2026-12-22 half of them were lost within 30 min
 
 
@@ -25,6 +26,7 @@ class Cell:
     area_km2: int
     top_c: float
     peaks: tuple[tuple[float, float], ...] = ()  # where its highest tops are, coldest first
+    flashes: int | None = None  # in the 10 minutes before the image; None without lightning data
 
 
 def _level(top_c: float) -> str:
@@ -63,8 +65,27 @@ def _peaks(image: goes.Image, labels: np.ndarray) -> dict[int, tuple[tuple[float
     }
 
 
-def detect(image: goes.Image) -> list[Cell]:
-    """Cells of one image, largest first."""
+def _count_flashes(image: goes.Image, labels: np.ndarray, ids: list[int], flashes: np.ndarray) -> np.ndarray:
+    """Flashes of each label: each one goes to the nearest cell, if it is close enough."""
+    y, x = goes.latlon_to_scan(flashes[:, 0], flashes[:, 1])
+    rows = np.interp(-y, -image.y, np.arange(len(image.y))).round().astype(int)
+    cols = np.interp(x, image.x, np.arange(len(image.x))).round().astype(int)
+    nearest = ndimage.distance_transform_edt(
+        ~np.isin(labels, ids), return_distances=False, return_indices=True
+    )
+    near_rows, near_cols = nearest[:, rows, cols]
+    lat, lon = _to_latlon(image, near_rows, near_cols)
+    east = (lon - flashes[:, 1]) * np.cos(np.radians(lat))
+    close = np.hypot(lat - flashes[:, 0], east) * 111.2 <= FLASH_KM
+    return np.bincount(labels[near_rows, near_cols][close], minlength=labels.max() + 1)
+
+
+def _flashes_of(count: int, lat: float) -> int | None:
+    return None if not count and lat < glm.SOUTH else count
+
+
+def detect(image: goes.Image, flashes: np.ndarray | None = None) -> list[Cell]:
+    """Cells of one image, largest first. `flashes` has the latitude and longitude of each one."""
     cold = image.top_c < CELL_C  # NaN compares as False
     labels, count = ndimage.label(cold)
     if not count:
@@ -79,6 +100,7 @@ def detect(image: goes.Image) -> list[Cell]:
     rows, cols = zip(*ndimage.center_of_mass(cold, labels, ids), strict=True)
     lats, lons = _to_latlon(image, rows, cols)
     peaks = _peaks(image, labels)
+    counts = None if flashes is None else _count_flashes(image, labels, ids, flashes)
     found = [
         Cell(
             _level(float(top)),
@@ -87,6 +109,7 @@ def detect(image: goes.Image) -> list[Cell]:
             round(float(area)),
             round(float(top), 1),
             peaks.get(i, ()),
+            None if counts is None else _flashes_of(int(counts[i]), float(lat)),
         )
         for i, top, lat, lon, area in zip(ids, tops, lats, lons, areas, strict=True)
     ]

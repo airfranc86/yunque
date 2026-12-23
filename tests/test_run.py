@@ -3,6 +3,7 @@
 import json
 from datetime import UTC, datetime, timedelta
 
+import numpy as np
 import pytest
 
 from tests.helpers import image
@@ -33,8 +34,14 @@ def snapshot(folder):
     return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
 
 
-def execute(out, now, bucket):
-    return run.run(out, now, list_keys=bucket.keys, download=bucket.download)
+def lightning(end):
+    """Three flashes on the cell and one far from it."""
+    minutes = (end - NOON) / timedelta(minutes=1)
+    return np.array([(-31.4, -64.2 + minutes * 0.005)] * 3 + [(-40.0, -60.0)])
+
+
+def execute(out, now, bucket, flashes=lightning):
+    return run.run(out, now, list_keys=bucket.keys, download=bucket.download, flashes=flashes)
 
 
 def read(out):
@@ -99,7 +106,11 @@ def test_after_a_long_outage_the_old_pictures_are_not_shown_as_the_last_two_hour
     late = NOON + timedelta(minutes=170)
     bucket = Bucket()
     run.run(
-        tmp_path, late, list_keys=lambda start, end: bucket.keys(start, end)[-3:], download=bucket.download
+        tmp_path,
+        late,
+        list_keys=lambda start, end: bucket.keys(start, end)[-3:],
+        download=bucket.download,
+        flashes=lightning,
     )
     times = [f["utc"] for f in read(tmp_path)["frames"]]
     assert times == ["2026-12-23T00:30:00Z", "2026-12-23T00:40:00Z", "2026-12-23T00:50:00Z"]
@@ -155,3 +166,19 @@ def test_previous_data_that_cannot_be_true_starts_from_zero(tmp_path, change):
     path.write_text(json.dumps(read(tmp_path) | change), "utf-8")
     assert execute(tmp_path, NOON, Bucket()) == run.FRAMES
     assert read(tmp_path)["image_utc"] == "2026-12-22T22:00:00Z"
+
+
+def test_the_flashes_of_each_cell_and_those_far_from_all_of_them(tmp_path):
+    execute(tmp_path, NOON, Bucket())
+    data = read(tmp_path)
+    assert (data["cells"][0]["flashes"], data["flashes_outside"]) == (3, 1)
+
+
+def test_without_lightning_data_the_map_goes_on_and_says_there_is_none(tmp_path):
+    def broken(end):
+        raise goes.SatelliteError("no lightning")
+
+    assert execute(tmp_path, NOON, Bucket(), flashes=broken) == run.FRAMES
+    data = read(tmp_path)
+    assert data["cells"][0]["flashes"] is None
+    assert data["flashes_outside"] is None

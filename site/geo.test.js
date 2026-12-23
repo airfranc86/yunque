@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ageOf, before, circle, clock, countByLevel, degrees, describe, destination, direction, positionsAt, reach, strongestFirst } from './geo.js'
+import { ageOf, before, circle, clock, countByLevel, degrees, describe, destination, direction, flashesOf, isQuiet, positionsAt, reach, strongestFirst } from './geo.js'
 
 const cell = {
   id: 'c0001', level: 'intense', lat: -31, lon: -64, area_km2: 5000, top_c: -72.4,
-  trend: 'cooling', bearing_deg: 90, speed_kmh: 45,
-  track: [['2026-12-22T22:40:00Z', -31, -64.08, -70], ['2026-12-22T22:50:00Z', -31, -64, -72.4]],
+  trend: 'cooling', bearing_deg: 90, speed_kmh: 45, flashes: 532, flash_trend: 'rising',
+  track: [['2026-12-22T22:40:00Z', -31, -64.08, -70, -31.1, -64.2, 0], ['2026-12-22T22:50:00Z', -31, -64, -72.4, -31.1, -64.1, 532]],
 }
 
 test('destination travels the distance in the given direction', () => {
@@ -77,7 +77,7 @@ test('cells per level', () => {
 })
 
 test('positions of an earlier image come from the track', () => {
-  assert.deepEqual(positionsAt([cell], '2026-12-22T22:40:00Z'), [{ cell, lat: -31, lon: -64.08 }])
+  assert.deepEqual(positionsAt([cell], '2026-12-22T22:40:00Z'), [{ cell, lat: -31, lon: -64.08, flashes: 0 }])
   assert.deepEqual(positionsAt([cell], '2026-12-22T22:30:00Z'), [])
 })
 
@@ -109,4 +109,19 @@ test('the list starts with the most intense cells and keeps the order by size', 
 test('after an hour the estimated positions are already in the past', () => {
   const at = (minutes) => ageOf('2026-12-22T22:50:00Z', Date.parse('2026-12-22T22:50:00Z') + minutes * 60000).expired
   assert.deepEqual([at(18), at(59), at(60), at(246)], [false, false, true, true])
+})
+
+test('the flashes of a cell in words', () => {
+  const words = (flashes, flash_trend = null, expired = false) => flashesOf({ ...cell, flashes, flash_trend }, expired)
+  assert.equal(words(4597, 'rising'), 'Tormenta eléctrica: 4.597 rayos en 10 min, en aumento')
+  assert.equal(words(532, 'steady'), 'Tormenta eléctrica: 532 rayos en 10 min, estable')
+  assert.equal(words(532, 'falling'), 'Tormenta eléctrica: 532 rayos en 10 min, en baja')
+  assert.equal(words(1), 'Tormenta eléctrica: 1 rayo en 10 min')
+  assert.equal(words(532, 'rising', true), 'Tenía 532 rayos en 10 min')
+})
+
+test('no flashes detected is not the same as no data', () => {
+  assert.equal(flashesOf({ ...cell, flashes: 0, flash_trend: 'falling' }), 'Sin rayos detectados')
+  assert.equal(flashesOf({ ...cell, flashes: null, flash_trend: null }), 'Sin datos de rayos')
+  assert.deepEqual([0, null, undefined, 1].map(isQuiet), [true, false, false, false])
 })
