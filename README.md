@@ -245,6 +245,8 @@ repeats them and never makes its own. The colour comes from the severity: Modera
 - If the feed fails, the last alerts stay published with the hour of their reading, and the page says when it is old.
 - The map shows a triangle for each area with an alert in force or that starts in the next 24 hours.
 - An airport that expects a storm in the next 12 hours, in its TAF, gets a mark even with no cell near.
+- The marks of the airports begin at zoom 5.5 (`NEAR_ZOOM` in `site/mapstyle.js`). With the whole country in view there
+  are only storms and alerts; the list has all the airports.
 
 The alarm is only for the place of the device, and only while the page is open (`alarmOf` in `site/risk.js`):
 

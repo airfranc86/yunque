@@ -6,6 +6,9 @@ const AREA = [[-76, -20], [-52, -20], [-52, -56], [-76, -56]]
 const NOTHING = { type: 'FeatureCollection', features: [] }
 export const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
 
+/** From here on the map shows a region and not the country, and there is room for the airports. */
+export const NEAR_ZOOM = 5.5
+
 /** The colours of the alerts of the SMN, the same on both maps. */
 export const RISK = { yellow: '#ffd60a', orange: '#ff8a1f', red: '#ff3b30' }
 
@@ -114,7 +117,7 @@ export function mapStyle(theme) {
       // Only a line, above the circles: what is inside is the part of the image that matters most.
       { id: 'core-halo', type: 'line', source: 'cores', layout: { 'line-join': 'round' }, paint: { 'line-color': c.edge, 'line-width': byZoom(2.6, 3.8) } },
       { id: 'core', type: 'line', source: 'cores', layout: { 'line-join': 'round' }, paint: { 'line-color': c.flash, 'line-width': byZoom(1.1, 1.7) } },
-      { id: 'airport', type: 'symbol', source: 'airports', layout: { 'icon-image': ['get', 'sign'], 'symbol-sort-key': ['match', ['get', 'sign'], 'fog', 2, 'storm', 1, 0], 'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.7, 6, 1.1], 'icon-allow-overlap': true } },
+      { id: 'airport', type: 'symbol', source: 'airports', minzoom: NEAR_ZOOM, layout: { 'icon-image': ['get', 'sign'], 'symbol-sort-key': ['match', ['get', 'sign'], 'fog', 2, 'storm', 1, 0], 'icon-size': ['interpolate', ['linear'], ['zoom'], NEAR_ZOOM, 0.85, 7, 1.1], 'icon-allow-overlap': true } },
       // The area of the alert that was touched, or of the chosen place. Only a line: a fill would be taken for a cloud.
       { id: 'risk-halo', type: 'line', source: 'risk-area', layout: { 'line-join': 'round' }, paint: { 'line-color': '#14161a', 'line-width': 4.5, 'line-opacity': 0.6 } },
       { id: 'risk-area', type: 'line', source: 'risk-area', layout: { 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'level'], 'red', RISK.red, 'orange', RISK.orange, RISK.yellow], 'line-width': 2 } },
@@ -174,8 +177,7 @@ export function mapStyle(theme) {
         id: 'risk', type: 'symbol', source: 'risks',
         layout: { 'icon-image': ['concat', 'risk-', ['get', 'level']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.6, 5, 0.75, 7, 1.1], 'icon-padding': 0, 'symbol-sort-key': ['get', 'order'] },
       },
-      // From afar the name of the city matters more than the plane.
-      { id: 'airport-room', type: 'symbol', source: 'airports', minzoom: 5.5, layout: { 'icon-image': 'room', 'icon-allow-overlap': true } },
+      { id: 'airport-room', type: 'symbol', source: 'airports', minzoom: NEAR_ZOOM, layout: { 'icon-image': 'room', 'icon-allow-overlap': true } },
       { id: 'cell-room', type: 'symbol', source: 'cells', layout: { 'icon-image': 'room', 'icon-allow-overlap': true } },
       {
         id: 'zone-label', type: 'symbol', source: 'zones', filter: ['==', ['get', 'id'], ''],

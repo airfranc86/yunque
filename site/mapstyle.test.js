@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { mapStyle, THEMES, unlisted } from './mapstyle.js'
+import { mapStyle, NEAR_ZOOM, THEMES, unlisted } from './mapstyle.js'
 
 const brightness = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -59,6 +59,14 @@ test('the mark of an airport is under the point and the arrow of a cell, and abo
   const ids = mapStyle('dark').layers.map((l) => l.id)
   assert.ok(ids.indexOf('airport') > ids.indexOf('sky'))
   assert.ok(ids.indexOf('airport') < ids.indexOf('arrow-halo'))
+})
+
+test('with the whole country in view there are storms and alerts, and the airports wait for a closer zoom', () => {
+  for (const theme of Object.keys(THEMES)) {
+    assert.equal(layer(theme, 'airport').minzoom, NEAR_ZOOM)
+    assert.equal(layer(theme, 'airport-room').minzoom, NEAR_ZOOM)
+    assert.equal(layer(theme, 'risk').minzoom, undefined)
+  }
 })
 
 test('the route can be told from the arrow: it is dashed', () => {

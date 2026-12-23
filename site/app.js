@@ -1,7 +1,7 @@
 import { AttributionControl, Map, Marker, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
 import { expectedOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
 import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
-import { mapStyle, RISK, THEMES, unlisted } from './mapstyle.js'
+import { mapStyle, NEAR_ZOOM, RISK, THEMES, unlisted } from './mapstyle.js'
 import { alarmOf, alertsAt, hazardsOf, isSame, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
 import { tripPanel } from './trip-panel.js'
@@ -21,8 +21,7 @@ const COPIED_MS = 4000
 const BY_HAND_MS = 20000 // to copy the link by hand when the browser does not let the page do it
 const TOUCH_PX = 22
 const PIN_PX = 48 // the mark of a town, over its place
-const FAR_TOUCH_PX = 11 // of an airport, when the whole country is on screen and it would take the taps of its storm
-const NEAR_ZOOM = 5.5
+const PORT_ZOOM = 6 // an airport opens with its region around, a bit closer than where its mark begins
 const STORM_ZOOM = 6.5 // closer than this, only a piece of a large storm fits
 const COUNTRY = [[-72, -40], [-54, -22]]
 const SMALL_PX = 480 // the shorter side of the map of a phone, upright or not: with the whole country in view its arrows are too short
@@ -473,7 +472,7 @@ function openAirport(a) {
   lost = null
   airport = a.code
   openCard()
-  goTo([[a.lon, a.lat]], Math.max(NEAR_ZOOM, map?.getZoom() ?? 0))
+  goTo([[a.lon, a.lat]], Math.max(PORT_ZOOM, map?.getZoom() ?? 0))
   $('card').focus()
 }
 
@@ -978,10 +977,11 @@ const pictures = {
     context.fill()
     context.stroke()
   }),
-  // The plane is quieter than the point of a cell; the fog stands out, because it may be far from every storm.
+  // The plane is quieter than the point of a cell. A full disc is fog, which is there now; with only its edge, a storm
+  // that is expected. Neither is violet: that is for the lightning that the satellite saw.
   plane: () => badge('plane', 40, THEMES[theme].halo, THEMES[theme].region),
   fog: () => badge('fog', 52, THEMES[theme].label, THEMES[theme].halo),
-  storm: () => badge('storm', 52, THEMES[theme].flash, THEMES[theme].edge),
+  storm: () => badge('storm', 52, THEMES[theme].halo, THEMES[theme].label),
   ...Object.fromEntries(Object.entries(RISK).map(([level, colour]) => [`risk-${level}`, () => triangle(colour)])),
   room: () => picture(28, () => {}), // invisible: keeps the names away from the cells
 }
@@ -1128,7 +1128,8 @@ function start() {
 /** The cell or the airport at a place of the screen: first the points, then the clouds. */
 function touched({ point, lngLat }) {
   if (!ready || !data) return null
-  const near = marks.map((mark) => ({ ...mark, px: map.project([mark.lon, mark.lat]).dist(point) })).filter(({ airport: a, px }) => px <= (a && signOf(a) === 'plane' && map.getZoom() < NEAR_ZOOM ? FAR_TOUCH_PX : TOUCH_PX))
+  const seen = map.getZoom() < NEAR_ZOOM ? marks.filter((mark) => mark.cell) : marks
+  const near = seen.map((mark) => ({ ...mark, px: map.project([mark.lon, mark.lat]).dist(point) })).filter(({ px }) => px <= TOUCH_PX)
   if (near.length) return near.reduce((best, mark) => (mark.px < best.px ? mark : best))
   const far = (sign) => map.project(sign.geometry.coordinates).dist(point)
   const [sign] = map.queryRenderedFeatures([[point.x - 12, point.y - 12], [point.x + 12, point.y + 12]], { layers: ['risk'] }).sort((a, b) => far(a) - far(b))
@@ -1169,7 +1170,7 @@ function hover(hit) {
   if (!hit?.airport || hit.airport.code === airport) return
   const a = hit.airport
   const text = element('div')
-  text.append(bold(a.name), ...[reportOf(a, Date.now()), viewOf(a.view), skyOf(a.sky), windOf(a.wind), turnOf(a.turn), stormOf(a.taf, Date.now())].filter(Boolean).map((line) => element('p', line)))
+  text.append(bold(a.name), ...[reportOf(a, Date.now()), viewOf(a.view), skyOf(a.sky), windOf(a.wind), stormOf(a.taf, Date.now())].filter(Boolean).map((line) => element('p', line)))
   popup = new Popup({ closeButton: false, closeOnClick: false, focusAfterOpen: false, offset: 14, maxWidth: '18rem' })
     .setLngLat([a.lon, a.lat]).setDOMContent(text).addTo(map)
 }
