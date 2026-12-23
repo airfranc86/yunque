@@ -40,9 +40,21 @@
   --on-move: #ffffff;
   --invert: 0;
 }
+/*
+  FIXES APLICADOS (responsividad mobile):
+  - [iOS] Sin inflado de texto al girar el teléfono (text-size-adjust)
+  - [iOS < 15.4] Respaldo en vh donde se usa dvh
+  - [Ambos] Fila del encabezado que crece si el estado es largo (error o aviso), en vez de pisar la leyenda
+  - [iOS horizontal] Selector de mapa y controles de MapLibre fuera del notch (safe-area)
+  - [Ambos ≤ 380 px] Marca más chica, botones del pie que pueden partir el texto y hora en dos líneas: sin scroll horizontal a 320 px
+  - [Ambos] Sin destello gris al tocar botones (ya tienen su estado :active)
+*/
+/* FIX: iOS agranda el texto en horizontal; esto lo deja como está. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 body {
+  height: 100vh; /* FIX: respaldo para iOS < 15.4, que no entiende dvh */
   height: 100dvh; display: flex; flex-direction: column;
   background: var(--ground); color: var(--ink);
   font: 400 0.9375rem/1.5 B612, system-ui, sans-serif;
@@ -60,6 +72,7 @@ svg { fill: currentColor; }
 button, footer summary {
   min-height: 44px; border: 1px solid var(--line); border-radius: var(--control);
   background: var(--raised); color: var(--ink); font: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; /* FIX: sin destello gris al tocar */
   transition: background-color 0.15s ease-out;
 }
 button:hover:enabled, footer summary:hover { background: color-mix(in srgb, var(--raised), var(--ink) 10%); }
@@ -69,7 +82,8 @@ button:disabled { opacity: 0.55; cursor: default; }
 header {
   --high: 5.25rem;
   position: relative; display: grid; align-items: center; gap: 0 2.5rem;
-  grid-template: 'brand legend state' var(--high) / auto minmax(20rem, 27rem) auto; justify-content: space-between;
+  /* FIX: minmax(var(--high), auto) en las filas: un estado largo agranda la fila en vez de desbordar. */
+  grid-template: 'brand legend state' minmax(var(--high), auto) / auto minmax(20rem, 27rem) auto; justify-content: space-between;
   padding: env(safe-area-inset-top) var(--edge) 0 env(safe-area-inset-left); border-bottom: 1px solid var(--line);
 }
 /* The cloud leaves the screen through the corner; its anvil runs over the name. */
@@ -109,7 +123,8 @@ main { position: relative; flex: 1; min-height: 0; }
   padding: 0.6rem 0.9rem;
 }
 
-#theme { position: absolute; z-index: 2; top: 10px; left: 10px; display: flex; padding: 3px; border: 1px solid var(--line); border-radius: var(--surface); background: var(--panel); }
+/* FIX: left con safe-area, para que en horizontal el selector no quede bajo el notch. */
+#theme { position: absolute; z-index: 2; top: 10px; left: max(10px, env(safe-area-inset-left)); display: flex; padding: 3px; border: 1px solid var(--line); border-radius: var(--surface); background: var(--panel); }
 #theme legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #theme label { display: grid; place-items: center; min-height: 44px; padding: 0 0.75rem; border-radius: var(--control); font-size: var(--small); cursor: pointer; }
 #theme label:has(:checked) { background: var(--move); color: var(--on-move); font-weight: 700; }
@@ -163,6 +178,7 @@ footer [open] > summary { border-color: var(--move); }
 /* Opens over the map, so the map keeps its size. */
 .sheet {
   position: absolute; right: var(--edge); bottom: calc(100% + 0.6rem); width: min(30rem, calc(100% - 2 * var(--edge)));
+  max-height: min(34rem, 62vh); /* FIX: respaldo sin dvh */
   max-height: min(34rem, 62dvh); overflow: auto; overscroll-behavior: contain; padding: 1rem 1.1rem 1.1rem;
 }
 .sheet > * + * { margin-top: 0.7rem; }
@@ -184,7 +200,8 @@ footer [open] > summary { border-color: var(--move); }
 
 /* The controls of the map, in the colours of the page. */
 .maplibregl-map { font: inherit; }
-.maplibregl-ctrl-top-left { top: 60px; }
+.maplibregl-ctrl-top-left { top: 60px; left: env(safe-area-inset-left); } /* FIX: fuera del notch en horizontal */
+.maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right { right: env(safe-area-inset-right); } /* FIX: ídem a la derecha */
 .maplibregl-ctrl-group { border: 1px solid var(--line); border-radius: var(--control); background: var(--panel); }
 .maplibregl-ctrl-group:not(:empty) { box-shadow: none; }
 .maplibregl-ctrl-group button { width: 44px; height: 44px; border-radius: 0; }
@@ -195,7 +212,7 @@ footer [open] > summary { border-color: var(--move); }
 .maplibregl-ctrl-attrib-button, .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button { background-color: transparent; }
 
 @media (max-width: 1180px) {
-  header { grid-template: 'brand state' var(--high) 'legend legend' auto / auto auto; }
+  header { grid-template: 'brand state' minmax(var(--high), auto) 'legend legend' auto / auto auto; } /* FIX: fila que crece */
   #legend { margin: 0.35rem 0 0.5rem var(--edge); }
   #legend figcaption { display: none; }
 }
@@ -205,7 +222,7 @@ footer [open] > summary { border-color: var(--move); }
 }
 @media (max-width: 720px) {
   :root { --edge: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right)); }
-  header { --high: 3.75rem; grid-template: 'brand state' var(--high) 'legend legend' auto 'trial trial' auto / auto auto; gap: 0 0.5rem; }
+  header { --high: 3.75rem; grid-template: 'brand state' minmax(var(--high), auto) 'legend legend' auto 'trial trial' auto / auto auto; gap: 0 0.5rem; } /* FIX: fila que crece */
   h1 { min-width: 0; }
   .by { padding: 0 0 0 4.6rem; font-size: 0.75rem; }
   .by span { display: none; }
@@ -217,9 +234,21 @@ footer [open] > summary { border-color: var(--move); }
   .player { flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
   .track { order: 3; flex-basis: 100%; }
   #time { min-width: 0; }
-  .sheet { max-height: 56dvh; padding: 0.9rem 0.8rem; }
+  .sheet { max-height: 56vh; max-height: 56dvh; padding: 0.9rem 0.8rem; }
   #list button { gap: 0 0.5rem; padding-inline: 0.2rem; }
   #card { right: var(--edge); bottom: 0.75rem; width: auto; }
+}
+/* FIX: teléfonos angostos (iPhone SE 1.ª gen, Android con letra grande). A 320 px la marca de 232 px,
+   "Cómo leer el mapa" sin cortes y el botón de 13rem desbordaban el ancho. */
+@media (max-width: 380px) {
+  header { --high: 3.125rem; } /* la marca pasa de 232 a 194 px de ancho */
+  .by { padding-left: 3.8rem; } /* sigue alineado bajo el nombre (x = 78 del viewBox a 50 px de alto) */
+  #status b { font-size: 1.25rem; line-height: 1.5rem; }
+  .player { gap: 0 0.5rem; }
+  #play { min-width: 0; padding: 0 0.75rem; }
+  #time { white-space: normal; text-align: right; line-height: 1.2; } /* hora arriba, "la última" abajo */
+  nav > * { min-width: 0; }
+  footer summary { padding: 0.25rem 0.5rem; white-space: normal; text-align: center; line-height: 1.2; }
 }
 /* A phone on its side: the map comes first. */
 @media (max-height: 480px) {
