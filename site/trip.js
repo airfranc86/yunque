@@ -68,8 +68,8 @@ function totals(values) {
 /** The road between two of those places, as [lon, lat]. */
 export const roadBetween = ({ geometry: { coordinates: line } }, from, to) => [[from.lon, from.lat], ...line.slice(from.i + 1, to.i + 1), [to.lon, to.lat]]
 
-/** What tells a storm apart in an alarm: its cell or, for lightning that has none, the middle of its core. */
-const whoOf = (cell, [lon, lat]) => cell ?? { lat, lon }
+/** What tells a storm apart in an alarm: where its lightning is, which every image has, and its cell if it has one. */
+const whoOf = (cell, [lon, lat]) => ({ id: cell?.id, lat, lon })
 
 /**
  * Runs of consecutive points, as { from, to, storms }, joined when they are close in time. `storms` are the first point

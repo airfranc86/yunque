@@ -150,6 +150,22 @@ test('closing the alarm of a standing car closes the one of the road about the s
   }
 })
 
+test('a closed alarm stays closed when the next image gives or takes the storm of its lightning', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  // The cloud of a storm whose point is 70 km from the lightning that it covers, as large ones are.
+  const [lon, lat] = place(70)
+  const cloud = { ...stormAt(140, 0).cell, area: [[lat, lon]] }
+  for (const [before, after] of [[[], [cloud]], [[cloud], []]]) {
+    const seen = { ...weather(lightningAt(70)), cells: before }
+    const car = await followedAt50(seen)
+    const [told] = car.alarms()
+    seen.cells = after
+    car.after(1, 50.1)
+    assert.ok(isSame(car.alarms()[0], told))
+  }
+})
+
 test('two storms close to each other call once', async (t) => {
   mock.timers.enable({ apis: ['Date'], now: NOW })
   t.after(() => mock.timers.reset())

@@ -85,7 +85,7 @@ export function callsOf(here, onTrip) {
   return [here, ...rest].filter(Boolean).toSorted((a, b) => b.rank - a.rank)
 }
 
-/** If two storms are one for an alarm: the same cell as it moves, or close to each other. */
+/** If two storms are one for an alarm: the same cell as it moves, or lightning close to each other. */
 export const isOneStorm = (a, b) => Boolean(a.id && a.id === b.id) || distance(a.lat, a.lon, b.lat, b.lon) <= APART_KM
 
 /** If two alarms are about the same: the place of the device, or the same danger in the same stretch and of one storm. */
