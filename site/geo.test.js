@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { ageOf, before, circle, clock, countByLevel, degrees, describe, destination, direction, positionsAt, reach, strongestFirst } from './geo.js'
+
+const cell = {
+  id: 'c0001', level: 'intense', lat: -31, lon: -64, area_km2: 5000, top_c: -72.4,
+  trend: 'cooling', bearing_deg: 90, speed_kmh: 45,
+  track: [['2026-12-22T22:40:00Z', -31, -64.08, -70], ['2026-12-22T22:50:00Z', -31, -64, -72.4]],
+}
+
+test('destination travels the distance in the given direction', () => {
+  const [lon, lat] = destination(-31, -64, 90, 45)
+  assert.ok(Math.abs(lat + 31) < 0.01)
+  assert.ok(Math.abs(lon + 64 - 45 / 95.31) < 0.005)
+  assert.ok(Math.abs(destination(-31, -64, 180, 111.2)[1] + 32) < 0.01)
+})
+
+test('a circle is a closed ring at the given radius', () => {
+  const ring = circle(-31, -64, 23)
+  assert.deepEqual(ring[0], ring.at(-1))
+  assert.ok(Math.abs(Math.max(...ring.map((p) => p[1])) + 31 - 23 / 111.2) < 0.01)
+})
+
+test('directions in words', () => {
+  const words = [0, 45, 90, 135, 180, 225, 270, 315, 350].map(direction)
+  assert.deepEqual(words, [
+    'norte', 'noreste', 'este', 'sureste', 'sur', 'suroeste', 'oeste', 'noroeste', 'norte',
+  ])
+})
+
+test('the text of a cell with an arrow', () => {
+  assert.deepEqual(describe(cell), ['Celda intensa', 'Va al este a 45 km/h', 'Se está enfriando: crece'])
+})
+
+test('an hour later the movement is told in the past', () => {
+  assert.deepEqual(describe(cell, true), ['Celda intensa', 'Iba al este a 45 km/h'])
+  assert.deepEqual(describe({ ...cell, speed_kmh: 4 }, true), ['Celda intensa', 'Estaba casi quieta'])
+})
+
+test('the temperature keeps its decimal, so that it never contradicts the level', () => {
+  assert.equal(degrees(-59.6), '−59,6 °C')
+  assert.equal(degrees(-70), '−70,0 °C')
+})
+
+test('the text of a cell seen only once', () => {
+  assert.deepEqual(describe({ ...cell, level: 'moderate', speed_kmh: null, bearing_deg: null, trend: null }), [
+    'Celda moderada', 'Recién detectada: todavía sin rumbo',
+  ])
+})
+
+test('the text of an almost still cell and of the other trends', () => {
+  assert.deepEqual(describe({ ...cell, level: 'strong', speed_kmh: 4, trend: 'warming' }), [
+    'Celda fuerte', 'Casi quieta', 'Se está calentando: puede estar debilitándose',
+  ])
+  assert.equal(describe({ ...cell, trend: 'steady' })[2], 'Sin cambios en la temperatura del tope')
+})
+
+test('the age of the image warns after 30 minutes', () => {
+  const at = (minutes) => ageOf('2026-12-22T22:50:00Z', Date.parse('2026-12-22T22:50:00Z') + minutes * 60000)
+  assert.deepEqual(at(18), { text: 'hace 18 min', stale: false, expired: false })
+  assert.deepEqual(at(30), { text: 'hace 30 min', stale: false, expired: false })
+  assert.deepEqual(at(31), { text: 'hace 31 min', stale: true, expired: false })
+  assert.deepEqual(at(68), { text: 'hace 1 h 8 min', stale: true, expired: true })
+  assert.deepEqual(at(120), { text: 'hace 2 h', stale: true, expired: true })
+  assert.deepEqual(at(3000), { text: 'hace 2 días', stale: true, expired: true })
+  assert.deepEqual(at(-2), { text: 'hace 0 min', stale: false, expired: false })
+})
+
+test('clock shows Argentine time', () => {
+  assert.equal(clock('2026-12-22T22:50:00Z'), '19:50')
+  assert.equal(clock('2026-12-22T22:50:00Z', 30), '20:20')
+})
+
+test('cells per level', () => {
+  assert.deepEqual(countByLevel([cell, cell, { ...cell, level: 'strong' }]), { intense: 2, strong: 1, moderate: 0 })
+})
+
+test('positions of an earlier image come from the track', () => {
+  assert.deepEqual(positionsAt([cell], '2026-12-22T22:40:00Z'), [{ cell, lat: -31, lon: -64.08 }])
+  assert.deepEqual(positionsAt([cell], '2026-12-22T22:30:00Z'), [])
+})
+
+test('how long before the latest image a frame was taken', () => {
+  assert.equal(before('2026-12-22T22:20:00Z', '2026-12-22T22:50:00Z'), '30 min antes')
+  assert.equal(before('2026-12-22T21:00:00Z', '2026-12-22T22:50:00Z'), '1 h 50 min antes')
+  assert.equal(before('2026-12-22T20:50:00Z', '2026-12-22T22:50:00Z'), '2 h antes')
+  assert.equal(before('2026-12-22T22:50:00Z', '2026-12-22T22:50:00Z'), 'la última')
+})
+
+test('the reach of a cell ends at 30 and 60 minutes with the measured margins', () => {
+  const [half, hour] = reach(cell, { 30: 23, 60: 40 })
+  assert.deepEqual([half.min, half.km, hour.min, hour.km], [30, 23, 60, 40])
+  assert.deepEqual(hour.point, destination(-31, -64, 90, 45))
+})
+
+test('while the arrow grows, its length and its margin grow together', () => {
+  const [, hour] = reach(cell, { 30: 23, 60: 40 }, 0.5)
+  assert.equal(hour.km, 20)
+  assert.deepEqual(hour.point, destination(-31, -64, 90, 22.5))
+})
+
+test('the list starts with the most intense cells and keeps the order by size', () => {
+  const cells = [['a', 'strong'], ['b', 'intense'], ['c', 'moderate'], ['d', 'intense']].map(([id, level]) => ({ id, level }))
+  assert.deepEqual(strongestFirst(cells).map((c) => c.id), ['b', 'd', 'a', 'c'])
+  assert.equal(cells[0].id, 'a')
+})
+
+test('after an hour the estimated positions are already in the past', () => {
+  const at = (minutes) => ageOf('2026-12-22T22:50:00Z', Date.parse('2026-12-22T22:50:00Z') + minutes * 60000).expired
+  assert.deepEqual([at(18), at(59), at(60), at(246)], [false, false, true, true])
+})

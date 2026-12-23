@@ -1,0 +1,56 @@
+name: Update the map
+
+on:
+  schedule:
+    # NOAA publishes each image about 10 min and 20 s after its scan starts, at :00, :10, :20...
+    - cron: "2-59/10 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # Runs third-party packages, so it gets no permission to publish.
+  build:
+    name: Read the satellite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # to check out the code
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - name: Check the code
+        if: github.event_name != 'schedule'
+        run: |
+          uv run ruff check .
+          uv run pytest -q
+          node --test "site/*.test.js"
+      - name: Build the page
+        run: uv run python -m yunque.run --out public --restore https://airfranc86.github.io/yunque
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: public
+
+  deploy:
+    name: Publish the page
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write # to publish the page
+      id-token: write # GitHub Pages checks where the page comes from
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

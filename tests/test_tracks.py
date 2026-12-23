@@ -1,0 +1,98 @@
+"""Matching of cells between images, speed, bearing and trend."""
+
+from datetime import timedelta
+
+import pytest
+
+from tests.helpers import T0
+from yunque import tracks
+from yunque.cells import Cell
+
+
+def cell(lat, lon, top=-65.0):
+    return Cell(level="strong", lat=lat, lon=lon, area_km2=1000, top_c=top)
+
+
+def follow(*frames):
+    """Runs the tracker over (minutes, cells) frames and returns the last state."""
+    state = tracks.EMPTY
+    for minutes, found in frames:
+        state = tracks.update(state, found, T0 + timedelta(minutes=minutes))
+    return state
+
+
+def test_no_arrow_until_the_second_image():
+    (only,) = follow((0, [cell(-31, -64)])).tracks
+    assert only.speed_kmh is None and only.bearing_deg is None and only.trend is None
+
+
+def test_known_speed_and_bearing_to_the_east():
+    # 0.1 degrees of longitude at 31 S are 9.53 km; every 10 min that is 57 km/h.
+    state = follow(*[(10 * i, [cell(-31, -64 + 0.1 * i)]) for i in range(4)])
+    (moving,) = state.tracks
+    assert moving.id == "c0001"
+    assert moving.speed_kmh == pytest.approx(57.2, abs=0.5)
+    assert moving.bearing_deg == pytest.approx(90, abs=0.5)
+
+
+def test_known_bearing_to_the_south():
+    state = follow((0, [cell(-31, -64)]), (10, [cell(-31.1, -64)]))
+    assert state.tracks[0].bearing_deg == pytest.approx(180, abs=0.5)
+
+
+def test_a_missing_image_keeps_the_cell_and_its_speed():
+    state = follow((0, [cell(-31, -64)]), (10, [cell(-31, -63.9)]), (30, [cell(-31, -63.7)]))
+    assert state.tracks[0].id == "c0001"
+    assert state.tracks[0].speed_kmh == pytest.approx(57.2, abs=0.5)
+
+
+def test_after_a_long_gap_cells_start_again():
+    state = follow((0, [cell(-31, -64)]), (90, [cell(-31, -64)]))
+    assert state.tracks[0].id == "c0002"
+    assert state.tracks[0].speed_kmh is None
+
+
+def test_a_split_keeps_the_id_on_the_nearest_part_only():
+    state = follow((0, [cell(-31, -64)]), (10, [cell(-31.15, -64), cell(-31, -63.95)]))
+    assert {t.id: t.cell.lon for t in state.tracks} == {"c0001": -63.95, "c0002": -64}
+
+
+def test_a_cell_out_of_reach_is_a_new_cell():
+    state = follow((0, [cell(-31, -64)]), (10, [cell(-33, -64)]))
+    assert [t.id for t in state.tracks] == ["c0002"]
+
+
+@pytest.mark.parametrize(
+    ("change", "trend"), [(-3, "cooling"), (-1, "steady"), (1, "steady"), (3, "warming")]
+)
+def test_trend_follows_the_temperature_of_the_top(change, trend):
+    state = follow((0, [cell(-31, -64, -60)]), (10, [cell(-31, -64, -60 + change)]))
+    assert state.tracks[0].trend == trend
+
+
+def test_the_same_image_twice_changes_nothing():
+    first = follow((0, [cell(-31, -64)]), (10, [cell(-31, -63.9)]))
+    assert tracks.update(first, [cell(-31, -63.9)], T0 + timedelta(minutes=10)) == first
+
+
+def test_the_path_covers_every_picture_but_the_speed_only_the_last_hour():
+    path = [(10 * i, [cell(-31, -64 + 0.1 * i)]) for i in range(7)]  # one hour to the east
+    path += [(60 + 10 * i, [cell(-31 + 0.1 * i, -63.4)]) for i in range(1, 7)]  # one hour to the north
+    (turned,) = follow(*path).tracks
+    assert len(turned.points) == 13
+    assert turned.bearing_deg == pytest.approx(0, abs=0.5)
+
+
+def test_state_survives_the_published_json():
+    state = follow((0, [cell(-31, -64)]), (10, [cell(-31, -63.9)]))
+    assert tracks.from_json(tracks.to_json(state)) == state
+
+
+def test_a_merge_that_moves_the_centre_does_not_turn_the_arrow():
+    # 2026-12-22, 19:40 in Argentina: the Córdoba cell absorbed one to its south, the centre jumped 17 km
+    # and the arrow turned from east to southeast, although the storm kept going east.
+    path = [(-31, -64 + 0.1 * i) for i in range(5)] + [(-31.15, -63.55)]
+    state = follow(*[(10 * i, [cell(*place)]) for i, place in enumerate(path)])
+    (moving,) = state.tracks
+    assert moving.bearing_deg == pytest.approx(90, abs=3)
+    assert moving.speed_kmh == pytest.approx(57.2, abs=3)

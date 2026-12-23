@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { mapStyle, THEMES, unlisted } from './mapstyle.js'
+
+const brightness = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrast = (a, b) => {
+  const [low, high] = [brightness(a), brightness(b)].sort((x, y) => x - y)
+  return (high + 0.05) / (low + 0.05)
+}
+const layer = (theme, id) => mapStyle(theme).layers.find((l) => l.id === id)
+
+test('both maps have the same layers, so changing one for the other only repaints', () => {
+  const ids = Object.keys(THEMES).map((theme) => mapStyle(theme).layers.map((l) => l.id))
+  assert.equal(ids.length, 2)
+  assert.deepEqual(ids[0], ids[1])
+})
+
+test('only the light map shows the relief', () => {
+  for (const id of ['heights', 'shade']) {
+    assert.equal(layer('relief', id).layout.visibility, 'visible')
+    assert.equal(layer('dark', id).layout.visibility, 'none')
+  }
+})
+
+test('the dark map is grey, not black', () => {
+  assert.ok(brightness(THEMES.dark.land) > 0.03)
+})
+
+test('the names of the cities are above the image, the arrows and the cells', () => {
+  const ids = mapStyle('dark').layers.map((l) => l.id)
+  for (const below of ['sky', 'zone', 'arrow', 'cell']) {
+    assert.ok(ids.indexOf('city') > ids.indexOf(below), below)
+  }
+})
+
+test('names and arrows can be read on both maps', () => {
+  for (const { land, label, halo, move, edge } of Object.values(THEMES)) {
+    assert.ok(contrast(label, land) >= 4.5)
+    assert.ok(contrast(label, halo) >= 4.5)
+    assert.ok(contrast(move, edge) >= 4.5)
+  }
+})
+
+test('villages of the base map are drawn only where the list has no city', () => {
+  const cities = { features: [{ geometry: { coordinates: [-64.18, -31.41] } }, { geometry: { coordinates: [-60.66, -32.95] } }] }
+  const [, , far] = unlisted(cities)
+  const [compare, [operator, places], metres] = far
+  assert.deepEqual([compare, operator, places.type], ['>', 'distance', 'MultiPoint'])
+  assert.deepEqual(places.coordinates, [[-64.18, -31.41], [-60.66, -32.95]])
+  assert.ok(metres >= 1000 && metres <= 5000)
+})

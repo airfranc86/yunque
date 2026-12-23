@@ -1,0 +1,143 @@
+"""One complete run: new images in, data for the page out.
+
+uv run python -m yunque.run --out public
+"""
+
+import argparse
+import json
+import logging
+import re
+import shutil
+import sys
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from yunque import cells, goes, render, tracks
+
+log = logging.getLogger("yunque")
+
+FRAMES = 12
+LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publishes late
+
+# 80th percentile of the error measured by scripts/backtest.py (see README): 21.0 and 37.2 km.
+MARGINS_KM = {"30": 22, "60": 38}
+
+SITE = Path(__file__).parent.parent / "site"
+FRAME_URL = re.compile(r"frames/\d{8}T\d{4}Z\.webp")
+
+
+def _load_previous(path: Path, now: datetime) -> tuple[tracks.State, list[dict]]:
+    """Last published state; from zero when there is none or it is damaged."""
+    # An open page follows its chosen cell by id, so a new start must not repeat the old ones.
+    zero = tracks.State(utc=None, next_id=int(now.timestamp()), tracks=())
+    if not path.exists():
+        return zero, []
+    try:
+        data = json.loads(path.read_text("utf-8"))
+        state, frames = tracks.from_json(data), list(data["frames"])
+        if state.utc is None or state.utc > now:  # also fails without a time zone
+            raise ValueError(f"impossible image time: {state.utc}")
+        if not isinstance(state.next_id, int):
+            raise ValueError("next_id is not a number")
+        if not all(FRAME_URL.fullmatch(f["url"]) for f in frames):
+            raise ValueError("unexpected frame name")
+        return state, frames
+    except (ValueError, KeyError, TypeError) as error:
+        log.warning("previous data is damaged, starting from zero: %s", error)
+        return zero, []
+
+
+def run(
+    out: Path,
+    now: datetime,
+    list_keys: Callable[[datetime, datetime], list[str]] = goes.keys_since,
+    download: Callable[[str], goes.Image] = goes.download,
+) -> int:
+    """Processes every image that is not published yet. Returns how many were added."""
+    data_dir = out / "data"
+    json_path = data_dir / "cells.json"
+    state, frames = _load_previous(json_path, now)
+    keys = list_keys(now - LOOKBACK, now)[-FRAMES:]
+    new = [k for k in keys if state.utc is None or goes.scan_start(k) > state.utc]
+    if not new and state.utc is None:
+        raise goes.SatelliteError("no data: nothing published before and no image listed")
+    if not new:
+        log.info("no new image since %s", state.utc)
+        return 0
+
+    drawn: dict[str, bytes] = {}
+    for key in new:
+        try:
+            image = download(key)
+        except goes.SatelliteError as error:
+            log.warning("skipping one image: %s", error)
+            continue
+        state = tracks.update(state, cells.detect(image), image.utc)
+        url = f"frames/{image.utc:%Y%m%dT%H%MZ}.webp"
+        drawn[url] = render.frame(image)
+        frames = [*frames, {"utc": tracks.iso(image.utc), "url": url}]
+        log.info("%s: %d cells", tracks.iso(image.utc), len(state.tracks))
+    if not drawn:
+        raise goes.SatelliteError(f"none of the {len(new)} new images could be read")
+
+    oldest = tracks.iso(state.utc - LOOKBACK)  # after an outage, older pictures are not "the last 2 hours"
+    frames = [f for f in frames if f["utc"] >= oldest][-FRAMES:]
+    keep = {f["url"] for f in frames}
+    (data_dir / "frames").mkdir(parents=True, exist_ok=True)
+    for url in keep & drawn.keys():
+        (data_dir / url).write_bytes(drawn[url])
+    payload = {
+        "generated_utc": tracks.iso(now),
+        "bounds": {"west": goes.WEST, "south": goes.SOUTH, "east": goes.EAST, "north": goes.NORTH},
+        "frames": frames,
+        "margins_km": MARGINS_KM,
+        **tracks.to_json(state),
+    }
+    json_path.write_text(json.dumps(payload, separators=(",", ":")), "utf-8", newline="\n")
+    for path in (data_dir / "frames").iterdir():
+        if f"frames/{path.name}" not in keep:
+            path.unlink()
+    return len(drawn)
+
+
+def restore(site_url: str, out: Path) -> None:
+    """Brings back the data of the published page, all of it or nothing."""
+    base = f"{site_url.rstrip('/')}/data"
+    try:
+        raw = goes.fetch(f"{base}/cells.json", tries=2)
+        urls = [f["url"] for f in json.loads(raw)["frames"]]
+        if not all(FRAME_URL.fullmatch(u) for u in urls):
+            raise ValueError("unexpected frame name")
+        pictures = {u: goes.fetch(f"{base}/{u}", tries=2) for u in urls}
+    except (goes.SatelliteError, ValueError, KeyError, TypeError) as error:
+        log.warning("no published data to continue from, starting from zero: %s", error)
+        return
+    (out / "data" / "frames").mkdir(parents=True, exist_ok=True)
+    for url, content in pictures.items():
+        (out / "data" / url).write_bytes(content)
+    (out / "data" / "cells.json").write_bytes(raw)
+
+
+def main() -> int:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True, help="folder of the finished page")
+    parser.add_argument("--restore", metavar="URL", help="published page to continue from")
+    args = parser.parse_args()
+    if args.restore:
+        restore(args.restore, args.out)
+    try:
+        added = run(args.out, datetime.now(UTC))
+    except goes.SatelliteError as error:
+        log.error("%s", error)
+        return 1
+    shutil.copytree(
+        SITE, args.out, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.test.js", "package.json")
+    )
+    log.info("%d new images", added)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

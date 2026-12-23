@@ -1,0 +1,65 @@
+"""Cell detection."""
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from tests.helpers import image
+from yunque import cells, goes
+
+
+@pytest.mark.parametrize(
+    ("top", "level"),
+    [(-52.5, "moderate"), (-59.9, "moderate"), (-60, "strong"), (-69.9, "strong"), (-70, "intense")],
+)
+def test_level_follows_the_coldest_top(top, level):
+    (cell,) = cells.detect(image([(-31.4, -64.2, 8, top)]))
+    assert cell.level == level
+    assert cell.top_c == pytest.approx(top, abs=0.05)
+
+
+def test_a_top_that_is_not_cold_enough_is_not_a_cell():
+    assert cells.detect(image([(-31.4, -64.2, 8, -51.9)])) == []
+
+
+def test_a_speck_smaller_than_the_minimum_is_not_a_cell():
+    assert cells.detect(image([(-31.4, -64.2, 1, -65)])) == []
+
+
+def test_centre_and_area():
+    (cell,) = cells.detect(image([(-32.0, -63.0, 10, -65)]))
+    assert (cell.lat, cell.lon) == pytest.approx((-32.0, -63.0), abs=0.02)
+    # 317 pixels; 2 km at the point below the satellite, about 2.7 x 2.1 km at 32 degrees south.
+    assert cell.area_km2 == pytest.approx(317 * 5.6, rel=0.1)
+
+
+def test_two_separate_cores_are_two_cells_and_missing_pixels_are_ignored():
+    img = image([(-31.0, -64.5, 6, -65), (-32.5, -63.0, 6, -75)])
+    img.top_c[0, :] = np.nan
+    assert sorted(c.level for c in cells.detect(img)) == ["intense", "strong"]
+
+
+def test_real_storm_of_22_december():
+    data = np.load(Path(__file__).parent / "fixtures" / "20261222T2250Z.npz")
+    img = goes.Image(datetime(2026, 12, 22, 22, 50, tzinfo=UTC), data["top_dc"] / 10, data["y"], data["x"])
+    found = cells.detect(img)
+    near_cordoba = [c for c in found if abs(c.lat + 31) < 1.5 and abs(c.lon + 64.5) < 1.5]
+    near_tucuman = [c for c in found if abs(c.lat + 27) < 1.5 and abs(c.lon + 64.5) < 2]
+    assert any(c.level == "intense" for c in near_tucuman)
+    assert near_cordoba
+    assert min(c.top_c for c in found) == pytest.approx(data["top_dc"].min() / 10, abs=0.05)
+
+
+def test_a_storm_cut_by_the_edge_of_the_image_is_not_a_cell():
+    # Its centre and size would be those of the visible part, and its speed would be false.
+    img = image([(-31.0, -64.5, 6, -65)])
+    img.top_c[100:120, :15] = -65
+    assert len(cells.detect(img)) == 1
+
+
+def test_a_storm_outside_the_map_area_is_not_a_cell():
+    img = image([(-31.0, -64.5, 6, -65)])
+    shifted = goes.Image(img.utc, img.top_c, img.y, img.x + 0.04)
+    assert cells.detect(shifted) == []

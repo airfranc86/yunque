@@ -1,0 +1,54 @@
+"""Frame drawn for the map."""
+
+import io
+
+import numpy as np
+from PIL import Image as Picture
+
+from tests.helpers import image
+from yunque import goes, render
+
+
+def pixel(picture, lat, lon):
+    row, col = render.pixel_of(lat, lon)
+    return picture[row, col]
+
+
+def test_frame_is_aligned_with_the_map_and_transparent_where_the_sky_is_clear():
+    webp = render.frame(image([(-31.4, -64.2, 12, -75)]))
+    picture = np.asarray(Picture.open(io.BytesIO(webp)).convert("RGBA"))
+    assert picture.shape == (render.HEIGHT, render.WIDTH, 4)
+    assert pixel(picture, -31.4, -64.2)[3] > 200  # cold top
+    assert pixel(picture, -31.4, -62.5)[3] < 20  # clear sky
+    assert pixel(picture, -50.0, -60.0)[3] == 0  # outside the hand-made image
+
+
+def test_the_corners_of_the_frame_are_the_corners_of_the_area():
+    assert render.pixel_of(-20, -76) == (0, 0)
+    row, col = render.pixel_of(-56, -52)
+    assert (row, col) == (render.HEIGHT - 1, render.WIDTH - 1)
+
+
+def test_colder_tops_get_another_colour():
+    colours = {tuple(render.colour(np.array([t]))[0]) for t in (-55, -65, -75)}
+    assert len(colours) == 3
+
+
+def test_the_picture_fades_out_at_the_edge_of_the_area():
+    y, x = goes.latlon_to_scan(np.array([-19.0, -57.0]), np.array([-77.0, -50.0]))
+    y, x = np.linspace(y[0], y[1], 900), np.linspace(-0.05, 0.09, 1500)
+    everywhere = goes.Image(None, np.full((900, 1500), -45.0), y, x)
+    picture = np.asarray(Picture.open(io.BytesIO(render.frame(everywhere))).convert("RGBA"))
+    middle = render.HEIGHT // 2
+    assert picture[middle, render.WIDTH // 2, 3] > 180
+    assert picture[middle, render.WIDTH - 1, 3] < 20
+    assert picture[render.HEIGHT - 1, render.WIDTH // 2, 3] < 20
+
+
+def test_the_edge_of_a_storm_has_no_colours_that_are_not_in_the_legend():
+    blobs = [(-31.4 - i * 0.4, -64.2 + i * 0.7, 8 + i, -53 - 4 * i) for i in range(6)]
+    picture = np.asarray(Picture.open(io.BytesIO(render.frame(image(blobs)))).convert("RGBA"))
+    legend = render.colour(np.linspace(-90, 8, 900))[:, :3].astype(float)
+    seen = np.unique(picture[picture[..., 3] > 90][:, :3], axis=0).astype(float)
+    assert len(seen) > 5
+    assert max(np.linalg.norm(legend - colour, axis=1).min() for colour in seen) < 25

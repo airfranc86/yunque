@@ -1,0 +1,44 @@
+"""Error of the projected positions."""
+
+from datetime import timedelta
+
+import pytest
+
+from scripts import backtest
+from tests.helpers import T0
+from tests.test_tracks import cell
+from yunque import tracks
+from yunque.cells import Cell
+
+
+def history(lons):
+    state, states = tracks.EMPTY, []
+    for i, lon in enumerate(lons):
+        state = tracks.update(state, [cell(-31, lon)] if lon else [], T0 + timedelta(minutes=10 * i))
+        states.append(state)
+    return states
+
+
+def test_a_steady_cell_is_projected_without_error_and_beats_standing_still():
+    result = backtest.evaluate(history([-64 + 0.1 * i for i in range(8)]), minutes=30)
+    assert result.count == 4  # images 2 to 5 have an arrow and an image 30 min later
+    assert result.lost == 0
+    assert result.p80_km == pytest.approx(0, abs=0.3)
+    assert result.still_p80_km == pytest.approx(28.6, abs=0.2)
+
+
+def test_a_cell_that_disappears_is_counted_as_lost():
+    result = backtest.evaluate(history([-64, -63.9, None, None, None, None]), minutes=30)
+    assert (result.count, result.lost) == (0, 1)
+
+
+def test_growth_after_each_trend():
+    def big(area, top):
+        return Cell("strong", -31, -64, area, top)
+
+    frames = [big(1000, -60), big(1100, -65), big(1200, -65), big(1200, -65), big(1500, -65)]
+    state, states = tracks.EMPTY, []
+    for i, found in enumerate(frames):
+        state = tracks.update(state, [found], T0 + timedelta(minutes=10 * i))
+        states.append(state)
+    assert backtest.growth(states, minutes=30) == {"cooling": (1, 1)}  # only the second image has both

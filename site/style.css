@@ -1,0 +1,256 @@
+/* B612 was drawn for the screens of aircraft cockpits: figures that read well on a dark display. */
+@font-face { font-family: B612; font-weight: 400; font-display: swap; src: url('vendor/b612-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: B612; font-weight: 700; font-display: swap; src: url('vendor/b612-latin-700-normal.woff2') format('woff2'); }
+
+:root {
+  color-scheme: dark;
+  --ink: #f1efe9;
+  --muted: #b4c0cb;
+  --ground: #17202a; /* the slate of a storm sky; the map stays grey */
+  --panel: #1f2a35;
+  --raised: #2b3946;
+  --line: #42525f;
+  --anvil: #fff0c2;
+  --top: #ffc454;
+  --tower: #f0802c;
+  --base: #5d748c;
+  --heat: #ffc454; /* the late warning */
+  --move: #7fe3ff; /* what moves and what can be used */
+  --on-move: #14161a;
+  --invert: 1;
+  --small: 0.8125rem;
+  --control: 8px;
+  --surface: 12px;
+  --edge: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+[data-theme='relief'] {
+  color-scheme: light;
+  --ink: #18222b;
+  --muted: #4c5963;
+  --ground: #eef3f6;
+  --panel: #ffffff;
+  --raised: #e0e8ed;
+  --line: #b9c6cf;
+  --anvil: #f2b530;
+  --top: #e98a22;
+  --tower: #d4602a;
+  --base: #3f566d;
+  --heat: #9a4600;
+  --move: #0b4fa8;
+  --on-move: #ffffff;
+  --invert: 0;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body {
+  height: 100dvh; display: flex; flex-direction: column;
+  background: var(--ground); color: var(--ink);
+  font: 400 0.9375rem/1.5 B612, system-ui, sans-serif;
+  scrollbar-color: var(--line) transparent;
+}
+::selection { background: var(--move); color: var(--on-move); }
+:focus-visible { outline: 2px solid var(--move); outline-offset: 2px; }
+a { color: var(--move); text-underline-offset: 3px; }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+h2 { font-size: 1.0625rem; }
+h3 { font-size: 0.9375rem; }
+svg { fill: currentColor; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--surface); }
+
+button, footer summary {
+  min-height: 44px; border: 1px solid var(--line); border-radius: var(--control);
+  background: var(--raised); color: var(--ink); font: inherit; cursor: pointer;
+  transition: background-color 0.15s ease-out;
+}
+button:hover:enabled, footer summary:hover { background: color-mix(in srgb, var(--raised), var(--ink) 10%); }
+button:active:enabled, footer summary:active { background: color-mix(in srgb, var(--raised), var(--ink) 18%); }
+button:disabled { opacity: 0.55; cursor: default; }
+
+header {
+  --high: 5.25rem;
+  position: relative; display: grid; align-items: center; gap: 0 2.5rem;
+  grid-template: 'brand legend state' var(--high) / auto minmax(20rem, 27rem) auto; justify-content: space-between;
+  padding: env(safe-area-inset-top) var(--edge) 0 env(safe-area-inset-left); border-bottom: 1px solid var(--line);
+}
+/* The cloud leaves the screen through the corner; its anvil runs over the name. */
+h1, .by { grid-area: brand; }
+h1 { align-self: end; min-width: 25.5rem; }
+h1 > svg { display: block; height: var(--high); }
+.anvil { fill: var(--anvil); }
+.top { fill: var(--top); }
+.tower { fill: var(--tower); }
+.base { fill: var(--base); }
+.name svg { fill: none; stroke: var(--ink); stroke-width: 5.5; }
+.by { align-self: end; padding: 0 0 0.2rem 6.45rem; color: var(--muted); font-size: var(--small); white-space: nowrap; }
+.by::first-letter { text-transform: uppercase; }
+
+/* The scale of the image, with the cells of each level on top of it. */
+#legend { grid-area: legend; font-size: 0.75rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+#legend figcaption, .limits { color: var(--muted); }
+#legend ul { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; list-style: none; white-space: nowrap; }
+.counts { min-height: 1.75rem; align-items: baseline; }
+.counts b, #status b { font-size: 1.5rem; line-height: 1.75rem; letter-spacing: -0.03em; }
+.counts b { margin-right: 0.3rem; }
+/* Same colours as RAMP in yunque/render.py; here each level takes a third. */
+.ramp { height: 8px; margin: 0.1rem 0 0.2rem; border-radius: 4px; background: linear-gradient(90deg, #b04430, #f0802c 33.3%, #ffc454 66.6%, #ffecaa 83%, #fff); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
+.limits li:last-child { grid-area: 1 / 3; text-align: right; }
+.limits li:nth-child(3) { grid-area: 1 / 3; }
+
+.state { grid-area: state; max-width: 21rem; font-size: var(--small); }
+.trial { color: var(--muted); }
+#status { font-variant-numeric: tabular-nums; }
+#status b { margin-right: 0.45rem; }
+#status.stale { color: var(--heat); }
+
+main { position: relative; flex: 1; min-height: 0; }
+#map { position: absolute; inset: 0; background: var(--ground); }
+#notice, .notice {
+  position: absolute; z-index: 3; top: 7.5rem; left: var(--edge); max-width: min(24rem, calc(100% - 6rem));
+  padding: 0.6rem 0.9rem;
+}
+
+#theme { position: absolute; z-index: 2; top: 10px; left: 10px; display: flex; padding: 3px; border: 1px solid var(--line); border-radius: var(--surface); background: var(--panel); }
+#theme legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#theme label { display: grid; place-items: center; min-height: 44px; padding: 0 0.75rem; border-radius: var(--control); font-size: var(--small); cursor: pointer; }
+#theme label:has(:checked) { background: var(--move); color: var(--on-move); font-weight: 700; }
+#theme label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+#theme input { position: absolute; opacity: 0; pointer-events: none; }
+
+#card {
+  position: absolute; z-index: 3; left: var(--edge); bottom: 1rem; width: 21rem;
+  padding: 0.85rem 1rem 1rem;
+}
+#card:focus { outline: none; }
+#card h2 { padding-right: 2.5rem; }
+#card-close { position: absolute; top: 0; right: 0; width: 44px; border: 0; background: none; }
+#card-close svg { display: block; width: 1rem; height: 1rem; margin: auto; }
+#card dl { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1rem; margin-top: 0.6rem; font-size: var(--small); font-variant-numeric: tabular-nums; }
+#card dt { color: var(--muted); }
+#card dd { text-align: right; }
+
+footer {
+  position: relative; z-index: 4; display: flex; align-items: center; gap: 0.75rem 1.5rem;
+  padding: 0.6rem var(--edge) max(0.6rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--line);
+}
+.player { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1rem; }
+#play {
+  display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 13rem; padding: 0 1rem;
+  border-color: transparent; background: var(--move); color: var(--on-move); font-weight: 700; white-space: nowrap;
+}
+#play svg { width: 1rem; height: 1rem; }
+#play:hover:enabled { background: color-mix(in srgb, var(--move), var(--ink) 15%); }
+#play:active:enabled { background: color-mix(in srgb, var(--move), var(--ink) 30%); }
+#time { min-width: 10.5rem; color: var(--muted); font-size: var(--small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#time b { margin-right: 0.35em; color: var(--ink); font-size: 1.0625rem; }
+
+/* One tick per image. */
+.track { --steps: 1; position: relative; flex: 1; min-width: 0; display: flex; }
+.track::before {
+  content: ''; position: absolute; inset: auto 10px 5px; height: 5px; border-right: 1px solid var(--muted);
+  background: linear-gradient(90deg, var(--muted) 1px, transparent 0) 0 0 / calc(100% / var(--steps)) 100%;
+}
+#slider { --done: 100%; position: relative; flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: none; cursor: pointer; }
+#slider:disabled { opacity: 0.4; cursor: default; }
+#slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--move) var(--done), var(--line) 0); }
+#slider::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--move) var(--done), var(--line) 0); }
+#slider::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border: 3px solid var(--ground); border-radius: 50%; background: var(--move); }
+#slider::-moz-range-thumb { width: 14px; height: 14px; border: 3px solid var(--ground); border-radius: 50%; background: var(--move); }
+
+nav { display: flex; gap: 0.5rem; }
+footer summary { display: grid; place-items: center; padding: 0 0.9rem; list-style: none; white-space: nowrap; }
+footer summary::-webkit-details-marker { display: none; }
+footer [open] > summary { border-color: var(--move); }
+/* Opens over the map, so the map keeps its size. */
+.sheet {
+  position: absolute; right: var(--edge); bottom: calc(100% + 0.6rem); width: min(30rem, calc(100% - 2 * var(--edge)));
+  max-height: min(34rem, 62dvh); overflow: auto; overscroll-behavior: contain; padding: 1rem 1.1rem 1.1rem;
+}
+.sheet > * + * { margin-top: 0.7rem; }
+.sheet h3 { margin-top: 1.4rem; }
+.sheet h3 + p { margin-top: 0.25rem; }
+.sheet dt { font-weight: 700; }
+.sheet dd + dt { margin-top: 0.6rem; }
+.credits { color: var(--muted); font-size: var(--small); }
+
+#list { padding: 0; list-style: none; }
+#list button {
+  display: grid; grid-template-columns: 1.25rem 1fr auto; align-items: center; gap: 0 0.75rem;
+  width: 100%; padding: 0.4rem 0.6rem; border: 0; background: none; text-align: left;
+}
+#list button:hover { background: var(--raised); }
+#list svg { width: 1.25rem; height: 1.25rem; color: var(--move); }
+#list b { display: block; }
+#list span:last-child { color: var(--muted); font-size: var(--small); font-variant-numeric: tabular-nums; }
+
+/* The controls of the map, in the colours of the page. */
+.maplibregl-map { font: inherit; }
+.maplibregl-ctrl-top-left { top: 60px; }
+.maplibregl-ctrl-group { border: 1px solid var(--line); border-radius: var(--control); background: var(--panel); }
+.maplibregl-ctrl-group:not(:empty) { box-shadow: none; }
+.maplibregl-ctrl-group button { width: 44px; height: 44px; border-radius: 0; }
+.maplibregl-ctrl-group button + button { border-top: 1px solid var(--line); }
+.maplibregl-ctrl button .maplibregl-ctrl-icon, .maplibregl-ctrl-attrib-button { filter: invert(var(--invert)); }
+.maplibregl-ctrl.maplibregl-ctrl-attrib { max-width: calc(100vw - 84px); background-color: var(--panel); color: var(--muted); font-size: 0.75rem; }
+.maplibregl-ctrl-attrib a { color: inherit; }
+.maplibregl-ctrl-attrib-button, .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button { background-color: transparent; }
+
+@media (max-width: 1180px) {
+  header { grid-template: 'brand state' var(--high) 'legend legend' auto / auto auto; }
+  #legend { margin: 0.35rem 0 0.5rem var(--edge); }
+  #legend figcaption { display: none; }
+}
+@media (max-width: 900px) {
+  footer { flex-direction: column; align-items: stretch; gap: 0.25rem; }
+  nav > * { flex: 1; }
+}
+@media (max-width: 720px) {
+  :root { --edge: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  header { --high: 3.75rem; grid-template: 'brand state' var(--high) 'legend legend' auto 'trial trial' auto / auto auto; gap: 0 0.5rem; }
+  h1 { min-width: 0; }
+  .by { padding: 0 0 0 4.6rem; font-size: 0.75rem; }
+  .by span { display: none; }
+  .state { display: contents; }
+  #status { grid-area: state; max-width: 8.5rem; font-size: 0.75rem; line-height: 1.25; text-align: right; }
+  #status b { display: block; margin: 0; }
+  #status span { display: none; }
+  .trial { grid-area: trial; margin: 0 0 0.4rem var(--edge); font-size: 0.75rem; }
+  .player { flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+  .track { order: 3; flex-basis: 100%; }
+  #time { min-width: 0; }
+  .sheet { max-height: 56dvh; padding: 0.9rem 0.8rem; }
+  #list button { gap: 0 0.5rem; padding-inline: 0.2rem; }
+  #card { right: var(--edge); bottom: 0.75rem; width: auto; }
+}
+/* A phone on its side: the map comes first. */
+@media (max-height: 480px) {
+  header { --high: 2.75rem; grid-template: 'brand legend state' var(--high) / auto auto auto; }
+  h1 { min-width: 0; }
+  .by, .ramp, #legend .limits, #status span { display: none; }
+  #legend { margin: 0; }
+  .state { display: block; max-width: none; white-space: nowrap; }
+  #status { max-width: none; line-height: 1.25; text-align: left; }
+  #status b { display: inline; margin-right: 0.45rem; font-size: 1.125rem; line-height: 1.25; }
+  .trial { margin: 0; font-size: 0.75rem; line-height: 1.25; }
+  #legend ul { gap: 0.75rem; }
+  footer { flex-direction: row; align-items: center; }
+  .player { flex-wrap: nowrap; }
+  .track { order: 0; flex-basis: 0; }
+  #play { min-width: 0; }
+  .sheet { max-height: 70dvh; }
+}
+@media (max-height: 480px) and (max-width: 720px) {
+  #legend { display: none; }
+  #play { font-size: 0; } /* only its icon; the text is still its name */
+}
+/* The storm grows once, when the page opens: the tower rises and the wind spreads its anvil. */
+@media (prefers-reduced-motion: no-preference) {
+  .anvil { transform-origin: 33px 0; animation: spread 0.9s 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  .top, .tower, .base { animation: rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  .tower { animation-delay: 0.1s; }
+  .top { animation-delay: 0.2s; }
+}
+@keyframes spread { from { transform: scaleX(0); } }
+@keyframes rise { from { transform: translateY(50px); } }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

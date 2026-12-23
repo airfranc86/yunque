@@ -1,0 +1,10 @@
+.venv/
+.cache/
+public/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env*
+# Private working notes of the owner
+docs/
+odd/

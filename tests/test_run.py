@@ -1,0 +1,157 @@
+"""One complete run, with a fake bucket."""
+
+import json
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from tests.helpers import image
+from yunque import goes, run
+
+NOON = datetime(2026, 12, 22, 22, 0, tzinfo=UTC)
+
+
+class Bucket:
+    """One image every 10 min with a cell that moves east."""
+
+    def __init__(self, broken=()):
+        self.broken, self.downloads = set(broken), 0
+
+    def keys(self, start, end):
+        times = [NOON + timedelta(minutes=10 * i) for i in range(-12, 30)]
+        return [f"_s{t:%Y%j%H%M}" for t in times if start <= t <= end]
+
+    def download(self, key):
+        self.downloads += 1
+        minutes = (goes.scan_start(key) - NOON) / timedelta(minutes=1)
+        if minutes in self.broken:
+            raise goes.SatelliteError("broken image")
+        return image([(-31.4, -64.2 + minutes * 0.005, 10, -65)], minutes)
+
+
+def snapshot(folder):
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+
+def execute(out, now, bucket):
+    return run.run(out, now, list_keys=bucket.keys, download=bucket.download)
+
+
+def read(out):
+    return json.loads((out / "data" / "cells.json").read_text("utf-8"))
+
+
+def test_first_run_builds_the_last_frames_and_an_arrow(tmp_path):
+    assert execute(tmp_path, NOON, Bucket()) == run.FRAMES
+    data = read(tmp_path)
+    assert data["image_utc"] == "2026-12-22T22:00:00Z"
+    assert data["bounds"] == {"west": -76.0, "south": -56.0, "east": -52.0, "north": -20.0}
+    assert set(data["margins_km"]) == {"30", "60"}
+    assert len(data["frames"]) == run.FRAMES
+    assert all((tmp_path / "data" / f["url"]).exists() for f in data["frames"])
+    (cell,) = data["cells"]
+    assert cell["bearing_deg"] == pytest.approx(90, abs=3)
+    assert cell["speed_kmh"] == pytest.approx(28.5, abs=2)
+
+
+def test_running_twice_on_the_same_image_changes_no_byte(tmp_path):
+    execute(tmp_path, NOON, Bucket())
+    before = snapshot(tmp_path)
+    again = Bucket()
+    assert execute(tmp_path, NOON + timedelta(minutes=5), again) == 0
+    assert again.downloads == 0
+    assert snapshot(tmp_path) == before
+
+
+def test_a_late_run_catches_up_keeps_the_id_and_drops_old_frames(tmp_path):
+    execute(tmp_path, NOON, Bucket())
+    first_id = read(tmp_path)["cells"][0]["id"]
+    assert execute(tmp_path, NOON + timedelta(minutes=30), Bucket()) == 3
+    data = read(tmp_path)
+    assert data["cells"][0]["id"] == first_id
+    files = sorted(p.name for p in (tmp_path / "data" / "frames").iterdir())
+    assert files == sorted(f["url"].split("/")[1] for f in data["frames"])
+    assert len(files) == run.FRAMES
+
+
+def test_one_broken_image_does_not_stop_the_run(tmp_path):
+    execute(tmp_path, NOON, Bucket())
+    assert execute(tmp_path, NOON + timedelta(minutes=20), Bucket(broken=[10])) == 1
+    assert read(tmp_path)["image_utc"] == "2026-12-22T22:20:00Z"
+
+
+def test_a_run_without_any_readable_image_fails_and_keeps_the_last_result(tmp_path):
+    execute(tmp_path, NOON, Bucket())
+    before = snapshot(tmp_path)
+    with pytest.raises(goes.SatelliteError):
+        execute(tmp_path, NOON + timedelta(minutes=10), Bucket(broken=[10]))
+    assert snapshot(tmp_path) == before
+
+
+def test_damaged_previous_data_starts_from_zero(tmp_path):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "cells.json").write_text("{", "utf-8")
+    assert execute(tmp_path, NOON, Bucket()) == run.FRAMES
+
+
+def test_after_a_long_outage_the_old_pictures_are_not_shown_as_the_last_two_hours(tmp_path):
+    execute(tmp_path, NOON - timedelta(minutes=60), Bucket())
+    late = NOON + timedelta(minutes=170)
+    bucket = Bucket()
+    run.run(
+        tmp_path, late, list_keys=lambda start, end: bucket.keys(start, end)[-3:], download=bucket.download
+    )
+    times = [f["utc"] for f in read(tmp_path)["frames"]]
+    assert times == ["2026-12-23T00:30:00Z", "2026-12-23T00:40:00Z", "2026-12-23T00:50:00Z"]
+
+
+def test_starting_from_zero_never_repeats_an_id(tmp_path):
+    # An open page follows its chosen cell by id: a new cell must not take the name of an old one.
+    first, second = tmp_path / "a", tmp_path / "b"
+    execute(first, NOON, Bucket())
+    execute(second, NOON + timedelta(minutes=10), Bucket())
+    assert read(first)["cells"][0]["id"] != read(second)["cells"][0]["id"]
+
+
+def test_restore_brings_back_the_published_data(tmp_path):
+    published, fresh = tmp_path / "a", tmp_path / "b"
+    execute(published, NOON, Bucket())
+    run.restore(published.as_uri(), fresh)
+    assert snapshot(fresh) == snapshot(published)
+
+
+def test_restore_without_a_published_site_starts_from_zero(tmp_path):
+    run.restore((tmp_path / "nothing").as_uri(), tmp_path / "b")
+    assert not (tmp_path / "b" / "data" / "cells.json").exists()
+
+
+def test_restore_ignores_frame_names_that_leave_the_folder(tmp_path):
+    published, fresh = tmp_path / "a", tmp_path / "b"
+    execute(published, NOON, Bucket())
+    data = read(published)
+    data["frames"][0]["url"] = "../../evil.webp"
+    (published / "data" / "cells.json").write_text(json.dumps(data), "utf-8")
+    run.restore(published.as_uri(), fresh)
+    assert not (fresh / "data" / "cells.json").exists()
+
+
+def test_no_data_at_all_is_a_failure_so_an_empty_page_is_never_published(tmp_path):
+    with pytest.raises(goes.SatelliteError, match="no data"):
+        run.run(tmp_path, NOON, list_keys=lambda start, end: [], download=Bucket().download)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"image_utc": "2099-01-01T00:00:00Z"},  # would stop the updates for good
+        {"image_utc": "2026-12-22T21:50:00"},  # no time zone
+        {"next_id": "7"},
+        {"frames": [{"utc": "2026-12-22T21:50:00Z", "url": "../../evil.webp"}]},
+    ],
+)
+def test_previous_data_that_cannot_be_true_starts_from_zero(tmp_path, change):
+    execute(tmp_path, NOON - timedelta(minutes=10), Bucket())
+    path = tmp_path / "data" / "cells.json"
+    path.write_text(json.dumps(read(tmp_path) | change), "utf-8")
+    assert execute(tmp_path, NOON, Bucket()) == run.FRAMES
+    assert read(tmp_path)["image_utc"] == "2026-12-22T22:00:00Z"
