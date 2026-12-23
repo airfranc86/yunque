@@ -485,8 +485,8 @@ function openFromList(open) {
 
 function listItem(cell) {
   const [, movement] = describe(cell, expired)
-  const flashes = element('span', flashesOf(cell, expired))
-  flashes.className = 'flashes'
+  const flashes = !isQuiet(cell.flashes) && element('span', flashesOf(cell, expired)) // those without are together, under a title that says it
+  if (flashes) flashes.className = 'flashes'
   if (cell.flashes) flashes.prepend(icon('bolt'))
   const points = isMoving(cell) && !expired
   const sign = points ? icon('arrow') : element('span')
@@ -495,23 +495,24 @@ function listItem(cell) {
 }
 
 function drawList() {
-  const groups = byLevel(data.cells).flatMap(([level, cells]) => {
+  const quiet = data.cells.filter((cell) => isQuiet(cell.flashes))
+  const groups = byLevel(data.cells.filter((cell) => !isQuiet(cell.flashes))).flatMap(([level, cells]) => {
     const many = cells.length === 1 ? '' : 's'
     const title = element('h3', `Celda${many} ${LEVELS[level]}${many} (${cells.length})`)
     title.dataset.level = level
     return [title, rows(cells.map(listItem))]
   })
-  const quiet = data.cells.filter((cell) => isQuiet(cell.flashes)).length
-  $('quiet').hidden = !quiet
-  $('quiet').textContent = `${data.cells.length} en total, ${quiet} sin rayos detectados.`
-  $('list').replaceChildren(...(groups.length ? groups : [element('p', 'No hay celdas de tormenta en la última imagen.')]))
+  $('list').replaceChildren(...(groups.length ? groups : [element('p', quiet.length ? 'Ninguna tiene rayos detectados.' : 'No hay celdas de tormenta en la última imagen.')]))
+  $('quiet').hidden = !quiet.length
+  $('quiet-title').textContent = `Sin rayos detectados (${quiet.length})`
+  $('quiet-rows').replaceChildren(...quiet.map(listItem))
   $('outside').hidden = !data.flashes_outside
   $('outside').textContent = `Además, ${flashCount(data.flashes_outside)} en 10 min a más de 20 km de todas las celdas.`
   // Here too, so that the airports without a recent report can be reached without a mouse.
   $('airports').hidden = data.airports === undefined || data.airports?.length === 0
   if (!data.airports) return $('airports').replaceChildren(element('p', NO_AIRPORTS))
   const near = new Set(data.cells.flatMap((cell) => cell.airports ?? []))
-  const drawn = [['Tormentas previstas', 'storm', (a) => a.taf?.storm], ['Niebla o poca visibilidad', 'fog', isLow], ['Aeropuertos cerca de las celdas', 'plane', (a) => near.has(a.code)]].map(([title, sign, belongs]) => {
+  const drawn = [['Esperan tormentas', 'storm', (a) => a.taf?.storm], ['Con niebla o poca visibilidad', 'fog', isLow], ['Cerca de las celdas', 'plane', (a) => near.has(a.code)]].map(([title, sign, belongs]) => {
     const some = data.airports.filter(belongs)
     const details = element('details')
     details.dataset.title = title
@@ -522,7 +523,7 @@ function drawList() {
     details.firstChild.append(icon('caret'))
     return details
   })
-  $('airports').replaceChildren(...drawn)
+  $('airports').replaceChildren(element('h3', 'Aeropuertos'), ...drawn)
 }
 
 const idOf = ({ geometry }) => geometry.coordinates.join()

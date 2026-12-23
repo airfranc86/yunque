@@ -122,14 +122,14 @@ button svg, :is(footer, #card, #town) summary svg { flex: none; width: 1rem; hei
 .tile.flash { --tile: var(--flash); color: var(--on-flash); }
 .tile.level { --tile: var(--level); color: #14161a; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
 .tile.fog { --tile: var(--ink); color: var(--panel); }
-/* In the panel of help each one is a paragraph. */
-.sheet .facts, .key { gap: 0.9rem; }
-.sheet .facts li { align-items: start; }
+/* In the unfolded parts of the help each one is a paragraph. */
+.sheet .facts, .sheet details .key { gap: 0.9rem; }
+.sheet .facts li, .sheet details .key li { align-items: start; }
 .sheet .facts small { font-size: var(--small); }
 .sheet .facts small a { display: inline-block; padding: 0.2rem 0; }
 
-.key { display: grid; padding: 0; list-style: none; }
-.key li { display: grid; grid-template-columns: 2.5rem 1fr; align-items: start; gap: 0.7rem; }
+.key { display: grid; gap: 0.5rem; padding: 0; list-style: none; }
+.key li { display: grid; grid-template-columns: 2.5rem 1fr; align-items: center; gap: 0.7rem; line-height: 1.35; }
 .key svg { width: 2.5rem; height: 1.5rem; color: var(--move); }
 .key .east { rotate: 90deg; width: 1.5rem; height: 1.5rem; justify-self: center; }
 .key .port { width: 1.5rem; height: 1.5rem; justify-self: center; color: var(--ink); }
