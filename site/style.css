@@ -477,6 +477,13 @@ nav { display: flex; gap: 0.5rem; }
   #status.stale { flex-direction: column; align-items: end; max-width: min(11rem, calc(100vw - 11.6rem)); text-align: right; white-space: normal; }
   header:has(.stale) .trial { grid-area: trial; margin: 0.25rem 0 0 var(--edge); }
 }
+/* The narrowest phones, as a folded one: the hour over its age, and the sources of the map take four lines. */
+@media (max-width: 319px) and (min-height: 481px) {
+  header { grid-template: 'brand state' minmax(var(--high), auto) 'trial trial' auto / auto auto; }
+  #status { flex-direction: column; align-items: end; }
+  .trial { grid-area: trial; margin: 0.25rem 0 0 var(--edge); }
+  #hint { bottom: 5.75rem; }
+}
 /* FIX: teléfonos angostos (iPhone SE 1.ª gen, Android con letra grande). A 320 px la marca de 232 px,
    "Cómo leer el mapa" sin cortes y el botón de 13rem desbordaban el ancho. */
 @media (max-width: 380px) {

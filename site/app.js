@@ -921,7 +921,7 @@ async function refresh() {
     if (data) drawStatus()
     else {
       $('status').ariaLive = 'polite'
-      $('status').textContent = 'No se pudieron cargar los datos. Se vuelve a intentar en 2 minutos.'
+      $('status').textContent = 'No se pudieron cargar los datos. Nuevo intento en 2 minutos.'
       $('status').classList.add('stale')
     }
   }
