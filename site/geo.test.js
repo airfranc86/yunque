@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, destination, direction, flashesOf, isQuiet, openingOf, placeOf, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
+import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, destination, direction, flashesOf, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
 
 const cell = {
   id: 'c0001', level: 'intense', lat: -31, lon: -64, area_km2: 5000, top_c: -72.4,
@@ -197,4 +197,13 @@ test('the page opens on the strong and intense cells, with the place where their
 
 test('without strong cells there is nothing to open on', () => {
   assert.deepEqual(openingOf([{ ...cell, level: 'moderate' }], { 30: 33, 60: 53 }), [])
+})
+
+test('a phone that shows the page as on a computer, where every button is tiny', () => {
+  const phone = { width: 448, height: 998 }
+  assert.equal(isShrunk({ width: 980, height: 1940 }, phone), true)
+  assert.equal(isShrunk({ width: 448, height: 860 }, phone), false)
+  assert.equal(isShrunk({ width: 998, height: 380 }, phone), false) // on its side, in browsers that turn the screen or not
+  assert.equal(isShrunk({ width: 998, height: 380 }, { width: 998, height: 448 }), false)
+  assert.equal(isShrunk({ width: 800, height: 1200 }, { width: 800, height: 1280 }), false) // a tablet
 })

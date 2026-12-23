@@ -20,9 +20,11 @@
   --invert: 1;
   --small: 0.8125rem;
   --control: 8px;
+  --touch: 44px;
   --surface: 12px;
   --edge: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
 }
+@media (pointer: coarse) { :root { --touch: 48px; } }
 [data-theme='relief'] {
   color-scheme: light;
   --ink: #18222b;
@@ -69,11 +71,12 @@ h3 { font-size: 0.9375rem; }
 svg { fill: currentColor; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--surface); }
 
-/* One family of buttons. All: 44 px, the same corner, a step lighter under the mouse and one more when pressed.
+/* One family of buttons. All: `--touch` (44 px, 48 for a finger), the same corner, a step lighter under the mouse
+   and one more when pressed.
    `.primary` plays images, `.bare` has only an icon, and those that open something end in a caret. */
 button, :is(footer, #card) summary, #theme label {
   --face: var(--raised);
-  min-height: 44px; border: 1px solid var(--line); border-radius: var(--control);
+  min-height: var(--touch); border: 1px solid var(--line); border-radius: var(--control);
   background: var(--face); color: var(--ink); font: inherit; cursor: pointer;
   -webkit-tap-highlight-color: transparent; /* FIX: sin destello gris al tocar */
   transition: background-color 0.15s ease-out, transform 0.15s ease-out;
@@ -155,11 +158,13 @@ main { position: relative; flex: 1; min-height: 0; }
   position: absolute; z-index: 3; top: 7.5rem; left: var(--edge); max-width: min(24rem, calc(100% - 6rem));
   padding: 0.6rem 0.9rem;
 }
+/* Drawn for a computer and shrunk to a phone: this has to be read before anything else. */
+.shrunk #notice { z-index: 5; right: var(--edge); max-width: none; padding: 1.5rem; font-size: 2.25rem; line-height: 1.35; }
 
 /* FIX: left con safe-area, para que en horizontal el selector no quede bajo el notch. */
 #theme { position: absolute; z-index: 2; top: 10px; left: max(10px, env(safe-area-inset-left)); display: flex; padding: 3px; border: 1px solid var(--line); border-radius: var(--surface); background: var(--panel); }
 #theme legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#theme label { --face: var(--panel); display: grid; place-items: center; width: 44px; border-color: transparent; }
+#theme label { --face: var(--panel); display: grid; place-items: center; width: var(--touch); border-color: transparent; }
 #theme label:has(:checked) { --face: var(--move); color: var(--on-move); }
 #theme svg { width: 1.25rem; height: 1.25rem; }
 #theme label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -185,7 +190,7 @@ main { position: relative; flex: 1; min-height: 0; }
 #card .body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 1rem 1rem; }
 #card-text p + p { margin-top: 0.3rem; }
 #card h3 { margin: 1rem 0 0.4rem; }
-#card-close { position: absolute; top: 1px; right: 1px; width: 44px; }
+#card-close { position: absolute; top: 1px; right: 1px; width: var(--touch); }
 #card-close:focus-visible, .sheet-close:focus-visible { outline-offset: -3px; } /* the card and the panels cut whatever leaves them */
 #card-close svg { display: block; margin: auto; }
 #card-then { min-height: 3em; font-variant-numeric: tabular-nums; }
@@ -219,7 +224,7 @@ main:has(#card:not([hidden]) #card-play:not([hidden])) + footer #play { --face: 
   content: ''; position: absolute; inset: auto 10px 5px; height: 5px; border-right: 1px solid var(--muted);
   background: linear-gradient(90deg, var(--muted) 1px, transparent 0) 0 0 / calc(100% / var(--steps)) 100%;
 }
-#slider { --done: 100%; position: relative; flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: none; cursor: pointer; }
+#slider { --done: 100%; position: relative; flex: 1; min-width: 0; height: var(--touch); margin: 0; appearance: none; background: none; cursor: pointer; }
 #slider:disabled { opacity: 0.4; cursor: default; }
 #slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--move) var(--done), var(--line) 0); }
 #slider::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--move) var(--done), var(--line) 0); }
@@ -236,7 +241,7 @@ nav { display: flex; gap: 0.5rem; }
 .sheet > * + * { margin-top: 0.7rem; }
 /* The way out stays on top while the panel scrolls. */
 .sheet-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-right: -0.7rem; padding: 0.4rem 0 0.2rem; background: var(--panel); }
-.sheet-close { flex: none; width: 44px; }
+.sheet-close { flex: none; width: var(--touch); }
 .sheet-close svg { display: block; margin: auto; }
 .sheet details > summary + * { margin-top: 0.7rem; }
 .sheet h3 { margin-top: 1.4rem; }
@@ -255,7 +260,7 @@ nav { display: flex; gap: 0.5rem; }
 .maplibregl-ctrl-bottom-right { z-index: 4; }
 .maplibregl-ctrl-group { overflow: hidden; border: 1px solid var(--line); border-radius: var(--control); background: var(--panel); }
 .maplibregl-ctrl-group:not(:empty) { box-shadow: none; }
-.maplibregl-ctrl-group button { --face: var(--panel); width: 44px; height: 44px; border: 0; border-radius: 0; background: var(--face); }
+.maplibregl-ctrl-group button { --face: var(--panel); width: var(--touch); height: var(--touch); border: 0; border-radius: 0; background: var(--face); }
 .maplibregl-ctrl-group button:focus-visible { outline: 2px solid var(--move); outline-offset: -3px; box-shadow: none; }
 .maplibregl-map .maplibregl-canvas:focus-visible { outline: 2px solid var(--move); outline-offset: -2px; }
 .maplibregl-ctrl-group svg { display: block; width: 1.1rem; height: 1.1rem; margin: auto; }
@@ -263,7 +268,7 @@ nav { display: flex; gap: 0.5rem; }
 .maplibregl-ctrl button .maplibregl-ctrl-icon, .maplibregl-ctrl-attrib-button { filter: invert(var(--invert)); }
 .maplibregl-ctrl.maplibregl-ctrl-attrib { max-width: calc(100vw - 84px); background-color: var(--panel); color: var(--muted); font-size: 0.75rem; }
 .maplibregl-ctrl-attrib a { color: inherit; }
-/* The button of the sources looks 24 px and is touched at 44. */
+/* The button of the sources looks 24 px and is touched at 44 or more. */
 .maplibregl-ctrl-attrib-button::after { content: ''; position: absolute; inset: -12px -10px -8px; }
 .maplibregl-ctrl-attrib-button, .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button { background-color: transparent; }
 
@@ -312,6 +317,7 @@ nav { display: flex; gap: 0.5rem; }
   .by { padding-left: 3.8rem; } /* sigue alineado bajo el nombre (x = 78 del viewBox a 50 px de alto) */
   .counts b, #status b { font-size: 1.25rem; line-height: 1.5rem; }
   .counts b { margin-right: 0.2rem; }
+  #legend .counts { grid-template-columns: repeat(3, auto); justify-content: space-between; } /* room for ten cells or more */
   .player { gap: 0 0.5rem; }
   #play { min-width: 0; padding: 0 0.75rem; }
   #time { white-space: normal; text-align: right; line-height: 1.2; } /* hora arriba, "la última" abajo */
@@ -330,15 +336,15 @@ nav { display: flex; gap: 0.5rem; }
 }
 /* A phone on its side: the map comes first. */
 @media (max-height: 480px) {
-  header { --high: 2.75rem; grid-template: 'brand legend state' var(--high) / auto auto auto; }
-  h1 { min-width: 0; }
+  header { --high: 2.75rem; grid-template: 'brand legend state' var(--high) / auto auto auto; column-gap: 1rem; }
+  h1 { min-width: max-content; }
   .by, .ramp, #legend :is(figcaption, .limits), #status span { display: none; }
   #legend { margin: 0; }
   .state { display: block; max-width: none; white-space: nowrap; }
   #status { max-width: none; line-height: 1.25; text-align: left; }
   #status b { display: inline; margin-right: 0.45rem; font-size: 1.125rem; line-height: 1.25; }
   .trial { margin: 0; font-size: 0.75rem; line-height: 1.25; }
-  #legend ul { gap: 0.75rem; }
+  #legend ul { grid-template-columns: repeat(3, auto); gap: 0.75rem; }
   footer { flex-direction: row; align-items: center; }
   .player { flex-wrap: nowrap; }
   .track { order: 0; flex-basis: 0; }
@@ -365,7 +371,7 @@ nav { display: flex; gap: 0.5rem; }
   #slider::-moz-range-track { height: 8px; border-radius: 4px; }
   #slider::-webkit-slider-thumb { width: 30px; height: 30px; margin-top: -11px; }
   #slider::-moz-range-thumb { width: 24px; height: 24px; }
-  .track::before { inset: 34px 15px auto; height: 8px; border-right-width: 2px; background-image: linear-gradient(90deg, var(--muted) 2px, transparent 0); }
+  .track::before { inset: calc(var(--touch) - 10px) 15px auto; height: 8px; border-right-width: 2px; background-image: linear-gradient(90deg, var(--muted) 2px, transparent 0); }
   .ends { display: flex; justify-content: space-between; width: 100%; margin-top: -0.1rem; padding: 0 2px; color: var(--muted); font-size: 0.75rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
   /* Playing the storm and unfolding its data share a line. */
   #card .body { display: flex; flex-wrap: wrap; align-content: flex-start; column-gap: 0.5rem; }

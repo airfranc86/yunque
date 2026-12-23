@@ -1,6 +1,6 @@
 import { AttributionControl, Map, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
 import { forecastOf, isFresh, reportOf, skyOf, turnOf, windOf } from './airports.js'
-import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, flashCount, flashesOf, isMoving, isQuiet, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
+import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
 import { mapStyle, THEMES, unlisted } from './mapstyle.js'
 
 const DATA = 'data/'
@@ -144,8 +144,11 @@ function drawStatus() {
 /** One notice at a time, the one that matters most. */
 function drawNotice() {
   let text = ''
+  const shrunk = navigator.maxTouchPoints > 0 && isShrunk({ width: innerWidth, height: innerHeight }, screen)
+  document.documentElement.classList.toggle('shrunk', shrunk)
   if (noMap) text = 'Este navegador no puede mostrar el mapa (falta WebGL). Las celdas están en "Lista de celdas".'
   else if (expired) text = `Datos atrasados: la última imagen es de las ${clock(data.image_utc)}. Las flechas se ocultan hasta que llegue una nueva.`
+  else if (shrunk) text = 'El navegador muestra esta página como en una computadora, y todo queda muy chico. Para agrandarla: menú ⋮, "Sitio para computadoras", y destildarlo.'
   else if (noSky) text = 'No se pudo cargar la imagen del satélite. Las celdas y sus flechas se muestran igual.'
   else if (noBaseMap) text = 'No se pudo cargar el mapa de fondo. Las celdas y sus flechas se muestran igual.'
   if ($('notice').textContent !== text) $('notice').textContent = text

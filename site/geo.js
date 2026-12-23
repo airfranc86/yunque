@@ -25,6 +25,12 @@ const TIME = new Intl.DateTimeFormat('es-AR', {
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires',
 })
 
+/** If a phone draws the page as on a computer (980 px) and then shrinks it, with all its buttons. */
+export function isShrunk(page, screen) {
+  const side = page.width > page.height ? Math.max : Math.min
+  return page.width > 1.5 * side(screen.width, screen.height)
+}
+
 /** Point reached from a place, as [lon, lat]. */
 export function destination(lat, lon, bearing, km) {
   const p1 = lat * RAD

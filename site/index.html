@@ -4,13 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- MapLibre needs inline styles, blob: and data:. The rest comes from this site, the base map or the heights. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' data: https://tiles.openfreemap.org https://tiles.mapterhorn.com; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'self' data: https://tiles.openfreemap.org https://tiles.mapterhorn.com; base-uri 'none'; form-action 'none'" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>Yunque: hacia dónde va cada tormenta</title>
     <meta name="description" content="Rumbo y velocidad estimados de las celdas de tormenta sobre Argentina, a partir de imágenes del satélite GOES-19. Por Fran Aucar." />
     <meta name="theme-color" content="#17202a" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <link rel="canonical" href="https://airfranc86.github.io/yunque/" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_AR" />
@@ -171,6 +172,8 @@
                 <dd>En el mapa claro, el terreno va del verde de las llanuras al marrón de las sierras y la cordillera. Las sierras suelen ayudar a que se formen tormentas, pero la flecha no lo tiene en cuenta.</dd>
               </dl>
             </details>
+            <h3>En la pantalla de inicio</h3>
+            <p>Yunque se puede instalar como una aplicación. En Android, con Chrome: menú ⋮, "Agregar a la pantalla principal" o "Instalar". En iPhone, con Safari: Compartir, "Agregar a inicio". Necesita conexión, porque siempre muestra la última imagen.</p>
             <h3>Límites</h3>
             <p>Una nube alta y fría sin tormenta puede contar como celda. El satélite no ve todos los rayos, y los rayos no dicen cuánto llueve ni si hay granizo. La nube puede verse corrida entre 10 y 17 km de su lugar real. Las celdas también nacen, se unen y se deshacen, y eso no se anticipa. El mapa se acerca hasta donde alcanza el detalle del satélite, unos 2 km.</p>
             <p class="credits">Imágenes y rayos: NOAA GOES-19 (banda 13 y GLM), cada 10 minutos. Aeropuertos: METAR y TAF de aviationweather.gov (NOAA). Análisis: Fran Aucar. Este sitio no pertenece a NOAA ni al SMN.</p>
