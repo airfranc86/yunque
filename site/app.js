@@ -148,9 +148,11 @@ function drawFrame() {
 function drawTime() {
   const { utc } = data.frames[shown]
   const words = before(utc, data.image_utc)
+  const track = $('slider').parentElement
+  track.classList.toggle('past', !isLatest()) // the latest image is at the end of the line, which already has its hour
   $('time').replaceChildren(bold(clock(utc)), ` ${words}`)
   $('slider').value = shown
-  $('slider').style.setProperty('--done', `${(100 * shown) / Math.max(1, data.frames.length - 1)}%`)
+  track.style.setProperty('--done', `${(100 * shown) / Math.max(1, data.frames.length - 1)}%`)
   $('slider').setAttribute('aria-valuetext', `${clock(utc)}, ${words}`)
 }
 
@@ -159,6 +161,7 @@ function drawStatus() {
   for (const [level, count] of Object.entries(countByLevel(data.cells))) {
     $(level).replaceChildren(bold(count), `${LEVELS[level]}${count === 1 ? '' : 's'}`)
   }
+  $('total').textContent = data.cells.length // on a phone the header has no room for the counts
   const cores = coresOf(data.frames.at(-1).cores)
   $('cores').hidden = !cores
   $('cores').lastElementChild.textContent = cores ?? ''
@@ -184,7 +187,7 @@ function drawNotice() {
   let text = ''
   const shrunk = navigator.maxTouchPoints > 0 && isShrunk({ width: innerWidth, height: innerHeight }, screen)
   document.documentElement.classList.toggle('shrunk', shrunk)
-  if (noMap) text = 'Este navegador no puede mostrar el mapa (falta WebGL). Las celdas están en "Lista de celdas".'
+  if (noMap) text = 'Este navegador no puede mostrar el mapa (falta WebGL). La lista está en "Celdas".'
   else if (expired) text = `Datos atrasados, de las ${clock(data.image_utc)}. Las flechas vuelven con la próxima imagen.`
   else if (shrunk) text = 'El navegador muestra esta página como en una computadora, y todo queda muy chico. Para agrandarla: menú ⋮, "Sitio para computadoras", y destildarlo.'
   else if (noSky) text = 'No se pudo cargar la imagen del satélite. Las celdas y sus flechas se muestran igual.'
@@ -821,9 +824,11 @@ function show(index) {
   drawCard()
 }
 
-/** Both buttons play the same images: the one of the page all of them, the one of the card those of its cell. */
-function playButtons(name, text, own = text) {
-  $('play').replaceChildren(icon(name), element('span', text))
+/** Both buttons play the same images: the one of the page all of them, the one of the card those of its cell.
+    The one of the page has room for an icon, or for how many images are `loaded`: its words are its name. */
+function playButtons(name, text, own = text, loaded = '') {
+  $('play').replaceChildren(loaded || icon(name))
+  $('play').ariaLabel = $('play').title = text
   $('card-play').replaceChildren(icon(name), element('span', own))
 }
 
@@ -837,11 +842,11 @@ function stop() {
 async function play(from) {
   if (isPlaying()) return stop()
   const turn = (loading = {})
-  playButtons('play', 'Cargando…')
+  playButtons('play', 'Cargando…', undefined, '…')
   drawCard()
   const frames = data.frames.map(({ url }) => Object.assign(new Image(), { src: DATA + url }))
   let done = 0
-  const count = () => loading === turn && playButtons('play', `Cargando ${++done} de ${frames.length}`)
+  const count = () => loading === turn && playButtons('play', `Cargando ${++done} de ${frames.length}`, undefined, `${done}/${frames.length}`)
   await Promise.allSettled(frames.map((frame) => frame.decode().finally(count)))
   if (loading !== turn) return // stopped while loading
   playButtons('pause', 'Pausar')

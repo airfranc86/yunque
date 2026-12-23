@@ -22,11 +22,10 @@
   --invert: 1;
   --small: 0.8125rem;
   --control: 8px;
-  --button: 44px;
+  --button: 36px;
   --surface: 12px;
   --edge: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
 }
-@media (pointer: coarse) { :root { --button: 40px; } }
 [data-theme='relief'] {
   color-scheme: light;
   --ink: #18222b;
@@ -70,15 +69,16 @@ body {
 :focus-visible { outline: 2px solid var(--move); outline-offset: 2px; }
 a { color: var(--move); text-underline-offset: 3px; }
 h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
-h2 { font-size: 1.1875rem; }
-h3 { font-size: 1.0625rem; }
+h2 { font-size: 1.25rem; letter-spacing: -0.01em; }
+h3 { font-size: 1rem; }
 svg { fill: currentColor; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--surface); }
 
-/* One family of buttons. All: `--button` high (on a phone 40 px, touched at 48), the same corner, a step lighter under the mouse
+/* One family of buttons. All: `--button` high (touched at 48), the same corner, a step lighter under the mouse
    and one more when pressed.
-   `.primary` plays images, `.bare` has only an icon, and those that open something end in a caret. */
-button, :is(footer, #card, #town) summary, #theme label {
+   `.primary` plays images, `.bare` has only an icon, and those that open something end in a caret,
+   but for the two of the footer, which have an icon and one word. */
+button, :where(footer, #card, #town) summary, #theme label {
   --face: var(--raised);
   min-height: var(--button); border: 1px solid var(--line); border-radius: var(--control);
   background: var(--face); color: var(--ink); font: inherit; cursor: pointer;
@@ -86,7 +86,7 @@ button, :is(footer, #card, #town) summary, #theme label {
   transition: background-color 0.15s ease-out, transform 0.15s ease-out;
 }
 @media (pointer: coarse) {
-  :is(.primary, .bare, .actions button, #card-back, footer summary, #card summary, #town summary, #theme label)::after { content: ''; position: absolute; inset: -4px 0; }
+  :is(.primary, .bare, .actions button, #card-back, footer summary, #card summary, #town summary, #theme label)::after { content: ''; position: absolute; inset: -6px 0; }
 }
 button:hover:enabled, :is(footer, #card, #town) summary:hover, #theme label:hover { background: color-mix(in srgb, var(--face), var(--ink) 12%); }
 button:active:enabled, :is(footer, #card, #town) summary:active, #theme label:active { background: color-mix(in srgb, var(--face), var(--ink) 24%); transform: translateY(1px); }
@@ -94,15 +94,14 @@ button:disabled { opacity: 0.55; cursor: default; }
 button svg, :is(footer, #card, #town) summary svg { flex: none; width: 1rem; height: 1rem; }
 .primary { --face: var(--move); border-color: transparent; color: var(--on-move); font-weight: 700; }
 .bare { --face: var(--panel); border-color: transparent; }
-.primary, .actions button, #card-back, :is(footer, #card, #town) summary { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.9rem; white-space: nowrap; }
+.primary, .actions button, #card-back, :where(footer, #card, #town) summary { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.75rem; font-size: 0.875rem; white-space: nowrap; }
 :is(footer, #card, #town) summary { list-style: none; }
 :is(footer, #card, #town) summary::-webkit-details-marker { display: none; }
 :is(footer, #card, #town) summary svg { color: var(--move); }
-/* The caret points to where the rest opens: down, or up for the panels over the map. */
+/* The caret points to where the rest opens. */
 :is(footer, #card, #town) summary svg:last-child { rotate: 90deg; }
 :is(footer, #card, #town) [open] > summary { border-color: var(--move); }
-:is(footer, #card, #town) [open] > summary svg:last-child, :is(footer, #card, #town) nav > details > summary svg:last-child { rotate: -90deg; }
-:is(footer, #card, #town) nav > [open] > summary svg:last-child { rotate: 90deg; }
+:is(footer, #card, #town) [open] > summary svg:last-child { rotate: -90deg; }
 .left { rotate: 180deg; }
 
 /* The colour of each level, from the scale of the image: the temperature of its cloud. */
@@ -178,7 +177,7 @@ h1 { align-self: end; min-width: 25.5rem; }
 #cores svg { width: 1.25rem; height: 0.75rem; margin-right: 0.35rem; vertical-align: -0.1rem; }
 #legend ul { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; list-style: none; white-space: nowrap; }
 #legend .counts { grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 1.25rem; min-height: 1.75rem; align-items: baseline; }
-.counts b, #status b { font-size: 1.5rem; line-height: 1.75rem; letter-spacing: -0.03em; }
+.counts b, #status b { font-size: 1.375rem; line-height: 1.75rem; letter-spacing: -0.02em; }
 .counts b { margin-right: 0.3rem; }
 /* The sizes of the points on the map. */
 .counts li::before { content: ''; display: inline-block; width: var(--dot); height: var(--dot); margin-right: 0.3rem; border-radius: 50%; background: var(--move); }
@@ -192,9 +191,11 @@ h1 { align-self: end; min-width: 25.5rem; }
 
 .state { grid-area: state; max-width: 21rem; font-size: var(--small); }
 .trial { color: var(--muted); }
-#status { font-variant-numeric: tabular-nums; }
-#status b { margin-right: 0.45rem; }
-#status.stale { color: var(--heat); }
+.trial a { white-space: nowrap; }
+/* The hour leads, and its age is quieter, until it is too old. */
+#status { color: var(--muted); font-variant-numeric: tabular-nums; }
+#status b { margin-right: 0.45rem; color: var(--ink); }
+#status.stale, .stale b { color: var(--heat); }
 
 main { position: relative; flex: 1; min-height: 0; }
 #map { position: absolute; inset: 0; background: var(--ground); }
@@ -334,28 +335,36 @@ main { position: relative; flex: 1; min-height: 0; }
 #card code { display: block; margin-top: 0.6rem; font: inherit; font-size: var(--small); color: var(--muted); overflow-wrap: anywhere; }
 
 footer {
-  position: relative; z-index: 4; display: flex; align-items: center; gap: 0.75rem 1.5rem;
-  padding: 0.6rem var(--edge) max(0.6rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--line);
+  position: relative; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem;
+  padding: 0.5rem var(--edge) max(0.5rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--line);
 }
-.player { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1rem; }
-#play { min-width: 13rem; }
+.player { flex: 1; min-width: 0; max-width: 46rem; display: flex; align-items: center; gap: 0.75rem; }
+#play { flex: none; width: 2.5rem; min-height: 2.5rem; padding: 0; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+#play svg { width: 1.125rem; height: 1.125rem; }
 /* One button to play at a time stands out: with a storm on the card, its own. */
 main:has(#card:not([hidden]) #card-play:not([hidden])) + footer #play { --face: var(--raised); border-color: var(--line); color: var(--ink); }
-#time { min-width: 10.5rem; color: var(--muted); font-size: var(--small); font-variant-numeric: tabular-nums; white-space: nowrap; }
-#time b { margin-right: 0.35em; color: var(--ink); font-size: 1.0625rem; }
 
-/* One tick per image. */
-.track { --steps: 1; position: relative; flex: 1; min-width: 0; display: flex; }
-.track::before {
-  content: ''; position: absolute; inset: auto 10px 5px; height: 5px; border-right: 1px solid var(--muted);
-  background: linear-gradient(90deg, var(--muted) 1px, transparent 0) 0 0 / calc(100% / var(--steps)) 100%;
-}
-#slider { --done: 100%; position: relative; flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: none; cursor: pointer; }
+/* The line of time: a notch for each image and, under it, the hours of both ends, or that of the past image on screen. */
+.track { --steps: 1; --done: 100%; --knob: 18px; position: relative; flex: 1; min-width: 0; height: 2.5rem; color: var(--muted); font-size: 0.75rem; line-height: 1rem; font-variant-numeric: tabular-nums; }
+.track b { color: var(--ink); }
+.ends { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; }
+#time { position: absolute; bottom: 0; left: var(--done); translate: calc(-1 * var(--done)); visibility: hidden; white-space: nowrap; }
+.past #time { visibility: visible; }
+.past .ends { visibility: hidden; }
+/* Touched at 44 px, over the hours too. */
+#slider { position: absolute; inset: -9px 0 auto; width: 100%; height: 44px; margin: 0; appearance: none; background: none; cursor: pointer; }
 #slider:disabled { opacity: 0.4; cursor: default; }
-#slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--move) var(--done), var(--line) 0); }
-#slider::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--move) var(--done), var(--line) 0); }
-#slider::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border: 3px solid var(--ground); border-radius: 50%; background: var(--move); }
-#slider::-moz-range-thumb { width: 14px; height: 14px; border: 3px solid var(--ground); border-radius: 50%; background: var(--move); }
+#slider {
+  --rail: linear-gradient(90deg, var(--ground) 2px, transparent 0) calc(var(--knob) / 2 - 1px) 0 / calc((100% - var(--knob)) / var(--steps)) 100%,
+    linear-gradient(90deg, var(--move) var(--done), color-mix(in srgb, var(--muted) 65%, var(--ground)) 0);
+}
+#slider::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--rail); }
+#slider::-moz-range-track { height: 6px; border-radius: 3px; background: var(--rail); }
+#slider::-webkit-slider-thumb { appearance: none; width: var(--knob); height: var(--knob); margin-top: calc(3px - var(--knob) / 2); border: 3px solid var(--ground); border-radius: 50%; background: var(--move); }
+#slider::-moz-range-thumb { box-sizing: border-box; width: var(--knob); height: var(--knob); border: 3px solid var(--ground); border-radius: 50%; background: var(--move); }
+#slider:focus-visible { outline: none; }
+#slider:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ink); }
+#slider:focus-visible::-moz-range-thumb { outline: 2px solid var(--ink); }
 
 nav { display: flex; gap: 0.5rem; }
 /* Opens over the map, so the map keeps its size. */
@@ -392,9 +401,6 @@ nav { display: flex; gap: 0.5rem; }
 .credits { color: var(--muted); font-size: var(--small); }
 #airports > details + details { margin-top: 0.5rem; }
 
-/* The hours at both ends of the line of time, for phones. */
-.ends { display: none; }
-
 /* The controls of the map, in the colours of the page. */
 .maplibregl-map { font: inherit; }
 .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right { right: env(safe-area-inset-right); } /* FIX: fuera del notch en horizontal */
@@ -403,6 +409,7 @@ nav { display: flex; gap: 0.5rem; }
 .maplibregl-ctrl-group { overflow: hidden; border: 1px solid var(--line); border-radius: var(--control); background: var(--panel); }
 .maplibregl-ctrl-group:not(:empty) { box-shadow: none; }
 .maplibregl-ctrl-group button { --face: var(--panel); width: var(--button); height: var(--button); border: 0; border-radius: 0; background: var(--face); }
+@media (pointer: coarse) { .maplibregl-ctrl-group button { width: 40px; height: 40px; } } /* one over the other: no room to be touched beyond their edge */
 .maplibregl-ctrl-group button:focus-visible { outline: 2px solid var(--move); outline-offset: -3px; box-shadow: none; }
 .maplibregl-map .maplibregl-canvas:focus-visible { outline: 2px solid var(--move); outline-offset: -2px; }
 .maplibregl-ctrl-group svg { display: block; width: 1.1rem; height: 1.1rem; margin: auto; }
@@ -422,30 +429,18 @@ nav { display: flex; gap: 0.5rem; }
   header { grid-template: 'brand state' minmax(var(--high), auto) 'legend legend' auto / auto auto; } /* FIX: fila que crece */
   #legend { margin: 0.35rem 0 0.5rem var(--edge); }
 }
-@media (max-width: 900px) {
-  footer { flex-direction: column; align-items: stretch; gap: 0.25rem; }
-  nav > * { flex: 1; }
-}
 @media (max-width: 720px) {
   :root { --edge: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right)); }
-  header { --high: 3.75rem; grid-template: 'brand state' minmax(var(--high), auto) 'legend legend' auto 'trial trial' auto / auto auto; gap: 0 0.5rem; } /* FIX: fila que crece */
+  header { --high: 3.75rem; grid-template: 'brand state' minmax(var(--high), auto) 'trial trial' auto / auto auto; gap: 0 0.5rem; } /* FIX: fila que crece */
   h1 { min-width: 0; }
   .by { padding: 0 0 0 4.6rem; font-size: 0.6875rem; }
-  .by span, .wide { display: none; }
+  .by span { display: none; }
   .state { display: contents; }
   #status { grid-area: state; max-width: 8.5rem; font-size: 0.75rem; line-height: 1.35; text-align: right; }
-  #status :is(b, span) { display: block; margin: 0; }
-  #status b { line-height: 1.5rem; }
+  #status b { display: block; margin: 0; line-height: 1.5rem; }
   .trial { grid-area: trial; margin: 0 0 0.4rem var(--edge); font-size: 0.75rem; }
-  .player { flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
-  #play { min-width: 11.5rem; }
-  nav > * { min-width: 0; }
-  footer summary { gap: 0.4rem; padding: 0.25rem 0.6rem; white-space: normal; text-align: center; line-height: 1.2; } /* two lines rather than out of the screen */
-  .track { order: 3; flex-basis: 100%; }
-  #time { min-width: 0; line-height: 1.25; text-align: right; } /* two lines, so that the map keeps its size while it plays */
-  #time b { display: block; margin: 0; }
   /* A strip of map stays above an open panel: touching it closes the panel. */
-  .sheet { max-height: 56vh; max-height: max(15rem, calc(100dvh - 25rem)); --inside: 0.8rem; --under: 0.9rem; }
+  .sheet { max-height: 56vh; max-height: max(15rem, calc(100dvh - 16.75rem)); --inside: 0.8rem; --under: 0.9rem; }
   #town > summary { padding: 0 0.6rem; font-size: var(--small); }
   #hint { bottom: 4.5rem; } /* above the sources while they are open */
   #alarm { gap: 0.6rem 0.8rem; }
@@ -464,13 +459,8 @@ nav { display: flex; gap: 0.5rem; }
 @media (max-width: 380px) {
   header { --high: 3.125rem; } /* la marca pasa de 232 a 194 px de ancho */
   .by { padding-left: 3.8rem; } /* sigue alineado bajo el nombre (x = 78 del viewBox a 50 px de alto) */
-  .counts b, #status b { font-size: 1.25rem; line-height: 1.5rem; }
-  .counts b { margin-right: 0.2rem; }
-  #legend .counts { gap: 0 0.9rem; } /* room for ten cells or more */
-  .player { gap: 0 0.5rem; }
-  #play { min-width: 0; padding: 0 0.75rem; }
-  #time { white-space: normal; text-align: right; line-height: 1.2; } /* hora arriba, "la última" abajo */
-  :is(footer, #card, #town) summary { gap: 0.3rem; padding: 0.25rem 0.5rem; white-space: normal; text-align: center; line-height: 1.2; }
+  #status b { font-size: 1.25rem; line-height: 1.5rem; }
+  :is(#card, #town) summary { gap: 0.3rem; padding: 0.25rem 0.5rem; white-space: normal; text-align: center; line-height: 1.2; }
 }
 /* A small map, on a narrow or sideways phone: smaller words on the card, and the trend waits with the rest of the data. */
 @media (max-width: 380px), (max-height: 480px) {
@@ -487,45 +477,33 @@ nav { display: flex; gap: 0.5rem; }
 }
 /* A phone on its side: the map comes first. */
 @media (max-height: 480px) {
-  header { --high: 2.75rem; grid-template: 'brand legend state' var(--high) / auto auto auto; column-gap: 1rem; }
+  header { --high: 2.75rem; grid-template: 'brand state' var(--high) / auto auto; column-gap: 1rem; }
   h1 { min-width: max-content; }
-  .by, .ramp, #legend :is(figcaption, .limits), #status span { display: none; }
-  #legend { margin: 0; }
+  .by { display: none; }
   .state { display: block; max-width: none; white-space: nowrap; }
   #status { max-width: none; line-height: 1.25; text-align: left; }
   #status b { display: inline; margin-right: 0.45rem; font-size: 1.125rem; line-height: 1.25; }
   .trial { margin: 0; font-size: 0.75rem; line-height: 1.25; }
-  #legend ul { grid-template-columns: repeat(3, auto); gap: 0.75rem; }
-  footer { flex-direction: row; align-items: center; }
-  .player { flex-wrap: nowrap; }
-  .track { order: 0; flex-basis: 0; }
-  #time { min-width: 0; line-height: 1.25; text-align: right; }
-  #time b { display: block; margin: 0; }
-  footer summary { padding: 0 0.7rem; }
-  footer summary svg { display: none; }
-  #play { min-width: 0; }
   .sheet { max-height: 70dvh; }
   #hint { bottom: 3.5rem; } /* above the sources while they are open */
   #notice { top: 10px; left: auto; right: calc(var(--button) + 26px); max-width: calc(54% - 7rem); } /* the card takes the other side */
   /* At one side, so that the storm stays in view. */
   #card { right: auto; bottom: 0.75rem; width: min(20rem, 46%); max-height: calc(100% - 1.5rem); }
 }
-@media (max-height: 480px) and (max-width: 720px) {
-  #legend { display: none; }
-  #play { font-size: 0; } /* only its icon; the text is still its name */
-}
-/* Phones: a line of time that a thumb can grab, with its hours. */
+/* Phones: one line of controls under the map, each with its name under its icon. */
 @media (max-width: 720px), (max-height: 480px) {
-  .track { flex-wrap: wrap; }
-  #slider:focus-visible { outline-offset: -4px; } /* clear of the hours and of the button */
-  #slider { flex-basis: 100%; }
-  #slider::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; }
-  #slider::-moz-range-track { height: 8px; border-radius: 4px; }
-  #slider::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -9px; }
-  #slider::-moz-range-thumb { width: 20px; height: 20px; }
-  .player button, nav summary, #card .actions button, #card-full > summary { font-size: 0.875rem; }
-  .track::before { inset: 34px 13px auto; height: 8px; border-right-width: 2px; background-image: linear-gradient(90deg, var(--muted) 2px, transparent 0); }
-  .ends { display: flex; justify-content: space-between; width: 100%; margin-top: -0.1rem; padding: 0 2px; color: var(--muted); font-size: 0.75rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  /* The map comes first: how many cells there are is on the button of the list, and their colours in the help. */
+  #legend, #status span { display: none; }
+  footer, .player { gap: 0.6rem; }
+  .track { --knob: 24px; }
+  nav { gap: 0; margin-right: -0.35rem; }
+  nav > details > summary {
+    --face: transparent; display: grid; grid-template: 'icon count' 1.25rem 'name name' auto / auto auto; justify-content: center; gap: 0.1rem 0; min-width: 3rem; min-height: 2.5rem; padding: 0 0.35rem;
+    border-color: transparent; font-size: 0.75rem; line-height: 1.1;
+  }
+  nav > details > summary svg { width: 1.25rem; height: 1.25rem; }
+  nav > details > summary span { grid-area: name; }
+  #total:not(:empty) { margin-left: 0.25rem; }
   /* Playing the storm and unfolding its data share a line. */
   #card .body { display: flex; flex-wrap: wrap; align-content: flex-start; column-gap: 0.5rem; }
   #card .body > * { flex: 1 0 100%; }
@@ -546,7 +524,7 @@ nav { display: flex; gap: 0.5rem; }
 }
 /* It falls into place, beats like a heart, sends waves out and its bolt flashes: only while the alarm is open. */
 @media (prefers-reduced-motion: no-preference) {
-  #alarm { animation: land 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+  #alarm { animation: land 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
   .sign .wave { animation: wave 1.8s ease-out infinite; }
   .sign .wave + .wave { animation-delay: 0.9s; }
   .sign .face { animation: beat 1.8s ease-in-out infinite; }
