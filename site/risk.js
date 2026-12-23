@@ -75,6 +75,15 @@ export function alarmOf({ outlook, alerts, name, utc, now }) {
   return { level: rank > 1 ? 'red' : 'orange', rank, title, text }
 }
 
+/**
+ * The alarms of the place of the device and of the trip, the most urgent first. A car that stands is at the place of the
+ * device: one call for it is enough.
+ */
+export function callsOf(here, onTrip) {
+  const rest = onTrip.filter((one) => !(one.waits && here && here.rank >= one.rank))
+  return [here, ...rest].filter(Boolean).toSorted((a, b) => b.rank - a.rank)
+}
+
 /** If two alarms are about the same: the place of the device, or the same danger in the same stretch of the road. */
 export const isSame = (a, b) => a.what === b.what && (!a.road || (a.road[0] <= b.road[1] + SAME_KM && b.road[0] <= a.road[1] + SAME_KM))
 

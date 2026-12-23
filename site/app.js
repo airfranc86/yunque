@@ -2,7 +2,7 @@ import { AttributionControl, Map, Marker, NavigationControl, Popup } from './ven
 import { expectedOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
 import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
 import { mapStyle, NEAR_ZOOM, RISK, THEMES, unlisted } from './mapstyle.js'
-import { alarmOf, alertsAt, hazardsOf, isSame, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
+import { alarmOf, alertsAt, callsOf, hazardsOf, isSame, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
 import { tripPanel } from './trip-panel.js'
 import { follow, mayFollow, ring, setLoud } from './watch.js'
@@ -753,7 +753,7 @@ function alarmHere(now) {
 /** The triangle that calls the person to take shelter. Only for where the device is or goes, and only with data of now. */
 function drawAlarm() {
   const now = Date.now()
-  const alarms = [alarmHere(now), ...trip.alarms(now)].filter(Boolean).toSorted((a, b) => b.rank - a.rank)
+  const alarms = callsOf(alarmHere(now), trip.alarms(now))
   const lasts = (told) => alarms.some((one) => isSame(one, told)) // a core that comes and goes calls again: better than missing the next one
   closed = closed.filter(lasts)
   rung = rung.filter(lasts)

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { destination } from './geo.js'
-import { alertsOnWay, departureOf, hasArrived, lengthOf, offOf, placeOn, pointsOf, roadBetween, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, departureOf, hasArrived, lengthOf, offOf, placeOn, pointsOf, roadBetween, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
 
 const IMAGE = '2026-12-23T20:00:00Z'
 const NOW = Date.parse('2026-12-23T20:15:00Z') // 17:15 in Argentina
@@ -192,4 +192,12 @@ test('a trip ends when the car is close to its end, and only if its place is kno
   assert.equal(hasArrived(route, { elapsed: end - 10 * MIN, off: 0 }, 0.02), false)
   assert.equal(hasArrived(route, { elapsed: end, off: 3 }, 0.02), false)
   assert.equal(hasArrived(route, { elapsed: end, off: 0 }, 4), false)
+})
+
+test('a car stands until it leaves its circle, which an imprecise place widens', () => {
+  const stay = stayOf(null, { ...place(50), error: 0.02 }, NOW)
+  assert.equal(stay.since, NOW)
+  assert.equal(stayOf(stay, { ...place(50.4), error: 0.02 }, NOW + MIN), stay)
+  assert.equal(stayOf(stay, { ...place(50.6), error: 0.02 }, NOW + MIN).since, NOW + MIN)
+  assert.equal(stayOf(stay, { ...place(52), error: 3 }, NOW + MIN), stay)
 })

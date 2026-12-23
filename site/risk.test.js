@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isInside } from './geo.js'
-import { alarmOf, alertsAt, hazardsOf, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
+import { alarmOf, alertsAt, callsOf, hazardsOf, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 
 const NOW = Date.parse('2026-12-23T19:45:00Z') // 16:45 in Argentina
 const utc = '2026-12-23T19:30:00Z'
@@ -105,4 +105,13 @@ test('closing the alarm of a storm says nothing of another one farther on, nor o
 })
 test('an area without height does not break the map', () => {
   assert.deepEqual(middleOf([[-64, -31], [-63, -31], [-62, -31], [-64, -31]])[0], -64)
+})
+
+test('a car that stands and the place of the device call once, and the rest by rank', () => {
+  const here = { rank: 2, title: 'here' }
+  const wait = { rank: 2, title: 'wait', waits: true }
+  const road = { rank: 1, title: 'road' }
+  assert.deepEqual(callsOf(here, [wait, road]), [here, road])
+  assert.deepEqual(callsOf(null, [road, wait]), [wait, road])
+  assert.deepEqual(callsOf(here, [{ ...wait, rank: 3 }]), [{ ...wait, rank: 3 }, here])
 })

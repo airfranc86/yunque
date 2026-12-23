@@ -1,8 +1,8 @@
 /** A trip by road: where the car is at each time and what it could meet there. No DOM here. */
 
 import { ageOf, cellAt, clock, distance, isInside } from './geo.js'
-import { hazardsOf, SURE, toCome } from './risk.js'
-import { middle, reaches, SOUTH } from './town.js'
+import { alarmOf, alertsAt, hazardsOf, SURE, toCome } from './risk.js'
+import { middle, oddsOf, outlookOf, reaches, SOUTH } from './town.js'
 
 const MIN = 60 * 1000
 const DAY = 24 * 60 * MIN
@@ -13,6 +13,8 @@ const JOIN = 10 * MIN // two dangers this close are one
 const DEGREE_KM = 111.2
 const OFF_KM = 2 // from here on the car is not on the road
 const LOST_KM = 20 // and from here on what happens on the road says nothing about it
+const STILL_KM = 0.5 // a car that does not leave a circle of this size
+const STILL_MS = 3 * MIN // for this long is standing; neither of the two is measured
 
 /** The next or the last time that the clock of Argentina shows this hour, whichever makes sense: up to 6 hours ago. */
 export function departureOf(hour, now) {
@@ -154,6 +156,23 @@ export const offOf = (km) => (km <= OFF_KM ? null : `El auto está a ${Math.roun
 
 /** If the car is at the end of the road. With an error of some km its place could be anywhere near. */
 export const hasArrived = ({ duration }, { elapsed, off }, error) => elapsed >= duration * 1000 - 2 * MIN && off + error <= OFF_KM
+
+/** Where the car has been standing and since when: the same until it leaves the circle, which an imprecise place widens. */
+export const stayOf = (stay, { lat, lon, error }, now) => (stay && distance(stay.lat, stay.lon, lat, lon) < Math.max(STILL_KM, error) ? stay : { lat, lon, since: now })
+
+/**
+ * The alarm of a car that stands, or null. The answer of the road counts that the car drives away from what comes from
+ * behind, so the place of one that stands is told what "Mi ciudad" would tell a town.
+ */
+export function waitAlarmOf(data, alerts, { lat, lon, stay }, km, now) {
+  if (now - stay.since < STILL_MS) return null
+  const place = { lat, lon }
+  const outlook = outlookOf(data, place, now)
+  const named = alertsAt(alerts, place, now).filter(({ short }) => !short) // the notices call by themselves, see below
+  const found = alarmOf({ outlook, alerts: named, name: 'el lugar donde está el auto', utc: data.image_utc, now })
+  // With the danger and the kilometre of the road, closing it also closes the one of the stretch under the car.
+  return found && { ...found, what: 'Tormenta con rayos', road: [km, km], frame: [[lon, lat], ...outlook.line], odds: oddsOf(outlook), waits: true }
+}
 
 /** The alarms of a car that is followed, as alarmOf in risk.js, the most urgent first, each with the stretch that it is about and its kilometres. */
 export function tripAlarmsOf({ stretches, utc }, onWay, now, km) {

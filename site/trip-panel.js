@@ -3,7 +3,7 @@
 import { capital, distance, placeOf } from './geo.js'
 import { RISK } from './mapstyle.js'
 import { findTowns, labelOf } from './town.js'
-import { alertsOnWay, departureOf, hasArrived, hourOf, lengthOf, offOf, placeOn, pointsOf, roadBetween, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, departureOf, hasArrived, hourOf, lengthOf, offOf, placeOn, pointsOf, roadBetween, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, waitAlarmOf, wordsOfTrip } from './trip.js'
 import { follow, setAwake } from './watch.js'
 
 // Free, for small sites that are not a business, one question per second at most. It gets the two towns and nothing else.
@@ -44,7 +44,7 @@ export function tripPanel(page) {
   let onWay = [] // the alerts of the SMN on it
   let level = '' // the colour of the worst thing on it
   let storms = null
-  let car = null // the last place of the car that is followed: { lat, lon, at, off, elapsed }
+  let car = null // the last place of the car that is followed: { lat, lon, at, off, elapsed, stay }
   let stop = null // ends the following
   let signal = '' // what to say while there is no place yet
 
@@ -126,7 +126,7 @@ export function tripPanel(page) {
     if (car && at - car.at < MINUTE_MS && distance(lat, lon, car.lat, car.lon) < MOVED_KM) return
     const { route, to } = trip
     const { off, elapsed } = placeOn(route, { lat, lon })
-    car = { lat, lon, at, elapsed, off: Math.max(0, off - error) }
+    car = { lat, lon, at, elapsed, off: Math.max(0, off - error), stay: stayOf(car?.stay, { lat, lon, error }, at) }
     trip = { ...trip, points: pointsOf(route, at - elapsed) }
     if (hasArrived(route, { elapsed, off }, error)) return finish(`El viaje llegó a ${to.properties.name}.`)
     draw()
@@ -201,7 +201,8 @@ export function tripPanel(page) {
     storms = stormsOnWay(data, points, now, car?.off)
     const lost = storms.kind === 'lost'
     onWay = lost ? [] : alertsOnWay(page.alerts(), points, now)
-    level = storms.kind === 'meet' ? 'red' : WORST.findLast((one) => onWay.some(({ alert }) => alert.level === one)) ?? ''
+    const wait = waiting(now)
+    level = storms.kind === 'meet' ? 'red' : WORST.findLast((one) => one === wait?.level || onWay.some(({ alert }) => alert.level === one)) ?? ''
     page.draw(collection(linesOf(now)))
     page.changed()
 
@@ -216,7 +217,7 @@ export function tripPanel(page) {
       $('trip-from').focus()
     })
     where.append(change)
-    const [title, text] = wordsOfTrip(storms, points, now)
+    const [title, text] = wait ? [wait.title, wait.text] : wordsOfTrip(storms, points, now)
     const list = element('ul')
     list.className = 'rows'
     list.append(...storms.stretches.map((stretch) => {
@@ -232,7 +233,7 @@ export function tripPanel(page) {
     const answer = [
       where, element('h2', title), storms.stretches.length ? list : null, element('p', text), ...followed(now), see,
       far && element('p', `Lo que sigue después de las ${hourOf(storms.until)} todavía no se puede ver: es la parte punteada.`),
-      ...(lost ? [] : [length, ...alertBoxes(now)]), page.credits(tripOddsOf(storms, now)),
+      ...(lost ? [] : [length, ...alertBoxes(now)]), page.credits(wait ? wait.odds : tripOddsOf(storms, now)),
     ].filter(Boolean)
     $('trip-answer').ariaLive = stop ? 'off' : 'polite' // the alarm is what has to be read aloud on the way
     if ($('trip-answer').innerHTML !== answer.map((part) => part.outerHTML).join('')) $('trip-answer').replaceChildren(...answer)
@@ -242,6 +243,9 @@ export function tripPanel(page) {
   const kmOf = () => (car ? (trip.points.findLast(({ at }) => at <= Date.now()) ?? trip.points[0]).km : null)
 
   const nameOf = () => (trip ? `${trip.from.properties.name} a ${trip.to.properties.name}` : null)
+
+  /** The alarm of a followed car that stands, or null. */
+  const waiting = (now) => (car ? waitAlarmOf(page.data(), page.alerts(), car, kmOf(), now) : null)
 
   for (const side of ['from', 'to']) {
     $(`trip-${side}`).addEventListener('input', () => {
@@ -263,7 +267,10 @@ export function tripPanel(page) {
   /** The alarms of the way, each with what shows its place on the map. */
   function alarms(now) {
     if (!car || !storms) return []
-    return tripAlarmsOf(storms, onWay, now, kmOf()).map((one) => ({ ...one, see: () => page.go(roadBetween(trip.route, one.stretch.from, one.stretch.to)) }))
+    const wait = waiting(now)
+    const onRoad = tripAlarmsOf(storms, onWay, now, kmOf()).map((one) => ({ ...one, see: () => page.go(roadBetween(trip.route, one.stretch.from, one.stretch.to)) }))
+    // First: of two as urgent, the one that does not count that the car drives on.
+    return wait ? [{ ...wait, see: () => page.go(wait.frame) }, ...onRoad] : onRoad
   }
 
   return { draw, propose, alarms, isFollowing: () => Boolean(stop), name: nameOf, level: () => level, areas: () => onWay.flatMap(({ alert, areas }) => areas.map((ring) => ({ ring, level: alert.level }))) }
