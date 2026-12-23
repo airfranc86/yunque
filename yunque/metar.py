@@ -185,11 +185,16 @@ def _expects_storm(periods: list[dict], now: datetime) -> bool:
     )
 
 
-def _forecast(text: str, periods: list[dict], now: datetime) -> dict:
+def _forecast(text: str, periods: list[dict], now: datetime) -> dict | None:
+    """None when all its hours have passed: it cannot say that no storm is expected."""
+    if max(_utc(p["timeTo"]) for p in periods) <= now:
+        return None
     return {"raw": text, "changes": _changes(periods, now), "storm": _expects_storm(periods, now)}
 
 
-def _each(name: str, groups: dict[str, list[dict]], read: Callable[[list[dict]], dict]) -> dict[str, dict]:
+def _each(
+    name: str, groups: dict[str, list[dict]], read: Callable[[list[dict]], dict | None]
+) -> dict[str, dict | None]:
     """What each airport says. One that cannot be read is left out, and the rest go on."""
     found = {}
     for code, entries in sorted(groups.items()):
@@ -208,7 +213,7 @@ def _by_code(answer: bytes) -> dict[str, list[dict]]:
     return groups
 
 
-def _forecasts(now: datetime, fetch: Callable[[str], bytes]) -> dict[str, dict]:
+def _forecasts(now: datetime, fetch: Callable[[str], bytes]) -> dict[str, dict | None]:
     try:
         groups = _by_code(fetch(f"{API}/taf?ids={','.join(NAMES)}&format=json"))
     except (goes.SatelliteError, ValueError, KeyError, TypeError) as error:

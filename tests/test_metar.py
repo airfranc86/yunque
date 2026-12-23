@@ -236,3 +236,8 @@ def test_a_forecast_that_cannot_be_read_only_costs_its_airport(caplog):
     )
     assert {a["code"]: a["taf"] and a["taf"]["raw"] for a in airports} == {"SAAV": "TAF SAAV", "SACO": None}
     assert "SACO" in caplog.text
+
+
+def test_a_forecast_whose_hours_have_all_passed_is_no_forecast():
+    assert one(report("03:35"), forecasts=taf(period(0, 2), period(2, 3, "FM", wx="TSRA")))["taf"] is None
+    assert one(report("03:35"), forecasts=taf(period(0, 6)))["taf"] is not None
