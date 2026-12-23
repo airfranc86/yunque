@@ -72,6 +72,7 @@ let growing = 0
 let expired = false // the latest image is so old that its arrows talk about the past
 let noMap = false
 let noBaseMap = false
+let noAlerts = false // without them the map would look as if there were none
 let copied = 0 // the timer of its message
 
 const collection = (features) => ({ type: 'FeatureCollection', features })
@@ -192,6 +193,7 @@ function drawNotice() {
   else if (shrunk) text = 'El navegador muestra esta página como en una computadora, y todo queda muy chico. Para agrandarla: menú ⋮, "Sitio para computadoras", y destildarlo.'
   else if (noSky) text = 'No se pudo cargar la imagen del satélite. Las celdas y sus flechas se muestran igual.'
   else if (noBaseMap) text = 'No se pudo cargar el mapa de fondo. Las celdas y sus flechas se muestran igual.'
+  else if (noAlerts) text = 'No se pudieron leer las alertas del SMN: pueden faltar en el mapa.'
   if ($('notice').textContent !== text) $('notice').textContent = text
   $('notice').hidden = !text
 }
@@ -882,6 +884,8 @@ async function loadAlerts() {
   } catch (error) {
     console.warn('Alerts unavailable', error)
   }
+  noAlerts = !alerts || areOld()
+  drawNotice()
   drawRisks()
   drawTown()
   trip.draw()
