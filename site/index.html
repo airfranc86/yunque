@@ -43,7 +43,7 @@
 
     <header>
       <!-- The mark: a storm cloud at sunset. Its anvil is carried by the wind over the name. -->
-      <h1><svg viewBox="0 0 248 64" role="img" aria-label="Yunque">
+      <h1><button id="share" title="Copiar el vínculo de Yunque"><svg viewBox="0 0 248 64" role="img" aria-label="Yunque">
         <path class="anvil" d="M2 14.500C2 9.500 7 7.500 13 7.500H246C200 10 120 17 70 18.500C56 19 47 23 42 31H24C20 24 2 23 2 14.500Z" />
         <g class="top"><circle cx="27" cy="26" r="7.5" /><circle cx="37" cy="24" r="8" /><circle cx="33" cy="33" r="11" /></g>
         <g class="tower"><circle cx="18" cy="42" r="8" /><circle cx="28" cy="37" r="8.5" /><circle cx="41" cy="36" r="9" /><circle cx="50" cy="43" r="7" /><path d="M18 42h32v14H18z" /></g>
@@ -56,7 +56,7 @@
           <svg x="184" y="22" width="20" height="22"><path d="M2.75 0V12a7.25 7.250 0 0 0 14.500 0V0" /></svg>
           <svg x="210.5" y="22" width="20" height="22"><path d="M19 2.750H2.750V19.250H19M3 11H17" /></svg>
         </g>
-      </svg></h1>
+      </svg></button></h1>
       <p class="by"><span>Hacia dónde va cada tormenta, </span>por Fran Aucar</p>
 
       <figure id="legend">
@@ -85,6 +85,7 @@
       <div id="map"></div>
 
       <p id="notice" class="panel" role="alert" hidden></p>
+      <p id="copied" class="panel" role="status"></p>
       <noscript><p class="panel notice">Esta página necesita JavaScript para dibujar el mapa.</p></noscript>
 
       <p id="hint" class="panel" hidden><svg aria-hidden="true"><use href="#i-tap" /></svg>Elegir un punto del mapa para ver hacia dónde va esa tormenta</p>

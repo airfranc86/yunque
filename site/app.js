@@ -10,6 +10,8 @@ const REFRESH_MS = 2 * 60 * 1000
 const FRAME_MS = 450
 const GROW_MS = 700
 const CREDITS_MS = 6000
+const COPIED_MS = 4000
+const BY_HAND_MS = 20000 // to copy the link by hand when the browser does not let the page do it
 const TOUCH_PX = 22
 const FAR_TOUCH_PX = 11 // of an airport, when the whole country is on screen and it would take the taps of its storm
 const NEAR_ZOOM = 5.5
@@ -43,6 +45,7 @@ let growing = 0
 let expired = false // the latest image is so old that its arrows talk about the past
 let noMap = false
 let noBaseMap = false
+let copied = 0 // the timer of its message
 
 const collection = (features) => ({ type: 'FeatureCollection', features })
 const feature = (type, coordinates, properties) => ({ type: 'Feature', geometry: { type, coordinates }, properties })
@@ -742,6 +745,21 @@ try {
   drawNotice()
 }
 
+/** The link to share, always the clean one: it does not say how this page was reached. */
+$('share').addEventListener('click', async () => {
+  const { href } = document.querySelector('link[rel="canonical"]')
+  let shownFor = COPIED_MS
+  try {
+    await navigator.clipboard.writeText(href)
+    $('copied').textContent = 'Vínculo copiado. Ya se puede pegar en un chat.'
+  } catch (error) {
+    console.warn('Clipboard unavailable', error)
+    $('copied').textContent = `No se pudo copiar. El vínculo es ${href}`
+    shownFor = BY_HAND_MS
+  }
+  clearTimeout(copied)
+  copied = setTimeout(() => { $('copied').textContent = '' }, shownFor)
+})
 $('play').addEventListener('click', () => play(0))
 $('card-play').addEventListener('click', playCell)
 $('card-latest').addEventListener('click', () => {

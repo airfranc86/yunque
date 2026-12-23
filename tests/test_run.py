@@ -9,9 +9,20 @@ import numpy as np
 import pytest
 
 from tests.helpers import image
-from yunque import goes, run
+from yunque import goes, render, run
 
 NOON = datetime(2026, 12, 22, 22, 0, tzinfo=UTC)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def small_pictures():
+    """A tenth of the real width: a run draws 12 pictures, and tests/test_render.py checks the real ones."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(render, "WIDTH", render.WIDTH // 10)
+        patch.setattr(render, "HEIGHT", render.HEIGHT // 10)
+        render._grid_scan.cache_clear()
+        yield
+    render._grid_scan.cache_clear()
 
 
 class Bucket:

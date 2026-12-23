@@ -20,11 +20,11 @@
   --invert: 1;
   --small: 0.8125rem;
   --control: 8px;
-  --touch: 44px;
+  --button: 44px;
   --surface: 12px;
   --edge: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
 }
-@media (pointer: coarse) { :root { --touch: 48px; } }
+@media (pointer: coarse) { :root { --button: 40px; } }
 [data-theme='relief'] {
   color-scheme: light;
   --ink: #18222b;
@@ -71,15 +71,18 @@ h3 { font-size: 0.9375rem; }
 svg { fill: currentColor; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--surface); }
 
-/* One family of buttons. All: `--touch` (44 px, 48 for a finger), the same corner, a step lighter under the mouse
+/* One family of buttons. All: `--button` high (on a phone 40 px, touched at 48), the same corner, a step lighter under the mouse
    and one more when pressed.
    `.primary` plays images, `.bare` has only an icon, and those that open something end in a caret. */
 button, :is(footer, #card) summary, #theme label {
   --face: var(--raised);
-  min-height: var(--touch); border: 1px solid var(--line); border-radius: var(--control);
+  min-height: var(--button); border: 1px solid var(--line); border-radius: var(--control);
   background: var(--face); color: var(--ink); font: inherit; cursor: pointer;
   -webkit-tap-highlight-color: transparent; /* FIX: sin destello gris al tocar */
   transition: background-color 0.15s ease-out, transform 0.15s ease-out;
+}
+@media (pointer: coarse) {
+  :is(.primary, .bare, .actions button, #card-back, footer summary, #card summary, #theme label)::after { content: ''; position: absolute; inset: -4px 0; }
 }
 button:hover:enabled, :is(footer, #card) summary:hover, #theme label:hover { background: color-mix(in srgb, var(--face), var(--ink) 12%); }
 button:active:enabled, :is(footer, #card) summary:active, #theme label:active { background: color-mix(in srgb, var(--face), var(--ink) 24%); transform: translateY(1px); }
@@ -87,7 +90,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 button svg, :is(footer, #card) summary svg { flex: none; width: 1rem; height: 1rem; }
 .primary { --face: var(--move); border-color: transparent; color: var(--on-move); font-weight: 700; }
 .bare { --face: var(--panel); border-color: transparent; }
-.primary, .actions button, #card-back, :is(footer, #card) summary { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.9rem; white-space: nowrap; }
+.primary, .actions button, #card-back, :is(footer, #card) summary { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.9rem; white-space: nowrap; }
 :is(footer, #card) summary { list-style: none; }
 :is(footer, #card) summary::-webkit-details-marker { display: none; }
 :is(footer, #card) summary svg { width: 0.8rem; height: 0.8rem; rotate: 90deg; }
@@ -120,13 +123,17 @@ header {
 /* The cloud leaves the screen through the corner; its anvil runs over the name. */
 h1, .by { grid-area: brand; }
 h1 { align-self: end; min-width: 25.5rem; }
-h1 > svg { display: block; height: var(--high); }
+/* The mark copies the link of the page. */
+#share { display: block; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+#share svg { display: block; width: auto; height: var(--high); }
+#share:hover svg { opacity: 0.85; }
+#share:focus-visible { outline-offset: -3px; }
 .anvil { fill: var(--anvil); }
 .top { fill: var(--top); }
 .tower { fill: var(--tower); }
 .base { fill: var(--base); }
 .name svg { fill: none; stroke: var(--ink); stroke-width: 5.5; }
-.by { align-self: end; padding: 0 0 0.2rem 6.45rem; color: var(--muted); font-size: var(--small); white-space: nowrap; }
+.by { pointer-events: none; align-self: end; padding: 0 0 0.2rem 6.45rem; color: var(--muted); font-size: var(--small); white-space: nowrap; }
 .by::first-letter { text-transform: uppercase; }
 
 /* The scale of the image, with the cells of each level on top of it. */
@@ -164,11 +171,14 @@ main { position: relative; flex: 1; min-height: 0; }
 /* FIX: left con safe-area, para que en horizontal el selector no quede bajo el notch. */
 #theme { position: absolute; z-index: 2; top: 10px; left: max(10px, env(safe-area-inset-left)); display: flex; padding: 3px; border: 1px solid var(--line); border-radius: var(--surface); background: var(--panel); }
 #theme legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#theme label { --face: var(--panel); display: grid; place-items: center; width: var(--touch); border-color: transparent; }
+#theme label { --face: var(--panel); position: relative; display: grid; place-items: center; width: var(--button); border-color: transparent; }
 #theme label:has(:checked) { --face: var(--move); color: var(--on-move); }
 #theme svg { width: 1.25rem; height: 1.25rem; }
 #theme label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 #theme input { position: absolute; opacity: 0; pointer-events: none; }
+
+#copied { position: absolute; z-index: 6; top: 4.5rem; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 2 * var(--edge)); padding: 0.6rem 0.9rem; border-color: var(--move); overflow-wrap: anywhere; }
+#copied:empty { display: none; }
 
 #hint {
   position: absolute; z-index: 2; bottom: 1rem; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 0.6rem;
@@ -190,7 +200,7 @@ main { position: relative; flex: 1; min-height: 0; }
 #card .body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 1rem 1rem; }
 #card-text p + p { margin-top: 0.3rem; }
 #card h3 { margin: 1rem 0 0.4rem; }
-#card-close { position: absolute; top: 1px; right: 1px; width: var(--touch); }
+#card-close { position: absolute; top: 1px; right: 1px; width: var(--button); }
 #card-close:focus-visible, .sheet-close:focus-visible { outline-offset: -3px; } /* the card and the panels cut whatever leaves them */
 #card-close svg { display: block; margin: auto; }
 #card-then { min-height: 3em; font-variant-numeric: tabular-nums; }
@@ -224,7 +234,7 @@ main:has(#card:not([hidden]) #card-play:not([hidden])) + footer #play { --face: 
   content: ''; position: absolute; inset: auto 10px 5px; height: 5px; border-right: 1px solid var(--muted);
   background: linear-gradient(90deg, var(--muted) 1px, transparent 0) 0 0 / calc(100% / var(--steps)) 100%;
 }
-#slider { --done: 100%; position: relative; flex: 1; min-width: 0; height: var(--touch); margin: 0; appearance: none; background: none; cursor: pointer; }
+#slider { --done: 100%; position: relative; flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: none; cursor: pointer; }
 #slider:disabled { opacity: 0.4; cursor: default; }
 #slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--move) var(--done), var(--line) 0); }
 #slider::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--move) var(--done), var(--line) 0); }
@@ -241,7 +251,7 @@ nav { display: flex; gap: 0.5rem; }
 .sheet > * + * { margin-top: 0.7rem; }
 /* The way out stays on top while the panel scrolls. */
 .sheet-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-right: -0.7rem; padding: 0.4rem 0 0.2rem; background: var(--panel); }
-.sheet-close { flex: none; width: var(--touch); }
+.sheet-close { position: relative; flex: none; width: var(--button); }
 .sheet-close svg { display: block; margin: auto; }
 .sheet details > summary + * { margin-top: 0.7rem; }
 .sheet h3 { margin-top: 1.4rem; }
@@ -260,7 +270,7 @@ nav { display: flex; gap: 0.5rem; }
 .maplibregl-ctrl-bottom-right { z-index: 4; }
 .maplibregl-ctrl-group { overflow: hidden; border: 1px solid var(--line); border-radius: var(--control); background: var(--panel); }
 .maplibregl-ctrl-group:not(:empty) { box-shadow: none; }
-.maplibregl-ctrl-group button { --face: var(--panel); width: var(--touch); height: var(--touch); border: 0; border-radius: 0; background: var(--face); }
+.maplibregl-ctrl-group button { --face: var(--panel); width: var(--button); height: var(--button); border: 0; border-radius: 0; background: var(--face); }
 .maplibregl-ctrl-group button:focus-visible { outline: 2px solid var(--move); outline-offset: -3px; box-shadow: none; }
 .maplibregl-map .maplibregl-canvas:focus-visible { outline: 2px solid var(--move); outline-offset: -2px; }
 .maplibregl-ctrl-group svg { display: block; width: 1.1rem; height: 1.1rem; margin: auto; }
@@ -296,6 +306,7 @@ nav { display: flex; gap: 0.5rem; }
   #status b { line-height: 1.5rem; }
   .trial { grid-area: trial; margin: 0 0 0.4rem var(--edge); font-size: 0.75rem; }
   .player { flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+  #play { min-width: 11.5rem; }
   .track { order: 3; flex-basis: 100%; }
   #time { min-width: 0; line-height: 1.25; text-align: right; } /* two lines, so that the map keeps its size while it plays */
   #time b { display: block; margin: 0; }
@@ -369,9 +380,10 @@ nav { display: flex; gap: 0.5rem; }
   #slider { flex-basis: 100%; }
   #slider::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; }
   #slider::-moz-range-track { height: 8px; border-radius: 4px; }
-  #slider::-webkit-slider-thumb { width: 30px; height: 30px; margin-top: -11px; }
-  #slider::-moz-range-thumb { width: 24px; height: 24px; }
-  .track::before { inset: calc(var(--touch) - 10px) 15px auto; height: 8px; border-right-width: 2px; background-image: linear-gradient(90deg, var(--muted) 2px, transparent 0); }
+  #slider::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -9px; }
+  #slider::-moz-range-thumb { width: 20px; height: 20px; }
+  .player button, nav summary, #card .actions button, #card-full > summary { font-size: 0.875rem; }
+  .track::before { inset: 34px 13px auto; height: 8px; border-right-width: 2px; background-image: linear-gradient(90deg, var(--muted) 2px, transparent 0); }
   .ends { display: flex; justify-content: space-between; width: 100%; margin-top: -0.1rem; padding: 0 2px; color: var(--muted); font-size: 0.75rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
   /* Playing the storm and unfolding its data share a line. */
   #card .body { display: flex; flex-wrap: wrap; align-content: flex-start; column-gap: 0.5rem; }
