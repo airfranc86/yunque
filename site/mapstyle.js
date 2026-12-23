@@ -81,6 +81,7 @@ export function mapStyle(theme) {
       risks: { type: 'geojson', data: NOTHING },
       'risk-area': { type: 'geojson', data: NOTHING },
       route: { type: 'geojson', data: NOTHING },
+      trip: { type: 'geojson', data: NOTHING },
       arrows: { type: 'geojson', data: NOTHING },
       cells: { type: 'geojson', data: NOTHING },
     },
@@ -117,6 +118,12 @@ export function mapStyle(theme) {
       // The area of the alert that was touched, or of the chosen place. Only a line: a fill would be taken for a cloud.
       { id: 'risk-halo', type: 'line', source: 'risk-area', layout: { 'line-join': 'round' }, paint: { 'line-color': '#14161a', 'line-width': 4.5, 'line-opacity': 0.6 } },
       { id: 'risk-area', type: 'line', source: 'risk-area', layout: { 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'level'], 'red', RISK.red, 'orange', RISK.orange, RISK.yellow], 'line-width': 2 } },
+      // The road of a trip: solid as far as the storms can be seen, dashed after it, and red where one could be met.
+      { id: 'trip-halo', type: 'line', source: 'trip', filter: isShape('LineString'), layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': c.edge, 'line-width': ['match', ['get', 'kind'], 'storm', 9, 6.5], 'line-opacity': 0.75 } },
+      { id: 'trip-later', type: 'line', source: 'trip', filter: ['==', ['get', 'kind'], 'later'], layout: { 'line-join': 'round' }, paint: { 'line-color': c.label, 'line-width': 2.5, 'line-dasharray': [1.5, 1.5] } },
+      { id: 'trip', type: 'line', source: 'trip', filter: ['match', ['get', 'kind'], ['past', 'seen'], true, false], layout: { 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], 'past', c.region, c.label], 'line-width': 3.5 } },
+      { id: 'trip-storm', type: 'line', source: 'trip', filter: ['==', ['get', 'kind'], 'storm'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': RISK.red, 'line-width': 5.5 } },
+      { id: 'trip-end', type: 'circle', source: 'trip', filter: isShape('Point'), paint: { 'circle-radius': 5.5, 'circle-color': c.label, 'circle-stroke-color': c.edge, 'circle-stroke-width': 2.5 } },
       // Where the chosen cell came from: dashed, with a point per image. Where it goes is the solid arrow.
       { id: 'route-halo', type: 'line', source: 'route', filter: isShape('LineString'), paint: { 'line-color': c.edge, 'line-width': 5, 'line-opacity': 0.6 } },
       { id: 'route', type: 'line', source: 'route', filter: isShape('LineString'), paint: { 'line-color': c.chosen, 'line-width': 2, 'line-dasharray': [2, 1.5] } },

@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { destination } from './geo.js'
+import { alertsOnWay, departureOf, lengthOf, pointsOf, roadBetween, stormsOnWay, stretchOf, tripOddsOf, wordsOfTrip } from './trip.js'
+
+const IMAGE = '2026-12-23T20:00:00Z'
+const NOW = Date.parse('2026-12-23T20:15:00Z') // 17:15 in Argentina
+const MIN = 60000
+const at = (min) => Date.parse(IMAGE) + min * MIN
+// East along the parallel of 32° S, 100 km in each hour, from 64° W.
+const place = (km) => { const [lon, lat] = destination(-32, -64, 90, km); return { lat, lon } }
+const road = Array.from({ length: 41 }, (_, i) => place(i * 10)).map(({ lat, lon }) => [lon, lat])
+const route = { geometry: { coordinates: road }, duration: 4 * 3600, distance: 400000, legs: [{ annotation: { duration: Array(40).fill(360) } }] }
+const ring = ({ lat, lon }, km = 4) => [0, 60, 120, 180, 240, 300, 360].map((b) => destination(lat, lon, b, km))
+const cell = (where, more = {}) => ({ id: 'c1', ...where, area: [[where.lat, where.lon]], speed_kmh: null, bearing_deg: null, level: 'strong', flashes: 90, track: [[IMAGE, where.lat, where.lon, -65, where.lat, where.lon, 90]], ...more })
+const sky = (cells, cores = cells.map((c) => ring(c))) => ({ image_utc: IMAGE, cells, frames: [{ utc: IMAGE, cores }] })
+const points = pointsOf(route, NOW)
+
+test('the car is where the road and the time say', () => {
+  assert.equal(points[0].at, NOW)
+  assert.deepEqual([points[0].lon, points[0].lat], road[0])
+  assert.equal(points.at(-1).at, NOW + 4 * 3600 * 1000)
+  assert.equal(Math.round(points.at(-1).km), 400)
+  const hour = points.find((p) => p.at === NOW + 60 * MIN)
+  assert.equal(Math.round(hour.km), 100)
+  assert.ok(Math.abs(hour.lon - place(100).lon) < 0.01)
+})
+
+test('a slow way out of a city counts as slow', () => {
+  const slow = { ...route, legs: [{ annotation: { duration: [3600, ...Array(39).fill(3 * 3600 / 39)] } }] }
+  const hour = pointsOf(slow, NOW).find((p) => p.at === NOW + 60 * MIN)
+  assert.equal(Math.round(hour.km), 10)
+})
+
+test('a storm that waits on the road is met when the car gets there', () => {
+  const found = stormsOnWay(sky([cell(place(50))]), points, NOW)
+  assert.equal(found.kind, 'meet')
+  const [{ from, to, cell: met }] = found.stretches
+  assert.equal(met.id, 'c1')
+  assert.ok(from.km > 5 && from.km < 45 && to.km > 50 && from.at < to.at)
+})
+
+test('a storm that will have left the road is not met, and one that is on its way there is', () => {
+  const [lon, lat] = destination(place(50).lat, place(50).lon, 0, 45) // 45 km north of the kilometre 50
+  assert.equal(stormsOnWay(sky([cell({ lat, lon }, { speed_kmh: 60, bearing_deg: 180 })]), points, NOW).kind, 'meet')
+  assert.equal(stormsOnWay(sky([cell({ lat, lon }, { speed_kmh: 60, bearing_deg: 0 })]), points, NOW).kind, 'clear')
+})
+
+test('it looks only until an hour after the image, and never behind the car', () => {
+  assert.equal(stormsOnWay(sky([cell(place(200))]), points, NOW).kind, 'clear')
+  assert.equal(stormsOnWay(sky([]), points, NOW).until, at(60))
+  const left = pointsOf(route, NOW - 120 * MIN) // two hours ago: the storm of the kilometre 50 was left behind
+  assert.equal(stormsOnWay(sky([cell(place(50))]), left, NOW).kind, 'clear')
+})
+
+test('without data of now it says so instead of an answer', () => {
+  assert.equal(stormsOnWay(sky([]), pointsOf(route, NOW + 5 * 3600 * 1000), NOW + 5 * 3600 * 1000).kind, 'late')
+  assert.equal(stormsOnWay(sky([], null), points, NOW).kind, 'blind')
+  assert.equal(stormsOnWay(sky([]), pointsOf(route, NOW + 3 * 3600 * 1000), NOW).kind, 'later')
+  assert.equal(stormsOnWay(sky([]), pointsOf(route, NOW - 9 * 3600 * 1000), NOW).kind, 'over')
+})
+
+test('an alert counts only if it is in force when the car goes through', () => {
+  const [w, e] = [place(180).lon, place(260).lon]
+  const areas = [[[w, -33], [e, -33], [e, -31], [w, -31], [w, -33]]]
+  const alert = (from, to) => ({ alerts: [{ short: false, level: 'orange', from_utc: from, to_utc: to, text: '', areas, sources: ['x'] }] })
+  const [found] = alertsOnWay(alert('2026-12-23T21:00:00Z', '2026-12-24T03:00:00Z'), points, NOW)
+  assert.ok(Math.abs(found.from.km - 180) < 5 && Math.abs(found.to.km - 260) < 5)
+  assert.deepEqual(alertsOnWay(alert('2026-12-24T01:00:00Z', '2026-12-24T03:00:00Z'), points, NOW), [])
+  assert.deepEqual(alertsOnWay(null, points, NOW), [])
+})
+
+test('the same alert of two neighbouring areas is told once, and another one apart', () => {
+  const area = (a, b) => { const [w, e] = [place(a).lon, place(b).lon]; return [[[w, -33], [e, -33], [e, -31], [w, -31], [w, -33]]] }
+  const alert = (a, b, level = 'yellow', text = 'Habrá granizo.') => ({ short: false, level, from_utc: '2026-12-23T20:00:00Z', to_utc: '2026-12-24T03:00:00Z', text, areas: area(a, b), sources: [`${a}`] })
+  const found = alertsOnWay({ alerts: [alert(200, 300), alert(100, 199), alert(301, 350, 'orange'), alert(20, 60)] }, points, NOW)
+  assert.deepEqual(found.map(({ alert: { level }, areas, from, to }) => [level, areas.length, Math.round(from.km / 10), Math.round(to.km / 10)]), [['yellow', 1, 2, 6], ['yellow', 2, 10, 30], ['orange', 1, 30, 35]])
+})
+
+test('the time of departure is the nearest one, so a trip that already started counts', () => {
+  const hour = (h) => Date.parse(`2026-12-23T${h}:00-03:00`)
+  assert.equal(departureOf('17:30', NOW), hour('17:30'))
+  assert.equal(departureOf('13:00', NOW), hour('13:00'))
+  assert.equal(departureOf('08:00', NOW), hour('08:00') + 24 * 3600 * 1000)
+  assert.equal(departureOf('', NOW), NOW)
+})
+
+test('the words never say that the way is free', () => {
+  const [title, text] = wordsOfTrip(stormsOnWay(sky([]), points, NOW), points, NOW)
+  assert.equal(title, 'No se ven tormentas con rayos en el camino hasta las 18:00')
+  assert.match(text, /puede nacer/)
+  assert.match(wordsOfTrip(stormsOnWay(sky([cell(place(50))]), points, NOW), points, NOW)[0], /^Hay riesgo de cruzarse con una tormenta/)
+  const left = pointsOf(route, NOW - 10 * MIN)
+  assert.match(wordsOfTrip(stormsOnWay(sky([cell(place(50))]), points, NOW), points, NOW)[1], /antes de salir/)
+  assert.match(wordsOfTrip(stormsOnWay(sky([cell(place(50))]), left, NOW), left, NOW)[1], /lugar techado/)
+  for (const kind of ['late', 'blind', 'later', 'over', 'south']) assert.equal(wordsOfTrip({ kind, utc: IMAGE, until: at(60) }, points, NOW).length, 2)
+})
+
+test('the part of the road between two places follows every bend', () => {
+  const bends = { ...route, geometry: { coordinates: road.map(([lon, lat], i) => [lon, lat + (i % 2) * 0.05]) } }
+  const all = pointsOf(bends, NOW)
+  const part = roadBetween(bends, all[1], all.at(-2))
+  assert.equal(part.length, 41) // the 39 bends of the middle and the two ends
+  assert.deepEqual(part[1], bends.geometry.coordinates[1])
+})
+
+test('a danger tells its hours and its kilometres, and the trip its length', () => {
+  const [stretch] = stormsOnWay(sky([cell(place(50))]), points, NOW).stretches
+  assert.match(stretchOf(stretch, NOW).join(' '), /^Entre las 17:\d\d y las 17:\d\d km \d+ a \d+$/)
+  assert.match(stretchOf({ ...stretch, from: points[0] }, NOW)[0], /^Desde ahora hasta las/)
+  assert.equal(lengthOf({ duration: 15130, distance: 404642 }), '405 km, unas 4 h 10 min sin paradas')
+  assert.equal(lengthOf({ duration: 1500, distance: 1204642 }), '1.205 km, unos 25 min sin paradas')
+})
+
+test('how often the answer was right goes only with the answers that look ahead', () => {
+  assert.match(tripOddsOf(stormsOnWay(sky([cell(place(50))]), points, NOW), NOW), /7 de cada 10/)
+  assert.match(tripOddsOf(stormsOnWay(sky([cell(place(5))]), points, NOW), NOW), /9 de cada 10/)
+  assert.match(tripOddsOf(stormsOnWay(sky([]), points, NOW), NOW), /8 de cada 100/)
+  assert.equal(tripOddsOf({ kind: 'late', stretches: [] }, NOW), null)
+})

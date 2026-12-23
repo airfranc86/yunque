@@ -4,11 +4,14 @@ import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countB
 import { mapStyle, RISK, THEMES, unlisted } from './mapstyle.js'
 import { alarmOf, alertsAt, hazardsOf, isSilenced, middleOf, titleOf, toCome, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
+import { tripPanel } from './trip-panel.js'
 import { follow, mayFollow, ring, setLoud, unfollow } from './watch.js'
 
 const DATA = 'data/'
 const LOST = 'Esta celda ya no se distingue: pudo unirse a otra, dividirse, deshacerse o irse al mar.'
-const ASK_TOWN = '¿Viene a mi ciudad?'
+const ASK_TOWN = 'Mi ciudad o mi ruta'
+const TRIP_ZOOM = 9
+const FIX_MAP = 'https://www.openstreetmap.org/fixthemap'
 const NO_AIRPORTS = 'No se pudieron leer los reportes de los aeropuertos.'
 const REFRESH_MS = 2 * 60 * 1000
 const FRAME_MS = 450
@@ -49,6 +52,7 @@ let sheet = null // the text of the alert that was touched
 let towns = null
 let town = null // the one that the person chose, from `towns`
 let pin = null // its mark on the map
+let mode = 'town' // what the panel of the top shows: a town or a trip
 let alerts = null // those of the SMN
 let risk = null // the alert that was touched
 let closed = null // the alarm that the person closed: how bad it was, and when
@@ -397,12 +401,13 @@ function goTo(points, maxZoom, options = {}) {
   const beside = width < clientWidth / 2
   const panel = $('town').lastElementChild
   const under = panel.offsetTop + panel.offsetHeight + PIN_PX
-  const asking = $('town').open && under < clientHeight - 160 // on a phone the panel leaves no map to move
+  const aside = $('town').open && panel.offsetWidth < clientWidth / 2 ? panel.offsetLeft + panel.offsetWidth : 0
+  const asking = $('town').open && !aside && under < clientHeight - 160 // on a phone the panel leaves no map to move
   // On a short map the card needs the room more than the margin of the top.
   const above = asking ? under : clientHeight < 500 ? 12 : 76
   const padding = { top: above, right: beside ? 64 : 110, // the time of the arrow hangs to its side
     // A tall card never takes all the height: without room left, the map would not move at all.
-    bottom: beside ? 40 : Math.min(clientHeight - top + 8, clientHeight - above - 24), left: beside ? left + width + 32 : 32 }
+    bottom: beside ? 40 : Math.min(clientHeight - top + 8, clientHeight - above - 24), left: Math.max(aside, beside ? left + width : 0) + 32 }
   const [lons, lats] = [0, 1].map((i) => points.map((point) => point[i]))
   map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom, ...options })
 }
@@ -516,7 +521,6 @@ const placeOfTown = () => ({ lat: town.geometry.coordinates[1], lon: town.geomet
 /** The chosen town: its name on the button, its mark on the map and what the latest image says about it. */
 function drawTown() {
   const here = Boolean(town?.properties.here)
-  $('town-name').textContent = town ? capital(town.properties.name) : ASK_TOWN
   $('watch').hidden = !here
   $('town-answer').hidden = !town
   $('town-ask').hidden = Boolean(town)
@@ -528,9 +532,7 @@ function drawTown() {
     pin = new Marker({ element: mark, anchor: here ? 'center' : 'bottom' }).setLngLat(town.geometry.coordinates).addTo(map)
     mark.ariaHidden = 'true'
   }
-  const [alert] = town ? alertsAt(alerts, placeOfTown(), Date.now()) : []
-  $('town-sign').setAttribute('href', `#i-${alert ? 'warning' : here ? 'here' : 'pin'}`)
-  $('town').dataset.risk = alert?.level ?? ''
+  drawButton()
   if (!town || !data) return drawAlarm(null)
   const outlook = outlookOf(data, placeOfTown(), Date.now())
   drawAlarm(outlook)
@@ -554,6 +556,33 @@ function drawTown() {
   const answer = [where, element('h2', title), element('p', text), see, ...risksOfTown(), from].filter(Boolean)
   // Announced only when it changes.
   if ($('town-answer').innerHTML !== answer.map((part) => part.outerHTML).join('')) $('town-answer').replaceChildren(...answer)
+}
+
+/** The button of the panel: what it has been asked, in the colour of the worst alert there. */
+function drawButton() {
+  const onTrip = mode === 'trip'
+  const [alert] = town && !onTrip ? alertsAt(alerts, placeOfTown(), Date.now()) : []
+  const level = onTrip ? trip.level() : alert?.level ?? ''
+  $('town-name').textContent = (onTrip ? trip.name() : town && capital(town.properties.name)) ?? ASK_TOWN
+  $('town-sign').setAttribute('href', `#i-${level ? 'warning' : onTrip ? 'car' : town?.properties.here ? 'here' : 'pin'}`)
+  $('town').dataset.risk = level
+}
+
+/** Goes from the town to the trip and back. The answer of the other one is still there. */
+function setMode(next) {
+  mode = next
+  $('town-side').hidden = mode !== 'town'
+  $('trip').hidden = mode !== 'trip'
+  if (mode === 'trip' && towns) trip.propose(town?.properties.here ? nearestTown() : town)
+  drawButton()
+  drawRisks()
+}
+
+/** The town to leave from when the page only knows the place of the device, which is not sent to anyone. */
+function nearestTown() {
+  const { lat, lon } = placeOfTown()
+  const far = ({ geometry: { coordinates: [x, y] } }) => distance(lat, lon, y, x)
+  return towns.filter(({ properties }) => properties.country === 'AR').reduce((best, one) => (far(one) < far(best) ? one : best))
 }
 
 /** Keeps a town, on this device only, or forgets it. */
@@ -592,14 +621,15 @@ function drawFound() {
       : text ? '' : 'Queda guardada solo en este equipo: Yunque no la recibe.'
 }
 
-/** A triangle for each area with an alert, and the line around the one that was touched or that has the chosen place. */
+/** A triangle for each area with an alert, and a line around the one that was touched, or those of the chosen place or trip. */
 function drawRisks() {
   if (!ready || !data) return
   const now = Date.now()
   const shownNow = isLatest() ? toCome(alerts, now) : [] // they talk about now, not about an earlier image
   map.getSource('risks').setData(collection(shownNow.flatMap(({ level, areas }, order) => areas.map((ring) => feature('Point', middleOf(ring), { level, order })))))
-  const around = risk ?? (town && alertsAt({ alerts: shownNow }, placeOfTown(), now)[0])
-  map.getSource('risk-area').setData(collection(around ? around.areas.map((ring) => feature('LineString', ring, { level: around.level })) : []))
+  const one = risk ?? (mode === 'town' && town && alertsAt({ alerts: shownNow }, placeOfTown(), now)[0])
+  const around = one ? one.areas.map((ring) => ({ ring, level: one.level })) : mode === 'trip' && isLatest() ? trip.areas() : []
+  map.getSource('risk-area').setData(collection(around.map(({ ring, level }) => feature('LineString', ring, { level }))))
 }
 
 /** What the SMN says about an area, over its triangle. */
@@ -621,28 +651,58 @@ function openRisk(next, at) {
 
 const smnLink = (text) => Object.assign(element('a', text), { href: ALERTS, target: '_blank', rel: 'noopener' })
 
-function riskText(alert) {
+function riskText(alert, when = `${whenOf(alert, Date.now())}.`) {
   const named = hazardsOf(alert.text)
-  return [bold(titleOf(alert)), element('p', `${whenOf(alert, Date.now())}.`), named && element('p', `Peligros que nombra: ${named}.`)].filter(Boolean)
+  return [bold(titleOf(alert)), element('p', when), named && element('p', `Peligros que nombra: ${named}.`)].filter(Boolean)
+}
+
+const areOld = () => Date.now() - Date.parse(alerts.checked_utc) > OLD_ALERTS_MS
+
+/** An alert on its own box, in its colour. */
+function riskBox(alert, when, more = null) {
+  const box = element('div')
+  box.className = 'risk'
+  box.dataset.level = alert.level
+  const words = element('div')
+  words.append(...riskText(alert, when), more ? element('p', more) : '', areOld() ? element('p', `Leída a las ${clock(alerts.checked_utc)}: puede haber cambiado.`) : '')
+  box.append(icon('warning'), words)
+  return box
+}
+
+/** Why nobody can say that there are no alerts, or null. */
+function alertsNote() {
+  if (!alerts) return 'No se pudieron leer las alertas del SMN.'
+  return alerts.pending || areOld() ? `No se pudieron leer todas las alertas del SMN de las ${clock(alerts.checked_utc)}.` : null
 }
 
 /** The alert of the chosen place, or a line that says that there is none, or that it is not known. */
 function risksOfTown() {
-  if (!alerts) return [element('p', 'No se pudieron leer las alertas del SMN.')]
-  const now = Date.now()
-  const [first, ...others] = alertsAt(alerts, placeOfTown(), now)
-  const old = now - Date.parse(alerts.checked_utc) > OLD_ALERTS_MS
-  if (first) {
-    const box = element('div')
-    box.className = 'risk'
-    box.dataset.level = first.level
-    const words = element('div')
-    words.append(...riskText(first), others.length ? element('p', `Después hay ${others.length === 1 ? 'otra' : `otras ${others.length}`} en las próximas 24 horas.`) : '', old ? element('p', `Leída a las ${clock(alerts.checked_utc)}: puede haber cambiado.`) : '')
-    box.append(icon('warning'), words)
-    return [box]
-  }
-  return [element('p', alerts.pending || old ? `No se pudieron leer todas las alertas del SMN de las ${clock(alerts.checked_utc)}.` : 'Sin alertas del SMN por tormentas en las próximas 24 horas.')]
+  const [first, ...others] = alertsAt(alerts, placeOfTown(), Date.now())
+  if (!first) return [element('p', alertsNote() ?? 'Sin alertas del SMN por tormentas en las próximas 24 horas.')]
+  return [riskBox(first, undefined, others.length ? `Después hay ${others.length === 1 ? 'otra' : `otras ${others.length}`} en las próximas 24 horas.` : null)]
 }
+
+const trip = tripPanel({
+  element, icon, row, riskBox, alertsNote,
+  towns: () => towns, data: () => data, alerts: () => alerts,
+  credits(odds) {
+    const text = element('p', ['Es una estimación, no una alerta.', odds, 'Conviene que la mire quien acompaña, no quien maneja. Recorrido de OSRM, en el servidor de FOSSGIS, con datos de OpenStreetMap: '].filter(Boolean).join(' '))
+    text.className = 'credits'
+    text.append(Object.assign(element('a', 'informar un error'), { href: FIX_MAP, target: '_blank', rel: 'noopener' }), '. ', smnLink('Alertas del SMN'))
+    return text
+  },
+  draw: (lines) => ready && map.getSource('trip').setData(lines),
+  go(points) {
+    if (!$('card').hidden) closeCard()
+    toLatest()
+    if (PHONE.matches && !$('trip-answer').hidden && $('trip-answer').contains(document.activeElement)) $('town').open = false
+    goTo(points, TRIP_ZOOM)
+  },
+  changed() {
+    drawButton()
+    drawRisks()
+  },
+})
 
 /** The triangle that calls the person to take shelter. Only for the place of the device, and only with data of now. */
 function drawAlarm(outlook) {
@@ -766,6 +826,7 @@ async function loadAlerts() {
   }
   drawRisks()
   drawTown()
+  trip.draw()
 }
 
 async function refresh() {
@@ -788,6 +849,7 @@ async function refresh() {
     $('to').textContent = clock(data.frames.at(-1).utc)
     $('play').disabled = false
     show(follow || same < 0 ? data.frames.length - 1 : same)
+    trip.draw()
     drawStatus()
     drawList()
     drawCard()
@@ -961,7 +1023,7 @@ function start() {
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
   map.addControl(countryControl, 'top-right')
   map.on('movestart', ({ originalEvent }) => { moved ||= Boolean(originalEvent) })
-  map.addControl(new AttributionControl({ compact: true, customAttribution: 'NOAA GOES-19' }), 'bottom-right')
+  map.addControl(new AttributionControl({ compact: true, customAttribution: ['NOAA GOES-19', '<a href="mailto:yunque.tormentas@gmail.com">Contacto</a>'] }), 'bottom-right')
   // The sources stay behind their button after a moment, so that they do not cover the cities.
   setTimeout(foldSources, CREDITS_MS)
   // Without the base map the satellite image and the arrows still work.
@@ -997,6 +1059,7 @@ function start() {
     openOnStorms()
     hideRepeatedNames()
     drawTown()
+    trip.draw()
   })
   listenToCells()
 }
@@ -1113,8 +1176,9 @@ document.addEventListener('keydown', ({ key }) => {
 })
 document.querySelectorAll('.sheet, #card .body').forEach(pointToMore)
 $('town').addEventListener('toggle', () => {
-  if ($('town').open && !town) $('town-search').focus()
+  if ($('town').open && mode === 'town' && !town) $('town-search').focus()
 })
+for (const choice of document.querySelectorAll('input[name="mode"]')) choice.addEventListener('change', () => setMode(choice.value))
 $('town-search').addEventListener('input', drawFound)
 $('town-search').addEventListener('keydown', ({ key }) => {
   if (key === 'Enter') $('town-found').querySelector('button')?.click()

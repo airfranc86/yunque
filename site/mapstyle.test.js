@@ -109,3 +109,13 @@ test('an alert of the SMN is a triangle over the names and never over a storm, a
     assert.equal(layer(theme, 'risk-area').type, 'line')
   }
 })
+
+test('what cannot be seen yet of a trip is told from the rest, and its dangers go over it', () => {
+  for (const theme of Object.keys(THEMES)) {
+    const ids = mapStyle(theme).layers.map(({ id }) => id)
+    assert.ok(layer(theme, 'trip-later').paint['line-dasharray'])
+    assert.equal(layer(theme, 'trip').paint['line-dasharray'], undefined)
+    assert.ok(ids.indexOf('trip-storm') > ids.indexOf('trip') && ids.indexOf('trip-halo') > ids.indexOf('sky'))
+    assert.ok(ids.indexOf('trip-end') < ids.indexOf('arrow-halo')) // the storms stay over the road
+  }
+})

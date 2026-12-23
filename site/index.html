@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- MapLibre needs inline styles, blob: and data:. The rest comes from this site, the base map or the heights. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'self' data: https://tiles.openfreemap.org https://tiles.mapterhorn.com; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'self' data: https://tiles.openfreemap.org https://tiles.mapterhorn.com https://routing.openstreetmap.de; base-uri 'none'; form-action 'none'" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>Yunque: hacia dónde va cada tormenta</title>
     <meta name="description" content="Rumbo y velocidad estimados de las celdas de tormenta sobre Argentina, a partir de imágenes del satélite GOES-19. Por Francisco Aucar." />
@@ -57,6 +57,7 @@
       <symbol id="i-storm" viewBox="0 0 256 256"><path d="M156,168H132.53l-14.4,24H144a8,8,0,0,1,6.86,12.12l-24,40a8,8,0,0,1-13.72-8.24L129.87,208H104a8,8,0,0,1-6.86-12.12L113.87,168h-37C48.12,168,24.2,145.07,24,116.36A52.09,52.09,0,0,1,61.35,66.1a4,4,0,0,1,5,4.78A92.48,92.48,0,0,0,64,87.39,8.14,8.14,0,0,0,71.41,96l.6,0a8.18,8.18,0,0,0,8.08-7.72A76,76,0,1,1,156,168Z" /></symbol>
       <symbol id="i-here" viewBox="0 0 256 256"><path d="M232,120h-8.34A96.14,96.14,0,0,0,136,32.34V24a8,8,0,0,0-16,0v8.34A96.14,96.14,0,0,0,32.34,120H24a8,8,0,0,0,0,16h8.34A96.14,96.14,0,0,0,120,223.66V232a8,8,0,0,0,16,0v-8.34A96.14,96.14,0,0,0,223.66,136H232a8,8,0,0,0,0-16Zm-32,16h7.6A80.15,80.15,0,0,1,136,207.6V200a8,8,0,0,0-16,0v7.6A80.15,80.15,0,0,1,48.4,136H56a8,8,0,0,0,0-16H48.4A80.15,80.15,0,0,1,120,48.4V56a8,8,0,0,0,16,0V48.4A80.15,80.15,0,0,1,207.6,120H200a8,8,0,0,0,0,16Zm-32-8a40,40,0,1,1-40-40A40,40,0,0,1,168,128Z" /></symbol>
       <symbol id="i-bell" viewBox="0 0 256 256"><path d="M224,71.1a8,8,0,0,1-10.78-3.42,94.13,94.13,0,0,0-33.46-36.91,8,8,0,1,1,8.54-13.54,111.46,111.46,0,0,1,39.12,43.09A8,8,0,0,1,224,71.1ZM35.71,72a8,8,0,0,0,7.1-4.32A94.13,94.13,0,0,1,76.27,30.77a8,8,0,1,0-8.54-13.54A111.46,111.46,0,0,0,28.61,60.32,8,8,0,0,0,35.71,72Zm186.1,103.94A16,16,0,0,1,208,200H167.2a40,40,0,0,1-78.4,0H48a16,16,0,0,1-13.79-24.06C43.22,160.39,48,138.28,48,112a80,80,0,0,1,160,0C208,138.27,212.78,160.38,221.81,175.94ZM150.62,200H105.38a24,24,0,0,0,45.24,0Z" /></symbol>
+      <symbol id="i-car" viewBox="0 0 256 256"><path d="M240,112H211.31L168,68.69A15.86,15.86,0,0,0,156.69,64H44.28A16,16,0,0,0,31,71.12L1.34,115.56A8.07,8.07,0,0,0,0,120v48a16,16,0,0,0,16,16H33a32,32,0,0,0,62,0h66a32,32,0,0,0,62,0h17a16,16,0,0,0,16-16V128A16,16,0,0,0,240,112ZM44.28,80H156.69l32,32H23ZM64,192a16,16,0,1,1,16-16A16,16,0,0,1,64,192Zm128,0a16,16,0,1,1,16-16A16,16,0,0,1,192,192Z" /></symbol>
       <symbol id="i-dot" viewBox="0 0 256 256"><circle cx="128" cy="128" r="56" /></symbol>
     </svg>
 
@@ -105,8 +106,29 @@
         <label title="Mapa claro con relieve"><input type="radio" name="theme" value="relief" aria-label="Claro con relieve" /><svg aria-hidden="true"><use href="#i-sun" /></svg></label>
       </fieldset>
       <details id="town" name="panel">
-        <summary><svg aria-hidden="true"><use id="town-sign" href="#i-pin" /></svg><span id="town-name">¿Viene a mi ciudad?</span><svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
+        <summary><svg aria-hidden="true"><use id="town-sign" href="#i-pin" /></svg><span id="town-name">Mi ciudad o mi ruta</span><svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
         <div class="panel">
+          <fieldset id="mode">
+            <legend>Qué mirar</legend>
+            <label><input type="radio" name="mode" value="town" checked /><svg aria-hidden="true"><use href="#i-pin" /></svg>Mi ciudad</label>
+            <label><input type="radio" name="mode" value="trip" /><svg aria-hidden="true"><use href="#i-car" /></svg>Mi ruta</label>
+          </fieldset>
+          <div id="trip" hidden>
+            <div id="trip-answer" aria-live="polite" tabindex="-1" hidden></div>
+            <form id="trip-ask">
+              <label for="trip-from">Desde</label>
+              <input id="trip-from" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" />
+              <ul id="trip-from-found" class="rows"></ul>
+              <label for="trip-to">Hasta</label>
+              <input id="trip-to" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" />
+              <ul id="trip-to-found" class="rows"></ul>
+              <label for="trip-time">Hora de salida, o vacía para salir ahora</label>
+              <input id="trip-time" type="time" />
+              <button id="trip-go" class="primary" type="submit">Ver la ruta</button>
+              <p id="trip-help" class="credits" role="status"></p>
+            </form>
+          </div>
+          <div id="town-side">
           <div id="town-answer" aria-live="polite" tabindex="-1" hidden></div>
           <div id="watch" hidden>
             <button id="loud" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-bell" /></svg><span>Avisar con sonido</span></button>
@@ -118,6 +140,7 @@
             <input id="town-search" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" />
             <ul id="town-found" class="rows"></ul>
             <p id="town-help" class="credits" role="status"></p>
+          </div>
           </div>
         </div>
       </details>
@@ -201,7 +224,8 @@
               <li><svg class="east" aria-hidden="true"><use href="#i-arrow" /></svg><span><b>Flecha.</b> Hacia dónde iría en 60 minutos si la celda sigue como venía. Sin flecha, la celda es nueva o casi no se mueve. Más tenue, no tiene rayos detectados.</span></li>
               <li><svg class="rings" viewBox="0 0 40 24" aria-hidden="true"><circle cx="10" cy="12" r="6" /><circle cx="28" cy="12" r="10" /></svg><span><b>Círculos.</b> Dónde estaría ese punto a los 30 y a los 60 minutos de la imagen. En una noche de prueba, 8 de cada 10 puntos que se pudieron seguir cayeron dentro, pero a los 60 minutos cerca de la mitad ya no se pudo seguir. La celda ocupa más que el círculo.</span></li>
               <li><svg class="port risk-key" aria-hidden="true"><use href="#i-warning" /></svg><span><b>Triángulo.</b> Una zona con alerta por tormentas del SMN, vigente o para las próximas 24 horas, con su color: amarilla, naranja o roja. Al tocarlo se ven su horario, sus peligros y su contorno. De lejos no entran todos.</span></li>
-              <li><svg class="port" aria-hidden="true"><use href="#i-pin" /></svg><span><b>Marca.</b> La localidad elegida en "¿Viene a mi ciudad?", o la ubicación de este equipo.</span></li>
+              <li><svg class="port" aria-hidden="true"><use href="#i-pin" /></svg><span><b>Marca.</b> La localidad elegida en "Mi ciudad", o la ubicación de este equipo.</span></li>
+              <li><svg class="port" aria-hidden="true"><use href="#i-car" /></svg><span><b>Línea de la ruta.</b> En rojo, donde hay riesgo de cruzarse con una tormenta. Llena, hasta donde se puede ver. Punteada, lo que queda más adelante y todavía no se sabe.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-plane" /></svg><span><b>Avión.</b> Un aeropuerto debajo de una celda o a 30 km o menos de su borde. Al tocarlo se lee su reporte y su pronóstico.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-storm" /></svg><span><b>Nube con rayo.</b> Un aeropuerto que espera tormentas en las próximas 12 horas, aunque todavía no haya ninguna.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-fog" /></svg><span><b>Nube con rayas.</b> Un aeropuerto de cualquier parte del país que reportó niebla, neblina o menos de 5 km de visibilidad en la última hora y media.</span></li>
@@ -217,6 +241,7 @@
               <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-plane" /></svg></span><span><b>Aeropuertos.</b> El reporte (METAR) es lo observado, y el pronóstico (TAF), lo esperado.<small><a href="https://aviationweather.gov/" target="_blank" rel="noopener">aviationweather.gov (NOAA)</a></small></span></li>
               <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-warning" /></svg></span><span><b>Alertas.</b> Las emite el SMN, que es la fuente oficial. Yunque las repite y resume, y puede demorar unos minutos en mostrarlas.<small><a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">Servicio Meteorológico Nacional</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener">CC BY 4.0</a></small></span></li>
               <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-map" /></svg></span><span><b>Mapa.</b> Fondo de OpenFreeMap con datos de OpenStreetMap, relieve de Mapterhorn y ciudades de GeoNames.</span></li>
+              <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-car" /></svg></span><span><b>Rutas.</b> Las calcula OSRM en el servidor de FOSSGIS, una asociación sin fines de lucro, con datos de OpenStreetMap.</span></li>
             </ul>
 
             <h3>Límites</h3>
@@ -241,10 +266,12 @@
                 <dd>Al tocar una celda, o su fila en la lista, la línea de puntos muestra por dónde pasó su punto en las últimas 2 horas, con un punto por imagen.</dd>
                 <dt>Cuenta de los rayos</dt>
                 <dd>Se suman a la celda más cercana hasta 20 km. En aumento o en baja es la comparación con los 10 minutos anteriores.</dd>
-                <dt>¿Viene a mi ciudad?</dt>
+                <dt>Mi ciudad</dt>
                 <dd>Yunque mueve cada núcleo activo con la flecha de su celda, durante 60 minutos desde la imagen, y mira si pasa a menos de 15 km de la localidad, con más margen cuanto más lejos en el tiempo. Se probó con cinco noches de diciembre de 2026. Cuando avisó, hubo rayos cerca 9 de cada 10 veces si faltaban hasta 20 minutos, 7 de cada 10 entre 21 y 40, y 5 de cada 10 desde ahí. Aun así solo anticipó 2 de cada 10 llegadas, porque muchas tormentas nacen o crecen cerca. La localidad queda guardada solo en este equipo.</dd>
                 <dt>Aviso en mi ubicación</dt>
                 <dd>Con la ubicación activada, Yunque avisa en rojo si hay una tormenta con rayos a 15 km o menos, si va hacia ahí y llegaría hasta 40 minutos después de la imagen, o si el SMN da un aviso a muy corto plazo para ese lugar. En naranja, si llegaría entre 41 y 60 minutos después. La imagen llega entre 12 y 22 minutos tarde, así que el aviso se adelanta media hora como mucho. Que no avise no quiere decir que no haya peligro. La ubicación no sale de este equipo ni se guarda.</dd>
+                <dt>Mi ruta</dt>
+                <dd>Yunque calcula dónde estaría el auto cada dos minutos y mira si a esa hora habría un núcleo activo a menos de 15 km, con más margen cuanto más lejos en el tiempo. Solo se puede ver hasta una hora después de la imagen: unos 40 minutos de viaje. Más allá muestra las alertas del SMN que rigen a la hora de pasar por cada lugar. Se probó con 25.080 viajes inventados en cinco noches de diciembre de 2026. Cuando avisó de una tormenta más adelante, hubo rayos cerca del auto 7 de cada 10 veces. Cuando no vio ninguna, los hubo 8 de cada 100. De los cruces que todavía no habían empezado solo anticipó 1 de cada 3. El tiempo de viaje es sin paradas ni tránsito. El origen y el destino se envían al servicio que calcula el recorrido, y el viaje no se guarda.</dd>
                 <dt>Reportes de los aeropuertos</dt>
                 <dd>La ficha de una celda solo muestra los que están a 15 minutos o menos de la imagen. Un giro del viento puede tener otras causas, como un frente frío.</dd>
                 <dt>Niebla y poca visibilidad</dt>
@@ -257,6 +284,9 @@
               <summary>Instalar en la pantalla de inicio<svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
               <p>Yunque se puede instalar como una aplicación. En Android, con Chrome: menú ⋮, "Agregar a la pantalla principal" o "Instalar". En iPhone, con Safari: Compartir, "Agregar a inicio". Necesita conexión, porque siempre muestra la última imagen.</p>
             </details>
+
+            <h3>Contacto</h3>
+            <p>Para avisar de un error, proponer una mejora o pedir un permiso: <a href="mailto:yunque.tormentas@gmail.com">yunque.tormentas@gmail.com</a></p>
 
             <h3>Autor y derechos</h3>
             <p>© 2026 Francisco Aucar. Todos los derechos reservados. Se puede compartir el vínculo y publicar capturas del mapa con su firma a la vista. Para copiar o adaptar la página, su diseño o su código hace falta permiso del autor.</p>

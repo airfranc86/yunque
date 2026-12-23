@@ -16,7 +16,7 @@ const STEPS = [0, 10, 20, 30, 40, 50, 60]
 const EARLY = 30 // minutes that a storm may come before its time, and after it
 const LATE = 20
 const NEAR_KM = 60
-const SOUTH = -52 // past it the satellite sees almost no lightning
+export const SOUTH = -52 // past it the satellite sees almost no lightning
 const ODDS = { under: '3 de cada 10', near: '4 de cada 10', clear: '2 de cada 100' }
 const COMING = [[20, '9 de cada 10'], [40, '7 de cada 10'], [60, '5 de cada 10']] // up to these minutes from the image
 
@@ -50,16 +50,17 @@ export function labelOf({ properties: { name, province, people } }, towns) {
   return same.length > 1 ? `${label} (${people.toLocaleString('es-AR')} habitantes)` : label
 }
 
+export const middle = (line) => [0, 1].map((i) => line.reduce((sum, point) => sum + point[i], 0) / line.length)
 const farFrom = (line, lat, lon) => Math.min(...line.map(([x, y]) => distance(lat, lon, y, x)))
 
-/** Minutes until a core reaches a place with the course of its cell, or null. The place moves back instead of the whole core. */
-function minutesTo({ line, cell }, lat, lon) {
-  if (!cell || !isMoving(cell)) return null
-  return STEPS.find((min) => {
-    const [x, y] = destination(lat, lon, cell.bearing_deg + 180, (cell.speed_kmh * min) / 60)
-    return farFrom(line, y, x) <= HERE_KM + SPREAD_KM * min
-  }) ?? null
+/** If a core will be over a place, or close to it, these minutes after the image. The place moves back instead of the whole core. */
+export function reaches({ line, cell }, { lat, lon }, min) {
+  const [x, y] = cell && isMoving(cell) ? destination(lat, lon, cell.bearing_deg + 180, (cell.speed_kmh * min) / 60) : [lon, lat]
+  return isInside(line, y, x) || farFrom(line, y, x) <= HERE_KM + SPREAD_KM * min
 }
+
+/** Minutes until a core reaches a place with the course of its cell, or null. */
+const minutesTo = (storm, lat, lon) => (storm.cell && isMoving(storm.cell) ? STEPS.find((min) => reaches(storm, { lat, lon }, min)) ?? null : null)
 
 /** What the active cores of the latest image are about to do to a place. */
 export function outlookOf({ image_utc: utc, cells, frames }, { lat, lon }, now) {
@@ -68,7 +69,7 @@ export function outlookOf({ image_utc: utc, cells, frames }, { lat, lon }, now) 
   if (lat < SOUTH) return { kind: 'south' }
   if (!cores) return { kind: 'blind' }
   const storms = cores.map((line) => {
-    const [x, y] = [0, 1].map((i) => line.reduce((sum, point) => sum + point[i], 0) / line.length)
+    const [x, y] = middle(line)
     const km = isInside(line, lat, lon) ? 0 : farFrom(line, lat, lon)
     const from = (Math.atan2((x - lon) * Math.cos(lat * RAD), y - lat) / RAD + 360) % 360
     const storm = { line, cell: cellAt(cells, y, x), km, from }
