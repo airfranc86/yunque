@@ -101,7 +101,7 @@ export function mapStyle(theme) {
       { id: 'zone', type: 'fill', source: 'zones', paint: { 'fill-color': c.move, 'fill-opacity': dimmed(byLevel(0.14, 0.11, 0.06)) } },
       { id: 'zone-halo', type: 'line', source: 'zones', paint: { 'line-color': c.edge, 'line-width': 3.2, 'line-opacity': dimmed(byLevel(0.6, 0.45, 0.25)) } },
       { id: 'zone-edge', type: 'line', source: 'zones', paint: { 'line-color': c.move, 'line-width': 1.2, 'line-opacity': dimmed(byLevel(0.85, 0.7, 0.5)) } },
-      { id: 'airport', type: 'symbol', source: 'airports', layout: { 'icon-image': 'plane', 'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.7, 6, 1.1], 'icon-allow-overlap': true } },
+      { id: 'airport', type: 'symbol', source: 'airports', layout: { 'icon-image': ['case', ['get', 'low'], 'fog', 'plane'], 'symbol-sort-key': ['case', ['get', 'low'], 1, 0], 'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.7, 6, 1.1], 'icon-allow-overlap': true } },
       // Where the chosen cell came from: dashed, with a point per image. Where it goes is the solid arrow.
       { id: 'route-halo', type: 'line', source: 'route', filter: isShape('LineString'), paint: { 'line-color': c.edge, 'line-width': 5, 'line-opacity': 0.6 } },
       { id: 'route', type: 'line', source: 'route', filter: isShape('LineString'), paint: { 'line-color': c.chosen, 'line-width': 2, 'line-dasharray': [2, 1.5] } },

@@ -140,7 +140,7 @@ def run(
         "frames": frames,
         "margins_km": MARGINS_KM,
         "flashes_outside": outside,
-        "airports": None if reports is None else [a for a in reports if a["code"] in near],
+        "airports": None if reports is None else [a for a in reports if a["code"] in near or a["view"]],
         **tracks.to_json(state),
     }
     json_path.write_text(json.dumps(payload, separators=(",", ":")), "utf-8", newline="\n")

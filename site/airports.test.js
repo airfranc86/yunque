@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { changeOf, forecastOf, isFresh, reportOf, skyOf, turnOf, windOf } from './airports.js'
+import { changeOf, forecastOf, isFresh, reportOf, skyOf, turnOf, viewOf, windOf } from './airports.js'
 
 const NOTHING = { storm: null, rain: null, hail: false }
 const change = {
@@ -73,4 +73,12 @@ test('a report belongs to an image up to 15 minutes before or after', () => {
 
 test('every report tells its time', () => {
   assert.equal(reportOf({ utc: '2026-12-23T03:35:00Z' }, NOW), 'Reporte de las 00:35, hace 10 min')
+})
+
+test('low visibility, with its cause when the report tells one', () => {
+  assert.equal(viewOf(null), null)
+  assert.equal(viewOf(undefined), null) // data of an earlier version
+  assert.equal(viewOf({ cause: 'mist', m: 2000 }), 'Neblina: se ve hasta 2.000 m')
+  assert.equal(viewOf({ cause: 'patches', m: null }), 'Bancos de niebla')
+  assert.equal(viewOf({ cause: null, m: 3000 }), 'Poca visibilidad: se ve hasta 3.000 m')
 })

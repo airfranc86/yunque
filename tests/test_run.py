@@ -200,8 +200,8 @@ def test_without_lightning_data_the_map_goes_on_and_says_there_is_none(tmp_path)
     assert data["flashes_outside"] is None
 
 
-def airport(code, lat, lon, turn=None):
-    return {"code": code, "name": code, "lat": lat, "lon": lon, "turn": turn}
+def airport(code, lat, lon, turn=None, view=None):
+    return {"code": code, "name": code, "lat": lat, "lon": lon, "turn": turn, "view": view}
 
 
 TURN = {"from_deg": 140, "to_deg": 270, "from_utc": "2026-12-22T21:00:00Z", "to_utc": "2026-12-22T21:35:00Z"}
@@ -218,6 +218,14 @@ def test_only_the_airports_near_a_cell_are_published(tmp_path):
     assert [a["code"] for a in data["airports"]] == ["SACO"]
     assert data["cells"][0]["airports"] == ["SACO"]
     assert data["cells"][0]["area"]
+
+
+def test_an_airport_with_low_visibility_is_published_far_from_the_cells_too(tmp_path):
+    fog = {"cause": "fog", "m": 300}
+    with_airports(tmp_path, NOON, [airport("SACO", -31.32, -64.21), airport("SAWH", -54.8, -68.3, view=fog)])
+    data = read(tmp_path)
+    assert [(a["code"], a["view"]) for a in data["airports"]] == [("SACO", None), ("SAWH", fog)]
+    assert data["cells"][0]["airports"] == ["SACO"]
 
 
 def test_without_airport_data_the_map_goes_on_and_says_so(tmp_path):

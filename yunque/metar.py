@@ -22,6 +22,11 @@ TURN_KT = 8  # 15 km/h
 TURN_RECENT = timedelta(hours=1)
 AHEAD = timedelta(hours=6)  # of the forecast
 
+LOW_M = 5000  # with less than this a report tells mist, and pilots cannot fly by sight
+MILE_M = 1609.34
+VIEW_RECENT = timedelta(minutes=90)  # most airports report once an hour, and fog may lift
+OBSCURED = {"FG": "fog", "BR": "mist", "FU": "smoke", "HZ": "haze", "DU|SA|VA": "dust"}
+
 # ponytail: a fixed list, those that sent a report on 2026-12-22; a new airport has to be added here.
 NAMES = {
     "SAAC": "Concordia",
@@ -113,6 +118,20 @@ def _sky(weather: str | None) -> dict:
     return {"storm": storm, "rain": strength, "hail": any(re.search("GR|GS", g) for g in here)}
 
 
+def _view(report: dict, now: datetime) -> dict | None:
+    """How far one can see and what hides the rest, only with fog, mist or a low visibility."""
+    if now - _utc(report["obsTime"]) > VIEW_RECENT:
+        return None
+    here = [g for g in (report.get("wxString") or "").split() if not g.startswith("VC")]
+    cause = next((name for code, name in OBSCURED.items() if any(re.search(code, g) for g in here)), None)
+    if cause == "fog" and all(re.search("MI|BC|PR", g) for g in here if "FG" in g):
+        cause = "patches"  # shallow, or only over a part of the airport
+    miles = report.get("visib")  # a text such as "6+" when it is good
+    metres = round(miles * MILE_M / 50) * 50 if isinstance(miles, int | float) else None
+    low = metres is not None and metres < LOW_M
+    return {"cause": cause, "m": metres} if low or cause in ("fog", "patches", "mist") else None
+
+
 def _turn(reports: list[dict], now: datetime) -> dict | None:
     """The latest wind turn between two reports in a row, if it is recent."""
     for before, after in reversed(list(pairwise(reports))):
@@ -185,6 +204,7 @@ def airports(now: datetime, fetch: Callable[[str], bytes] = goes.fetch) -> list[
                 "utc": iso(_utc(reports[-1]["obsTime"])),
                 "wind": _wind(reports[-1]),
                 "sky": _sky(reports[-1].get("wxString")),
+                "view": _view(reports[-1], now),
                 "raw": reports[-1]["rawOb"],
                 "turn": _turn(reports, now),
             }

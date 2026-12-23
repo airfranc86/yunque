@@ -10,7 +10,7 @@ from yunque import goes, metar
 NOW = datetime(2026, 12, 23, 3, 40, tzinfo=UTC)
 
 
-def report(clock, wdir=140, kt=8, gust=None, wx=None, code="SAAV"):
+def report(clock, wdir=140, kt=8, gust=None, wx=None, code="SAAV", miles="6+"):
     hour, minute = map(int, clock.split(":"))
     return {
         "icaoId": code,
@@ -19,6 +19,7 @@ def report(clock, wdir=140, kt=8, gust=None, wx=None, code="SAAV"):
         "wspd": kt,
         "wgst": gust,
         "wxString": wx,
+        "visib": miles,
         "rawOb": f"METAR {code} 23{hour:02}{minute:02}Z",
         "lat": -31.712,
         "lon": -60.812,
@@ -119,6 +120,31 @@ def test_a_turn_stays_for_an_hour_after_later_reports():
 )
 def test_what_the_sky_is_doing(wx, storm, rain, hail):
     assert one(report("03:35", wx=wx))["sky"] == {"storm": storm, "rain": rain, "hail": hail}
+
+
+@pytest.mark.parametrize(
+    ("wx", "miles", "view"),
+    [
+        (None, "6+", None),
+        ("DZ BR", 1.24, {"cause": "mist", "m": 2000}),  # Córdoba, 2026-12-23 09:00 UTC
+        ("-RA BR", 3.11, {"cause": "mist", "m": 5000}),
+        ("TSRA", 1.86, {"cause": None, "m": 3000}),
+        ("RA", 3.73, None),
+        ("+DZ FG", 0.22, {"cause": "fog", "m": 350}),
+        ("BCFG", "6+", {"cause": "patches", "m": None}),
+        ("VCFG", "6+", None),
+        ("HZ", 3.73, None),
+        ("FU", 1.86, {"cause": "smoke", "m": 3000}),
+        ("BR", None, {"cause": "mist", "m": None}),
+    ],
+)
+def test_fog_mist_and_low_visibility(wx, miles, view):
+    assert one(report("03:35", wx=wx, miles=miles))["view"] == view
+
+
+def test_an_old_report_does_not_tell_the_visibility_of_now():
+    assert one(report("02:15", wx="FG", miles=0.1))["view"]
+    assert one(report("02:05", wx="FG", miles=0.1))["view"] is None
 
 
 def test_wind_without_direction_and_without_wind():

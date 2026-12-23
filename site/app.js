@@ -1,5 +1,5 @@
 import { AttributionControl, Map, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
-import { forecastOf, isFresh, reportOf, skyOf, turnOf, windOf } from './airports.js'
+import { forecastOf, isFresh, reportOf, skyOf, turnOf, viewOf, windOf } from './airports.js'
 import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
 import { mapStyle, THEMES, unlisted } from './mapstyle.js'
 
@@ -52,6 +52,7 @@ const feature = (type, coordinates, properties) => ({ type: 'Feature', geometry:
 const isLatest = () => shown === data.frames.length - 1
 const isPlaying = () => Boolean(timer || loading)
 const cellOf = (id) => data.cells.find((cell) => cell.id === id)
+const isLow = ({ view }) => Boolean(view) && !expired // fog of old data may have lifted
 const airportOf = (code) => data.airports?.find((a) => a.code === code)
 
 /** Zones and arrows of the latest image. `part` goes from 0 to 1 while they grow: all of them, or only those of one cell. */
@@ -102,7 +103,7 @@ function drawFrame() {
     : positionsAt(data.cells, frame.utc)
   const airports = latest ? (data.airports ?? []) : []
   marks = [...centres.map(({ cell, lat, lon }) => ({ cell, lat, lon })), ...airports.map((a) => ({ airport: a, lat: a.lat, lon: a.lon }))]
-  map.getSource('airports').setData(collection(airports.map(({ lat, lon }) => feature('Point', [lon, lat], {}))))
+  map.getSource('airports').setData(collection(airports.map((a) => feature('Point', [a.lon, a.lat], { low: isLow(a) }))))
   map.getSource('sky').updateImage({ url: DATA + frame.url })
   map.getSource('cells').setData(
     collection(centres.map(({ cell, lat, lon, flashes }) => feature('Point', [lon, lat], { id: cell.id, level: cell.level, quiet: isQuiet(flashes) }))),
@@ -205,8 +206,8 @@ function row({ sign, title, aside, lines, open }) {
 }
 
 const airportRow = (a, open) => row({
-  sign: icon('plane'), title: a.name, aside: clock(a.utc),
-  lines: [hasWeather(a) && skyOf(a.sky), windOf(a.wind), turnOf(a.turn)],
+  sign: icon(isLow(a) ? 'fog' : 'plane'), title: a.name, aside: clock(a.utc),
+  lines: [viewOf(a.view), hasWeather(a) && skyOf(a.sky), windOf(a.wind), turnOf(a.turn)],
   open,
 })
 const hasWeather = ({ sky }) => Boolean(sky && (sky.storm || sky.rain || sky.hail))
@@ -247,7 +248,7 @@ function airportText(a) {
   forecast.append(...forecastOf(a.taf, Date.now()).map((line) => element('li', line)))
   const report = element('p', reportOf(a, Date.now()))
   report.className = 'credits'
-  const lines = [skyOf(a.sky), windOf(a.wind), turnOf(a.turn)].filter(Boolean).map((line) => element('p', line))
+  const lines = [viewOf(a.view), skyOf(a.sky), windOf(a.wind), turnOf(a.turn)].filter(Boolean).map((line) => element('p', line))
   return [report, ...lines, element('h3', 'Pronóstico del aeropuerto'), forecast]
 }
 
@@ -407,14 +408,21 @@ function drawList() {
   $('outside').hidden = !data.flashes_outside
   $('outside').textContent = `Además, ${flashCount(data.flashes_outside)} en 10 min a más de 20 km de todas las celdas.`
   // Here too, so that the airports without a recent report can be reached without a mouse.
-  const airports = (data.airports ?? []).map((a) => airportRow(a, () => openFromList(() => openAirport(a))))
   $('airports').hidden = data.airports === undefined || data.airports?.length === 0
   if (!data.airports) return $('airports').replaceChildren(element('p', NO_AIRPORTS))
-  const details = element('details')
-  details.open = $('airports').querySelector('details')?.open ?? false
-  details.append(element('summary', `Aeropuertos cerca de las celdas (${airports.length})`), rows(airports))
-  details.firstChild.append(icon('caret'))
-  $('airports').replaceChildren(details)
+  const near = new Set(data.cells.flatMap((cell) => cell.airports ?? []))
+  const groups = { 'Niebla o poca visibilidad': isLow, 'Aeropuertos cerca de las celdas': (a) => near.has(a.code) }
+  const drawn = Object.entries(groups).map(([title, belongs]) => {
+    const some = data.airports.filter(belongs)
+    const details = element('details')
+    details.dataset.title = title
+    details.hidden = !some.length
+    details.open = $('airports').querySelector(`[data-title="${title}"]`)?.open ?? false
+    details.append(element('summary', `${title} (${some.length})`), rows(some.map((a) => airportRow(a, () => openFromList(() => openAirport(a))))))
+    details.firstChild.append(icon('caret'))
+    return details
+  })
+  $('airports').replaceChildren(...drawn)
 }
 
 /** The hint goes away for good the first time that a cell is opened. */
@@ -522,6 +530,19 @@ function picture(size, draw) {
   return context.getImageData(0, 0, size, size)
 }
 
+/** An icon of Phosphor on a small disc. */
+const badge = (name, across, face, ink) => picture(across, (context, size) => {
+  context.fillStyle = face
+  context.strokeStyle = ink
+  context.arc(size / 2, size / 2, size / 2 - 2, 0, 2 * Math.PI)
+  context.fill()
+  context.stroke()
+  context.translate(size / 5, size / 5)
+  context.scale((size * 0.6) / 256, (size * 0.6) / 256)
+  context.fillStyle = ink
+  context.fill(new Path2D(document.querySelector(`#i-${name} path`).getAttribute('d')))
+})
+
 const pictures = {
   'arrow-head': () => picture(36, (context, size) => {
     context.moveTo(size / 2, 3)
@@ -539,18 +560,9 @@ const pictures = {
     context.fill()
     context.stroke()
   }),
-  // The plane of Phosphor on a small disc: quieter than the point of a cell.
-  plane: () => picture(40, (context, size) => {
-    context.fillStyle = THEMES[theme].halo
-    context.strokeStyle = THEMES[theme].region
-    context.arc(size / 2, size / 2, size / 2 - 2, 0, 2 * Math.PI)
-    context.fill()
-    context.stroke()
-    context.translate(8, 8)
-    context.scale(24 / 256, 24 / 256)
-    context.fillStyle = THEMES[theme].region
-    context.fill(new Path2D(document.querySelector('#i-plane path').getAttribute('d')))
-  }),
+  // The plane is quieter than the point of a cell; the fog stands out, because it may be far from every storm.
+  plane: () => badge('plane', 40, THEMES[theme].halo, THEMES[theme].region),
+  fog: () => badge('fog', 52, THEMES[theme].label, THEMES[theme].halo),
   room: () => picture(28, () => {}), // invisible: keeps the names away from the cells
 }
 
@@ -688,7 +700,7 @@ function start() {
 /** The cell or the airport at a place of the screen: first the points, then the clouds. */
 function touched({ point, lngLat }) {
   if (!ready || !data) return null
-  const near = marks.map((mark) => ({ ...mark, px: map.project([mark.lon, mark.lat]).dist(point) })).filter(({ airport: a, px }) => px <= (a && map.getZoom() < NEAR_ZOOM ? FAR_TOUCH_PX : TOUCH_PX))
+  const near = marks.map((mark) => ({ ...mark, px: map.project([mark.lon, mark.lat]).dist(point) })).filter(({ airport: a, px }) => px <= (a && !isLow(a) && map.getZoom() < NEAR_ZOOM ? FAR_TOUCH_PX : TOUCH_PX))
   if (near.length) return near.reduce((best, mark) => (mark.px < best.px ? mark : best))
   const cell = cellAt(data.cells, lngLat.lat, lngLat.lng, isLatest() ? null : data.frames[shown].utc)
   return cell && { cell }
@@ -723,7 +735,7 @@ function hover(hit) {
   if (!hit?.airport || hit.airport.code === airport) return
   const a = hit.airport
   const text = element('div')
-  text.append(bold(a.name), ...[reportOf(a, Date.now()), skyOf(a.sky), windOf(a.wind), turnOf(a.turn)].filter(Boolean).map((line) => element('p', line)))
+  text.append(bold(a.name), ...[reportOf(a, Date.now()), viewOf(a.view), skyOf(a.sky), windOf(a.wind), turnOf(a.turn)].filter(Boolean).map((line) => element('p', line)))
   popup = new Popup({ closeButton: false, closeOnClick: false, focusAfterOpen: false, offset: 14, maxWidth: '18rem' })
     .setLngLat([a.lon, a.lat]).setDOMContent(text).addTo(map)
 }

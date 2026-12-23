@@ -77,6 +77,8 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 - About 14 airports are up to 30 km from the edge of a cell in each image. Only one or none is that close to a top.
 - Most airports report once an hour, so 47% have a report within 15 minutes of the image: 11 or 12 around each hour,
   2 in between. The card of a cell shows only those; touching an airport always shows its latest report.
+- An airport anywhere in the country with fog, mist or less than 5 km of visibility gets a mark of its own, for 90 minutes
+  after its report. There is nothing between one airport and the next.
 - A wind turn is 60 degrees or more between two reports in a row, with 15 km/h before or after. A cold front makes the
   same turn as a storm, so the page tells the fact and not the cause.
 - The turns are kept in `data/turns.json` with the movement of the cell, to study whether they help. The arrow does not

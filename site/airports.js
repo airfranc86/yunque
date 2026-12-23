@@ -5,7 +5,9 @@ import { ageOf, clock, direction } from './geo.js'
 const FRESH_MS = 15 * 60000
 const STORMS = { here: 'tormenta en el aeropuerto', near: 'tormenta cerca del aeropuerto' }
 const RAINS = { light: 'lluvia débil', moderate: 'lluvia moderada', heavy: 'lluvia fuerte' }
+const VIEWS = { fog: 'Niebla', patches: 'Bancos de niebla', mist: 'Neblina', haze: 'Bruma', smoke: 'Humo', dust: 'Polvo o ceniza en el aire' }
 const LIST = new Intl.ListFormat('es')
+const NUMBER = new Intl.NumberFormat('es-AR')
 
 const capital = (text) => text[0].toUpperCase() + text.slice(1)
 const between = ({ from_utc: from, to_utc: to }) => `entre las ${clock(from)} y las ${clock(to)}`
@@ -25,6 +27,13 @@ export function windOf(wind) {
 export function skyOf(sky) {
   if (!sky) return null
   return capital(skyWords(sky) || 'el reporte no menciona tormenta, lluvia ni granizo')
+}
+
+/** Fog, mist or low visibility, or null when one can see well. */
+export function viewOf(view) {
+  if (!view) return null
+  const words = VIEWS[view.cause] ?? 'Poca visibilidad'
+  return view.m === null ? words : `${words}: se ve hasta ${NUMBER.format(view.m)} m`
 }
 
 /** Only the fact: a storm is not the only thing that turns the wind. */
