@@ -180,6 +180,7 @@ h1 { align-self: end; min-width: 25.5rem; }
 .counts b, #status b { font-size: 1.375rem; line-height: 1.75rem; letter-spacing: -0.02em; }
 /* The sizes of the points on the map. */
 .counts li::before { content: ''; display: inline-block; width: var(--dot); height: var(--dot); margin-right: 0.3rem; border-radius: 50%; background: var(--move); }
+.counts li:not(:has(b)) { visibility: hidden; } /* no data yet: words without their number */
 #moderate { --dot: 0.45rem; }
 #strong { --dot: 0.6rem; }
 #intense { --dot: 0.75rem; }
