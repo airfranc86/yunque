@@ -4,6 +4,7 @@ uv run python -m yunque.run --out public
 """
 
 import argparse
+import hashlib
 import json
 import logging
 import re
@@ -173,6 +174,21 @@ def restore(site_url: str, out: Path) -> None:
         log.warning("no wind turns to continue from: %s", error)
 
 
+def publish_site(out: Path, site: Path = SITE) -> None:
+    """Copies the page. A browser keeps its files for 10 minutes: their addresses change with them,
+    so that a new page never runs an old style or script."""
+    shutil.copytree(site, out, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.test.js", "package.json"))
+    ours = [*site.glob("*.js"), *site.glob("*.css")]
+    names = sorted(p.name for p in ours if not p.name.endswith(".test.js"))
+    version = hashlib.sha256(b"".join((site / name).read_bytes() for name in names)).hexdigest()[:8]
+    either = "|".join(map(re.escape, names))
+    # "app.js" and './geo.js', not the files of others under vendor/.
+    address = re.compile(rf"""(["'](?:\./)?(?:{either}))(?=["'])""")
+    for name in ["index.html", *(n for n in names if n.endswith(".js"))]:
+        page = out / name
+        page.write_text(address.sub(rf"\1?v={version}", page.read_text("utf-8")), "utf-8", newline="\n")
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(description=__doc__)
@@ -186,9 +202,7 @@ def main() -> int:
     except goes.SatelliteError as error:
         log.error("%s", error)
         return 1
-    shutil.copytree(
-        SITE, args.out, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.test.js", "package.json")
-    )
+    publish_site(args.out)
     log.info("%d new images", added)
     return 0
 

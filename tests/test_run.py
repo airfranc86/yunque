@@ -1,6 +1,8 @@
 """One complete run, with a fake bucket."""
 
 import json
+import re
+import shutil
 from datetime import UTC, datetime, timedelta
 
 import numpy as np
@@ -228,3 +230,22 @@ def test_restore_brings_back_the_turns(tmp_path):
     with_airports(tmp_path / "site", NOON, [airport("SACO", -31.32, -64.21, TURN)])
     run.restore((tmp_path / "site").as_uri(), tmp_path / "new")
     assert snapshot(tmp_path / "new") == snapshot(tmp_path / "site")
+
+
+def test_a_new_page_never_runs_the_files_a_browser_kept(tmp_path):
+    site = tmp_path / "site"
+    shutil.copytree(run.SITE, site)
+    run.publish_site(tmp_path / "first", site)
+    html = (tmp_path / "first" / "index.html").read_text("utf-8")
+    version = re.search(r'src="app\.js\?v=([0-9a-f]{8})"', html).group(1)
+    assert f'href="style.css?v={version}"' in html
+    for page, names in {"app.js": ["airports", "geo", "mapstyle"], "airports.js": ["geo"]}.items():
+        code = (tmp_path / "first" / page).read_text("utf-8")
+        for name in names:
+            assert f"'./{name}.js?v={version}'" in code
+    assert "'./vendor/maplibre-gl.mjs'" in (tmp_path / "first" / "app.js").read_text("utf-8")
+
+    with (site / "style.css").open("a", encoding="utf-8") as style:
+        style.write("/* a change */\n")
+    run.publish_site(tmp_path / "second", site)
+    assert f"v={version}" not in (tmp_path / "second" / "index.html").read_text("utf-8")
