@@ -65,3 +65,14 @@ test('the route can be told from the arrow: it is dashed', () => {
   assert.ok(layer('dark', 'route').paint['line-dasharray'])
   assert.equal(layer('dark', 'arrow').paint['line-dasharray'], undefined)
 })
+
+test('the circles have an edge under them, so that they are not lost over the cloud', () => {
+  const cloud = '#ffc454' // the middle of the scale of the image
+  for (const theme of Object.keys(THEMES)) {
+    const ids = mapStyle(theme).layers.map((l) => l.id)
+    assert.equal(ids.indexOf('zone-halo') + 1, ids.indexOf('zone-edge'))
+    const [halo, edge] = ['zone-halo', 'zone-edge'].map((id) => layer(theme, id).paint)
+    assert.ok(halo['line-width'] > edge['line-width'])
+    assert.ok(Math.max(contrast(halo['line-color'], cloud), contrast(edge['line-color'], cloud)) >= 3)
+  }
+})

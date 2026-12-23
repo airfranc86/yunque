@@ -64,7 +64,7 @@ body {
 :focus-visible { outline: 2px solid var(--move); outline-offset: 2px; }
 a { color: var(--move); text-underline-offset: 3px; }
 h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
-h2 { font-size: 1.0625rem; }
+h2 { font-size: 1.1875rem; }
 h3 { font-size: 0.9375rem; }
 svg { fill: currentColor; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--surface); }
@@ -187,6 +187,8 @@ footer {
 }
 .player { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1rem; }
 #play { min-width: 13rem; }
+/* One button to play at a time stands out: with a storm on the card, its own. */
+main:has(#card:not([hidden]) #card-play:not([hidden])) + footer #play { --face: var(--raised); border-color: var(--line); color: var(--ink); }
 #time { min-width: 10.5rem; color: var(--muted); font-size: var(--small); font-variant-numeric: tabular-nums; white-space: nowrap; }
 #time b { margin-right: 0.35em; color: var(--ink); font-size: 1.0625rem; }
 
@@ -252,7 +254,7 @@ nav { display: flex; gap: 0.5rem; }
   .by { padding: 0 0 0 4.6rem; font-size: 0.75rem; }
   .by span { display: none; }
   .state { display: contents; }
-  #status { grid-area: state; max-width: 8.5rem; font-size: 0.75rem; line-height: 1.25; text-align: right; }
+  #status { grid-area: state; max-width: 8.5rem; font-size: 0.75rem; line-height: 1.35; text-align: right; }
   #status :is(b, span) { display: block; margin: 0; }
   #status b { line-height: 1.5rem; }
   .trial { grid-area: trial; margin: 0 0 0.4rem var(--edge); font-size: 0.75rem; }
