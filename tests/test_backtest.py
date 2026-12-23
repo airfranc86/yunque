@@ -53,3 +53,12 @@ def test_the_backtest_follows_the_same_point_as_the_page():
     assert track.points[-1].spot == pytest.approx((-31.0, -64.6), abs=0.03)
     ((track,),) = [s.tracks for s in backtest.follow([(storm, np.empty((0, 2)))])]
     assert not track.points[-1].electric
+
+
+def test_a_night_without_its_end_stops_before_any_download(monkeypatch, capsys):
+    monkeypatch.setattr(backtest, "load", lambda *window: pytest.fail("it began to download"))
+    one, two = "2026-12-22T21:00Z", "2026-12-23T04:00Z"
+    monkeypatch.setattr("sys.argv", ["backtest", "--from", one, "--to", two, "--from", two])
+    with pytest.raises(SystemExit):
+        backtest.main()
+    assert "each --from needs its --to" in capsys.readouterr().err

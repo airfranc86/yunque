@@ -100,6 +100,8 @@ def main() -> None:
     parser.add_argument("--from", dest="start", type=datetime.fromisoformat, action="append", required=True)
     parser.add_argument("--to", dest="end", type=datetime.fromisoformat, action="append", required=True)
     args = parser.parse_args()
+    if len(args.start) != len(args.end):
+        parser.error(f"each --from needs its --to: got {len(args.start)} and {len(args.end)}")
     states = follow(pair for window in zip(args.start, args.end, strict=True) for pair in load(*window))
     log.info("%d images", len(states))
     for minutes in (30, 60):
