@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, destination, direction, flashesOf, isQuiet, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
+import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, destination, direction, flashesOf, isQuiet, openingOf, placeOf, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
 
 const cell = {
   id: 'c0001', level: 'intense', lat: -31, lon: -64, area_km2: 5000, top_c: -72.4,
@@ -30,7 +30,7 @@ test('directions in words', () => {
 })
 
 test('the text of a cell with an arrow', () => {
-  assert.deepEqual(describe(cell), ['Celda intensa', 'Va al este a 45 km/h', 'Se está enfriando: crece'])
+  assert.deepEqual(describe(cell), ['Celda intensa', 'Va al este a 45 km/h', 'Está creciendo: su tope se enfría'])
 })
 
 test('an hour later the movement is told in the past', () => {
@@ -51,7 +51,7 @@ test('the text of a cell seen only once', () => {
 
 test('the text of an almost still cell and of the other trends', () => {
   assert.deepEqual(describe({ ...cell, level: 'strong', speed_kmh: 4, trend: 'warming' }), [
-    'Celda fuerte', 'Casi quieta', 'Se está calentando: puede estar debilitándose',
+    'Celda fuerte', 'Casi quieta', 'Puede estar debilitándose: su tope se calienta',
   ])
   assert.equal(describe({ ...cell, trend: 'steady' })[2], 'Sin cambios en la temperatura del tope')
 })
@@ -162,4 +162,39 @@ test('what a cell was like in an earlier image', () => {
   assert.equal(thenOf(cell, '2026-12-22T22:40:00Z'), 'A las 19:40: tope de −70,0 °C, sin rayos detectados')
   assert.equal(thenOf({ ...cell, track: [['2026-12-22T22:40:00Z', -31, -64, -70, -31, -64]] }, '2026-12-22T22:40:00Z'), 'A las 19:40: tope de −70,0 °C')
   assert.equal(thenOf(cell, '2026-12-22T22:30:00Z'), 'A las 19:30: todavía no se había detectado')
+})
+
+const town = (name, lon, lat, people = 0, country = 'AR') => ({ geometry: { coordinates: [lon, lat] }, properties: { name, people, country } })
+
+test('a cell is told by the nearest town that people know', () => {
+  const towns = [town('Caserío', -64.05, -31, 300), town('Oncativo', -64.2, -31, 13000), town('Lejos', -66, -31, 90000)]
+  assert.equal(placeOf(towns, -31, -64), 'a 19 km de Oncativo')
+})
+
+test('far from the known towns, the nearest one of any size', () => {
+  const towns = [town('Caserío', -64.2, -31), town('Lejos', -66, -31, 90000)]
+  assert.equal(placeOf(towns, -31, -64), 'a 19 km de Caserío')
+})
+
+test('over a town, and in another country', () => {
+  assert.equal(placeOf([town('Salto', -57.96, -31.39, 104000, 'UY')], -31.39, -57.96), 'sobre Salto, Uruguay')
+})
+
+test('without a town within 150 km, or without the list, there is no place to tell', () => {
+  assert.equal(placeOf([town('Lejos', -66, -31, 90000)], -31, -64), null)
+  assert.equal(placeOf(null, -31, -64), null)
+})
+
+test('the page opens on the strong and intense cells, with the place where their arrows end', () => {
+  const margins = { 30: 33, 60: 53 }
+  const weak = { ...cell, level: 'moderate', lat: -45 }
+  const still = { ...cell, level: 'strong', lat: -35, speed_kmh: 1 }
+  const points = openingOf([cell, weak, still], margins)
+  assert.ok(points.every(([, lat]) => lat > -40))
+  assert.ok(points.some(([lon, lat]) => lon === -64 && lat === -35))
+  assert.ok(points.some(([lon]) => lon > -63.6)) // 45 km to the east
+})
+
+test('without strong cells there is nothing to open on', () => {
+  assert.deepEqual(openingOf([{ ...cell, level: 'moderate' }], { 30: 33, 60: 53 }), [])
 })

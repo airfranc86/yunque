@@ -6,11 +6,15 @@ const STALE_MINUTES = 30
 const EXPIRED_MINUTES = 60 // the last time an arrow talks about
 const STILL_KMH = 5
 const TOUCH_KM = 30 // the points of an area are about 35 km apart
+const KNOWN_PEOPLE = 5000 // a town that people of other towns know
+const KNOWN_KM = 60 // a known town this close is told instead of a nearer hamlet
+const FAR_KM = 150
+const COUNTRIES = { BO: 'Bolivia', BR: 'Brasil', CL: 'Chile', PE: 'Perú', PY: 'Paraguay', UY: 'Uruguay' }
 
 export const LEVELS = { intense: 'intensa', strong: 'fuerte', moderate: 'moderada' }
 const TRENDS = {
-  cooling: 'Se está enfriando: crece',
-  warming: 'Se está calentando: puede estar debilitándose',
+  cooling: 'Está creciendo: su tope se enfría',
+  warming: 'Puede estar debilitándose: su tope se calienta',
   steady: 'Sin cambios en la temperatura del tope',
 }
 const FLASH_TRENDS = { rising: ', en aumento', steady: ', estable', falling: ', en baja' }
@@ -127,6 +131,28 @@ export function positionsAt(cells, utc) {
 /** Km between two places. Flat, which is enough for a few hundred km. */
 function distance(lat1, lon1, lat2, lon2) {
   return EARTH_KM * RAD * Math.hypot(lat2 - lat1, (lon2 - lon1) * Math.cos(lat1 * RAD))
+}
+
+/** Where a place is, by the nearest town: `a 23 km de Olavarría`. Null if there is none, or no list of them yet. */
+export function placeOf(towns, lat, lon) {
+  let near = { km: FAR_KM }
+  let known = { km: KNOWN_KM }
+  for (const { geometry: { coordinates }, properties } of towns ?? []) {
+    const km = distance(lat, lon, coordinates[1], coordinates[0])
+    if (km < near.km) near = { km, ...properties }
+    if (km < known.km && properties.people >= KNOWN_PEOPLE) known = { km, ...properties }
+  }
+  const town = known.name ? known : near
+  if (!town.name) return null
+  const name = [town.name, COUNTRIES[town.country]].filter(Boolean).join(', ')
+  return town.km < 1 ? `sobre ${name}` : `a ${Math.round(town.km)} km de ${name}`
+}
+
+/** What a small screen opens on: the strong and intense cells, and where their arrows end. As [lon, lat]. */
+export function openingOf(cells, margins) {
+  return cells.filter(({ level }) => level !== 'moderate').flatMap((cell) => [
+    [cell.lon, cell.lat], ...(isMoving(cell) ? [reach(cell, margins).at(-1).point] : []),
+  ])
 }
 
 const seenAt = (cell, utc) => cell.track.find(([time]) => time === utc)

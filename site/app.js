@@ -1,6 +1,6 @@
 import { AttributionControl, Map, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
 import { forecastOf, isFresh, reportOf, skyOf, turnOf, windOf } from './airports.js'
-import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, flashCount, flashesOf, isMoving, isQuiet, LEVELS, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
+import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, flashCount, flashesOf, isMoving, isQuiet, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
 import { mapStyle, THEMES, unlisted } from './mapstyle.js'
 
 const DATA = 'data/'
@@ -13,6 +13,8 @@ const TOUCH_PX = 22
 const FAR_TOUCH_PX = 11 // of an airport, when the whole country is on screen and it would take the taps of its storm
 const NEAR_ZOOM = 5.5
 const STORM_ZOOM = 6.5 // closer than this, only a piece of a large storm fits
+const COUNTRY = [[-72, -40], [-54, -22]]
+const SMALL_PX = 480 // the shorter side of the map of a phone, upright or not: with the whole country in view its arrows are too short
 const THEME_KEY = 'yunque-map'
 const HINT_KEY = 'yunque-hint'
 
@@ -28,6 +30,8 @@ let airport = null // code of the airport on the card; its cell stays chosen
 let hovered = null // what is under the mouse, as `touched` gives it
 let marks = [] // the points on the map that can be touched
 let popup = null
+let towns = null
+let moved = false // the map is where the person left it, and only they move it
 let timer = null
 let loading = null // the playback that waits for its images
 let growing = 0
@@ -153,7 +157,8 @@ function icon(name) {
   return svg
 }
 
-const place = (cell) => `${Math.abs(cell.lat).toFixed(1)}° S, ${Math.abs(cell.lon).toFixed(1)}° O`.replaceAll('.', ',')
+/** By the nearest town, or by its coordinates while the list of towns is not here. */
+const place = ({ lat, lon }) => placeOf(towns, lat, lon) ?? `a ${Math.abs(lat).toFixed(1)}° S, ${Math.abs(lon).toFixed(1)}° O`.replaceAll('.', ',')
 
 /** Marks the chosen cell, its zone, its times and the route up to the image on screen. */
 function paintChosen() {
@@ -230,7 +235,7 @@ function airportText(a) {
 
 function originals(a) {
   const details = element('details')
-  details.append(element('summary', 'Textos originales'), ...[a.raw, a.taf?.raw].filter(Boolean).map((raw) => element('code', raw)))
+  details.append(element('summary', 'Textos originales (hora UTC)'), ...[a.raw, a.taf?.raw].filter(Boolean).map((raw) => element('code', raw)))
   details.firstChild.append(icon('caret'))
   return details
 }
@@ -248,7 +253,7 @@ function drawCard() {
   if ($('card').hidden) return
   const [title, ...lines] = cell ? describe(cell, expired) : []
   $('card-title').textContent = port ? `${port.name} (${port.code})` : title
-  const text = port ? airportText(port) : short ? [] : [flashesOf(cell, expired), ...lines].map((line) => element('p', line))
+  const text = port ? airportText(port) : short ? [] : [`Su tope ${expired ? 'estaba' : 'está'} ${place(cell)}`, flashesOf(cell, expired), ...lines].map((line) => element('p', line))
   // Announced only when it changes, not with every image of the playback.
   if ($('card-text').textContent !== text.map((part) => part.textContent).join('')) $('card-text').replaceChildren(...text)
   $('card-more').replaceChildren(...(port ? [originals(port)] : short ? [] : [...airportsOf(cell), cellTable(cell)]))
@@ -275,13 +280,30 @@ function closeCard() {
 }
 
 /** Moves the map to some places, in the part of it that the card leaves free. */
-function goTo(points, maxZoom) {
+function goTo(points, maxZoom, options = {}) {
   if (!ready) return
   const { offsetWidth: width, offsetHeight: height, offsetLeft: left } = $('card')
   const beside = width < map.getContainer().clientWidth / 2
   const padding = { top: 76, right: 64, bottom: beside ? 40 : height + 32, left: beside ? left + width + 32 : 32 }
   const [lons, lats] = [0, 1].map((i) => points.map((point) => point[i]))
-  map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom })
+  map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom, ...options })
+}
+
+/** A phone opens on the storms that matter most, with their arrows long enough to be read. Once, and never against the person. */
+function openOnStorms() {
+  if (moved || selected || !ready || !data) return
+  moved = true
+  const { clientWidth, clientHeight } = map.getContainer()
+  if (Math.min(clientWidth, clientHeight) >= SMALL_PX || ageOf(data.image_utc, Date.now()).expired) return
+  const points = openingOf(data.cells, data.margins_km)
+  if (points.length) goTo(points, STORM_ZOOM, { animate: false })
+}
+
+function showCountry() {
+  selected = airport = null
+  drawCard()
+  paintChosen()
+  map.fitBounds(COUNTRY, { padding: 10 })
 }
 
 const goToCell = (cell) => goTo([
@@ -333,13 +355,21 @@ function listItem(cell) {
 
 function drawList() {
   const items = strongestFirst(data.cells).map(listItem)
+  const quiet = data.cells.filter((cell) => isQuiet(cell.flashes)).length
+  $('quiet').hidden = !quiet
+  $('quiet').textContent = `${items.length} en total, ${quiet} sin rayos detectados.`
   $('list').replaceChildren(...(items.length ? items : [element('li', 'No hay celdas de tormenta en la última imagen.')]))
   $('outside').hidden = !data.flashes_outside
   $('outside').textContent = `Además, ${flashCount(data.flashes_outside)} en 10 min a más de 20 km de todas las celdas.`
   // Here too, so that the airports without a recent report can be reached without a mouse.
   const airports = (data.airports ?? []).map((a) => airportRow(a, () => openFromList(() => openAirport(a))))
   $('airports').hidden = data.airports === undefined || data.airports?.length === 0
-  $('airports').replaceChildren(element('h3', 'Aeropuertos cerca de las celdas'), data.airports ? rows(airports) : element('p', NO_AIRPORTS))
+  if (!data.airports) return $('airports').replaceChildren(element('p', NO_AIRPORTS))
+  const details = element('details')
+  details.open = $('airports').querySelector('details')?.open ?? false
+  details.append(element('summary', `Aeropuertos cerca de las celdas (${airports.length})`), rows(airports))
+  details.firstChild.append(icon('caret'))
+  $('airports').replaceChildren(details)
 }
 
 /** The hint goes away for good the first time that a cell is opened. */
@@ -367,7 +397,7 @@ function playButtons(name, text, own = text) {
 function stop() {
   clearInterval(timer)
   timer = loading = null
-  playButtons('play', 'Ver las últimas 2 h', 'Ver su recorrido')
+  playButtons('play', 'Ver las últimas 2 h', 'Ver cómo avanzó')
   if (data) drawCard()
 }
 
@@ -418,6 +448,7 @@ async function refresh() {
     drawStatus()
     drawList()
     drawCard()
+    openOnStorms()
   } catch (error) {
     console.warn('Data unavailable', error)
     if (data) drawStatus()
@@ -509,22 +540,48 @@ function savedTheme() {
   return Object.hasOwn(THEMES, saved) ? saved : 'dark'
 }
 
-/** The base map and our list both have the larger places. */
-async function hideRepeatedNames() {
+/** Our list of towns tells where the cells are. */
+async function loadTowns() {
   try {
     const response = await fetch('cities.json')
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    map.setFilter('village', unlisted(await response.json()))
+    towns = (await response.json()).features
+    hideRepeatedNames()
+    if (!data) return
+    drawList()
+    drawCard()
   } catch (error) {
-    console.warn('List of cities unavailable', error) // the base map still has names from zoom 8 on
+    console.warn('List of cities unavailable', error) // the cells keep their coordinates, and the base map has names from zoom 8 on
   }
+}
+
+/** The base map and our list both have the larger places. */
+function hideRepeatedNames() {
+  if (ready && towns) map.setFilter('village', unlisted({ features: towns }))
+}
+
+/** Under the zoom: the way back after a storm. */
+const countryControl = {
+  onAdd() {
+    const button = element('button')
+    Object.assign(button, { type: 'button', title: 'Ver todo el país', ariaLabel: 'Ver todo el país' })
+    button.append(icon('country'))
+    button.addEventListener('click', showCountry)
+    this.box = element('div')
+    this.box.className = 'maplibregl-ctrl maplibregl-ctrl-group'
+    this.box.append(button)
+    return this.box
+  },
+  onRemove() {
+    this.box.remove()
+  },
 }
 
 function start() {
   map = new Map({
     container: 'map',
     style: mapStyle(theme),
-    bounds: [[-72, -40], [-54, -22]],
+    bounds: COUNTRY,
     fitBoundsOptions: { padding: 10 },
     minZoom: 2.5,
     maxZoom: 10, // closer than this, the 2 km pixels of the satellite are only a blur
@@ -535,6 +592,8 @@ function start() {
   })
   map.touchZoomRotate.disableRotation()
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
+  map.addControl(countryControl, 'top-right')
+  map.on('movestart', ({ originalEvent }) => { moved ||= Boolean(originalEvent) })
   // At the top so that it never covers the card of a cell.
   map.addControl(new AttributionControl({ compact: true, customAttribution: 'NOAA GOES-19' }), 'top-left')
   // The sources stay behind their button after a moment, so that they do not cover the cities.
@@ -564,6 +623,7 @@ function start() {
     setTheme(theme) // the choice may have changed while the map was loading
     if (data) drawFrame()
     drawHint()
+    openOnStorms()
     hideRepeatedNames()
   })
   listenToCells()
@@ -608,7 +668,7 @@ function hover(hit) {
     .setLngLat([a.lon, a.lat]).setDOMContent(text).addTo(map)
 }
 
-playButtons('play', 'Ver las últimas 2 h', 'Ver su recorrido')
+playButtons('play', 'Ver las últimas 2 h', 'Ver cómo avanzó')
 setTheme(savedTheme())
 for (const input of document.querySelectorAll('input[name="theme"]')) {
   input.addEventListener('change', () => {
@@ -649,4 +709,5 @@ document.addEventListener('keydown', ({ key }) => {
 })
 refresh()
 setInterval(() => document.hidden || refresh(), REFRESH_MS)
+loadTowns()
 document.addEventListener('visibilitychange', () => document.hidden || refresh())

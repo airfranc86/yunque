@@ -32,6 +32,7 @@
       <symbol id="i-close" viewBox="0 0 256 256"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z" /></symbol>
       <symbol id="i-arrow" viewBox="0 0 256 256"><path d="M208.49,120.49a12,12,0,0,1-17,0L140,69V216a12,12,0,0,1-24,0V69L64.49,120.49a12,12,0,0,1-17-17l72-72a12,12,0,0,1,17,0l72,72A12,12,0,0,1,208.49,120.49Z" /></symbol>
       <symbol id="i-caret" viewBox="0 0 256 256"><path d="M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z" /></symbol>
+      <symbol id="i-country" viewBox="0 0 256 256"><path d="M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm84,108a83.64,83.64,0,0,1-4.47,27L167,130a19.65,19.65,0,0,0-7.8-2.78l-22.82-3.08A20.14,20.14,0,0,0,117.72,132h-4.07l-2.71-5.6a19.88,19.88,0,0,0-13.8-10.84L94.46,115l4-7h14.39a20,20,0,0,0,9.66-2.49l12.25-6.76a20.57,20.57,0,0,0,3.74-2.68l26.92-24.33A20,20,0,0,0,172,56.49,84,84,0,0,1,212,128ZM140.76,45l6.2,11.1L122.75,78l-10.93,6H96.14A20.05,20.05,0,0,0,78.78,94.06l-4.49,7.85L67.68,84.28l9.91-23.42A83.91,83.91,0,0,1,140.76,45ZM44,128a83.52,83.52,0,0,1,4.4-26.77l7.74,20.65a19.89,19.89,0,0,0,14.52,12.53l19.53,4.2,3,6.1a20.11,20.11,0,0,0,13.55,10.77l-5,11.12a20,20,0,0,0,3.58,21.71l.21.22,18.16,18.7-.89,4.59A84.09,84.09,0,0,1,44,128Zm103.65,81.66a20.11,20.11,0,0,0-5-17.3l-.21-.22-17.72-18.25,11.37-25.52,19,2.56,41.43,25.48A84.2,84.2,0,0,1,147.65,209.66Z" /></symbol>
       <symbol id="i-plane" viewBox="0 0 256 256"><path d="M215.52,197.26a8,8,0,0,1-1.86,8.39l-24,24A8,8,0,0,1,184,232a7.09,7.09,0,0,1-.79,0,8,8,0,0,1-5.87-3.52l-44.07-66.12L112,183.59V208a8,8,0,0,1-2.34,5.65s-14,14.06-15.88,15.88A7.91,7.91,0,0,1,91,231.41a8,8,0,0,1-10.41-4.35l-.06-.15-14.7-36.76L29,175.42a8,8,0,0,1-2.69-13.08l16-16A8,8,0,0,1,48,144H72.4l21.27-21.27L27.56,78.65a8,8,0,0,1-1.22-12.32l24-24a8,8,0,0,1,8.39-1.86l85.94,31.25L176.2,40.19a28,28,0,0,1,39.6,39.6l-31.53,31.53Z" /></symbol>
       <symbol id="i-tap" viewBox="0 0 256 256"><path d="M228,156v36c0,13.85-1.63,26.52-4.58,35.68a12,12,0,1,1-22.84-7.36c2.14-6.65,3.42-17.24,3.42-28.32V156a8,8,0,0,0-16,0v4a12,12,0,0,1-24,0V140a8,8,0,0,0-16,0v12a12,12,0,0,1-24,0V84a8,8,0,0,0-16,0V192a12,12,0,0,1-22.18,6.34l-18.68-30-.21-.34A8,8,0,0,0,53,175.92L78.27,217.8a12,12,0,0,1-20.56,12.39l-25.31-42-.12-.2A32,32,0,0,1,84,150.83V84a32,32,0,0,1,64,0v25a32,32,0,0,1,36.78,17A32,32,0,0,1,228,156ZM56,96A12,12,0,0,0,68,84a48,48,0,0,1,96,0,12,12,0,0,0,24,0A72,72,0,0,0,44,84,12,12,0,0,0,56,96Z" /></symbol>
     </svg>
@@ -55,7 +56,7 @@
       <p class="by"><span>Hacia dónde va cada tormenta, </span>por Fran Aucar</p>
 
       <figure id="legend">
-        <figcaption>Celdas según la temperatura del tope de la nube</figcaption>
+        <figcaption>Celdas de tormenta según el frío de la nube</figcaption>
         <ul class="counts">
           <li id="moderate">moderadas</li>
           <li id="strong">fuertes</li>
@@ -112,6 +113,7 @@
           <summary>Lista de celdas<svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
           <div class="sheet panel">
             <h2>Celdas en la última imagen</h2>
+            <p id="quiet" class="credits" hidden></p>
             <ul id="list" class="rows"><li>Todavía no hay datos.</li></ul>
             <p id="outside" class="credits" hidden></p>
             <div id="airports" hidden></div>
@@ -121,27 +123,38 @@
           <summary>Cómo leer el mapa<svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
           <div class="sheet panel">
             <h2>Cómo leer el mapa</h2>
-            <p>El color es la temperatura del tope de la nube. Cuanto más frío, más alto. En gris, nubes menos frías.</p>
+            <p>Cada celda es una zona de nube muy fría. Cuanto más frío el tope, más alta la nube: el color va del naranja al blanco. En gris, nubes menos frías.</p>
             <dl>
-              <dt>Celda</dt>
-              <dd>Moderada si el tope tiene −52 °C o menos, fuerte desde −60 °C e intensa desde −70 °C.</dd>
               <dt>Punto</dt>
-              <dd>El tope más alto y frío de la celda. Una tormenta grande puede tener varios: el punto sigue al mismo mientras sea de los más fríos, y salta si otro lo supera.</dd>
+              <dd>El tope más alto y frío de la celda. No es el lugar de la lluvia, que puede caer a un costado.</dd>
               <dt>Flecha</dt>
-              <dd>Recorrido estimado en 60 minutos si la celda sigue como venía. Aparece desde la tercera imagen de la celda, unos 20 minutos después de detectarla. Sin flecha, la celda es nueva o casi no se mueve.</dd>
+              <dd>Hacia dónde iría en 60 minutos si la celda sigue como venía. Sin flecha, la celda es nueva o casi no se mueve.</dd>
               <dt>Círculos</dt>
-              <dd>Dónde estaría ese tope a los 30 y a los 60 minutos de la imagen. En la tormenta de prueba, 8 de cada 10 topes que se pudieron seguir cayeron dentro. La celda ocupa más que el círculo.</dd>
-              <dt>Recorrido</dt>
-              <dd>Al tocar una celda, o su fila en la lista, la línea de puntos muestra por dónde pasó su tope en las últimas 2 horas, con un punto por imagen.</dd>
+              <dd>Dónde estaría ese tope a los 30 y a los 60 minutos de la imagen. En una noche de prueba, 8 de cada 10 topes que se pudieron seguir cayeron dentro, pero a los 60 minutos cerca de la mitad ya no se pudo seguir. La celda ocupa más que el círculo.</dd>
               <dt>Rayos</dt>
-              <dd>Los que vio el satélite en los 10 minutos previos a la imagen, sumados a la celda más cercana hasta 20 km. Incluye los que no tocan tierra, porque el satélite no los distingue. En aumento o en baja es la comparación con los 10 minutos anteriores. Las celdas sin rayos detectados se ven atenuadas.</dd>
-              <dt>Aeropuertos</dt>
-              <dd>El avión marca los que están debajo de una celda o a 30 km o menos de su borde. Al tocarlo se lee su último reporte (METAR), que es lo observado, y su pronóstico (TAF), que es lo esperado. La ficha de una celda solo muestra los reportes a 15 minutos o menos de la imagen. Un giro del viento puede tener otras causas, como un frente frío.</dd>
-              <dt>Relieve</dt>
-              <dd>En el mapa claro, el terreno va del verde de las llanuras al marrón de las sierras y la cordillera. Las sierras suelen ayudar a que se formen tormentas, pero la flecha no lo tiene en cuenta.</dd>
+              <dd>Los que vio el satélite en los 10 minutos previos a la imagen, toquen tierra o no. Las celdas sin rayos detectados se ven atenuadas.</dd>
             </dl>
+            <details>
+              <summary>Más detalles<svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
+              <dl>
+                <dt>Niveles</dt>
+                <dd>Moderada si el tope tiene −52 °C o menos, fuerte desde −60 °C e intensa desde −70 °C.</dd>
+                <dt>Cambios del punto</dt>
+                <dd>Una tormenta grande puede tener varios topes: el punto sigue al mismo mientras sea de los más fríos, y salta si otro lo supera.</dd>
+                <dt>Espera de la flecha</dt>
+                <dd>Aparece desde la tercera imagen de la celda, unos 20 minutos después de detectarla.</dd>
+                <dt>Recorrido</dt>
+                <dd>Al tocar una celda, o su fila en la lista, la línea de puntos muestra por dónde pasó su tope en las últimas 2 horas, con un punto por imagen.</dd>
+                <dt>Cuenta de los rayos</dt>
+                <dd>Se suman a la celda más cercana hasta 20 km. En aumento o en baja es la comparación con los 10 minutos anteriores.</dd>
+                <dt>Aeropuertos</dt>
+                <dd>El avión marca los que están debajo de una celda o a 30 km o menos de su borde. Al tocarlo se lee su último reporte (METAR), que es lo observado, y su pronóstico (TAF), que es lo esperado. La ficha de una celda solo muestra los reportes a 15 minutos o menos de la imagen. Un giro del viento puede tener otras causas, como un frente frío.</dd>
+                <dt>Relieve</dt>
+                <dd>En el mapa claro, el terreno va del verde de las llanuras al marrón de las sierras y la cordillera. Las sierras suelen ayudar a que se formen tormentas, pero la flecha no lo tiene en cuenta.</dd>
+              </dl>
+            </details>
             <h3>Límites</h3>
-            <p>El punto marca el tope de la nube, no el lugar de la lluvia, que puede caer a un costado. Una nube alta y fría sin tormenta puede contar como celda. El satélite no ve todos los rayos, y los rayos no dicen cuánto llueve ni si hay granizo. El tope puede verse corrido entre 10 y 17 km de su lugar real. Las celdas también nacen, se unen y se deshacen, y eso no se anticipa. El mapa se acerca hasta donde alcanza el detalle del satélite, unos 2 km.</p>
+            <p>Una nube alta y fría sin tormenta puede contar como celda. El satélite no ve todos los rayos, y los rayos no dicen cuánto llueve ni si hay granizo. El tope puede verse corrido entre 10 y 17 km de su lugar real. Las celdas también nacen, se unen y se deshacen, y eso no se anticipa. El mapa se acerca hasta donde alcanza el detalle del satélite, unos 2 km.</p>
             <p class="credits">Imágenes y rayos: NOAA GOES-19 (banda 13 y GLM), cada 10 minutos. Aeropuertos: METAR y TAF de aviationweather.gov (NOAA). Análisis: Fran Aucar. Este sitio no pertenece a NOAA ni al SMN.</p>
           </div>
         </details>

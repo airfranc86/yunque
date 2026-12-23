@@ -211,6 +211,7 @@ nav { display: flex; gap: 0.5rem; }
   max-height: min(34rem, 62dvh); overflow: auto; overscroll-behavior: contain; padding: 1rem 1.1rem 1.1rem;
 }
 .sheet > * + * { margin-top: 0.7rem; }
+.sheet details > summary + * { margin-top: 0.7rem; }
 .sheet h3 { margin-top: 1.4rem; }
 .sheet h3 + p { margin-top: 0.25rem; }
 .sheet dt { font-weight: 700; }
@@ -225,6 +226,7 @@ nav { display: flex; gap: 0.5rem; }
 .maplibregl-ctrl-group:not(:empty) { box-shadow: none; }
 .maplibregl-ctrl-group button { --face: var(--panel); width: 44px; height: 44px; border: 0; border-radius: 0; background: var(--face); }
 .maplibregl-ctrl-group button:focus-visible { outline-offset: -3px; box-shadow: none; }
+.maplibregl-ctrl-group svg { display: block; width: 1.1rem; height: 1.1rem; margin: auto; }
 .maplibregl-ctrl-group button + button { border-top: 1px solid var(--line); }
 .maplibregl-ctrl button .maplibregl-ctrl-icon, .maplibregl-ctrl-attrib-button { filter: invert(var(--invert)); }
 .maplibregl-ctrl.maplibregl-ctrl-attrib { max-width: calc(100vw - 84px); background-color: var(--panel); color: var(--muted); font-size: 0.75rem; }
@@ -238,7 +240,6 @@ nav { display: flex; gap: 0.5rem; }
 @media (max-width: 1180px) {
   header { grid-template: 'brand state' minmax(var(--high), auto) 'legend legend' auto / auto auto; } /* FIX: fila que crece */
   #legend { margin: 0.35rem 0 0.5rem var(--edge); }
-  #legend figcaption { display: none; }
 }
 @media (max-width: 900px) {
   footer { flex-direction: column; align-items: stretch; gap: 0.25rem; }
@@ -252,8 +253,8 @@ nav { display: flex; gap: 0.5rem; }
   .by span { display: none; }
   .state { display: contents; }
   #status { grid-area: state; max-width: 8.5rem; font-size: 0.75rem; line-height: 1.25; text-align: right; }
-  #status b { display: block; margin: 0; }
-  #status span { display: none; }
+  #status :is(b, span) { display: block; margin: 0; }
+  #status b { line-height: 1.5rem; }
   .trial { grid-area: trial; margin: 0 0 0.4rem var(--edge); font-size: 0.75rem; }
   .player { flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
   .track { order: 3; flex-basis: 100%; }
@@ -267,7 +268,8 @@ nav { display: flex; gap: 0.5rem; }
 @media (max-width: 380px) {
   header { --high: 3.125rem; } /* la marca pasa de 232 a 194 px de ancho */
   .by { padding-left: 3.8rem; } /* sigue alineado bajo el nombre (x = 78 del viewBox a 50 px de alto) */
-  #status b { font-size: 1.25rem; line-height: 1.5rem; }
+  .counts b, #status b { font-size: 1.25rem; line-height: 1.5rem; }
+  .counts b { margin-right: 0.2rem; }
   .player { gap: 0 0.5rem; }
   #play { min-width: 0; padding: 0 0.75rem; }
   #time { white-space: normal; text-align: right; line-height: 1.2; } /* hora arriba, "la última" abajo */
@@ -278,7 +280,7 @@ nav { display: flex; gap: 0.5rem; }
 @media (max-height: 480px) {
   header { --high: 2.75rem; grid-template: 'brand legend state' var(--high) / auto auto auto; }
   h1 { min-width: 0; }
-  .by, .ramp, #legend .limits, #status span { display: none; }
+  .by, .ramp, #legend :is(figcaption, .limits), #status span { display: none; }
   #legend { margin: 0; }
   .state { display: block; max-width: none; white-space: nowrap; }
   #status { max-width: none; line-height: 1.25; text-align: left; }
