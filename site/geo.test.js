@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, destination, direction, flashesOf, heightOf, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
+import { ageOf, before, byLevel, cellAt, circle, clock, countByLevel, degrees, describe, destination, direction, factsOf, flashesOf, heightOf, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
 
 const cell = {
   id: 'c0001', level: 'intense', lat: -31, lon: -64, area_km2: 5000, top_c: -72.4,
@@ -100,10 +100,10 @@ test('while the arrow grows, its length and its margin grow together', () => {
   assert.deepEqual(hour.point, destination(-31, -64, 90, 22.5))
 })
 
-test('the list starts with the most intense cells and keeps the order by size', () => {
+test('the list groups the cells by level, the most intense first, and keeps the order by size', () => {
   const cells = [['a', 'strong'], ['b', 'intense'], ['c', 'moderate'], ['d', 'intense']].map(([id, level]) => ({ id, level }))
-  assert.deepEqual(strongestFirst(cells).map((c) => c.id), ['b', 'd', 'a', 'c'])
-  assert.equal(cells[0].id, 'a')
+  assert.deepEqual(byLevel(cells).map(([level, some]) => [level, some.map((c) => c.id)]), [['intense', ['b', 'd']], ['strong', ['a']], ['moderate', ['c']]])
+  assert.deepEqual(byLevel(cells.slice(0, 1)).map(([level]) => level), ['strong'])
 })
 
 test('after an hour the estimated positions are already in the past', () => {
@@ -214,4 +214,24 @@ test('how high the cloud reaches, to half a kilometre', () => {
   assert.equal(heightOf({ height_km: 16.3 }, true), 'La nube llegaba a unos 16,5 km de altura')
   assert.equal(heightOf({ height_km: null }), null)
   assert.equal(heightOf({}), null) // data of an earlier version
+})
+
+test('each fact of a card tells where it comes from', () => {
+  const storm = { ...cell, level: 'intense', speed_kmh: 49, bearing_deg: 90, trend: 'warming', flashes: 12, flash_trend: 'steady', height_km: 16.8 }
+  const facts = factsOf(storm)
+  assert.deepEqual(facts.map(({ icon }) => icon), ['arrow', 'bolt', 'height', 'down'])
+  assert.deepEqual(facts.map(({ text }) => text), [
+    'Va al este a 49 km/h', 'Tormenta eléctrica: 12 rayos en 10 min, estable', 'La nube llega a unos 17 km de altura', 'Puede estar debilitándose: la nube pierde altura',
+  ])
+  assert.equal(facts[0].turn, 90)
+  for (const { source } of facts) assert.match(source, /NOAA/)
+})
+
+test('a card says nothing about what it does not know', () => {
+  const fresh = factsOf({ ...cell, speed_kmh: null, bearing_deg: null, trend: null, flashes: null, height_km: null })
+  assert.deepEqual(fresh.map(({ icon, text, source }) => [icon, text, Boolean(source)]), [
+    ['dot', 'Recién detectada: todavía sin rumbo', true], ['bolt', 'Sin datos de rayos', false],
+  ])
+  const old = factsOf({ ...cell, speed_kmh: 49, bearing_deg: 90, trend: 'cooling', flashes: 0, height_km: 12 }, true)
+  assert.deepEqual(old.map(({ text }) => text), ['Iba al este a 49 km/h', 'Sin rayos detectados', 'La nube llegaba a unos 12 km de altura'])
 })

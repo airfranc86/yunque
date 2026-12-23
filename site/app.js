@@ -1,6 +1,6 @@
 import { AttributionControl, Map, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
 import { forecastOf, isFresh, reportOf, skyOf, turnOf, viewOf, windOf } from './airports.js'
-import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, flashCount, flashesOf, heightOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
+import { ageOf, before, byLevel, capital, cellAt, circle, clock, countByLevel, degrees, describe, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
 import { mapStyle, THEMES, unlisted } from './mapstyle.js'
 
 const DATA = 'data/'
@@ -197,7 +197,7 @@ function row({ sign, title, aside, lines, open }) {
   const words = element('span')
   const head = element('span')
   head.append(bold(title), element('small', aside))
-  words.append(head, ...lines.filter(Boolean).map((line) => element('span', line)))
+  words.append(head, ...lines.filter(Boolean).map((line) => (typeof line === 'string' ? element('span', line) : line)))
   button.append(sign, words, icon('caret'))
   button.addEventListener('click', open)
   const item = element('li')
@@ -206,11 +206,32 @@ function row({ sign, title, aside, lines, open }) {
 }
 
 const airportRow = (a, open) => row({
-  sign: icon(isLow(a) ? 'fog' : 'plane'), title: a.name, aside: clock(a.utc),
+  sign: icon(isLow(a) ? 'fog' : 'plane'), title: a.name, aside: `METAR ${clock(a.utc)}`,
   lines: [viewOf(a.view), hasWeather(a) && skyOf(a.sky), windOf(a.wind), turnOf(a.turn)],
   open,
 })
 const hasWeather = ({ sky }) => Boolean(sky && (sky.storm || sky.rain || sky.hail))
+
+/** One fact: its icon on a tile, what it says and, under it, where it comes from. */
+function fact({ icon: name, tone, turn, text, source }) {
+  const item = element('li')
+  const sign = icon(name)
+  if (turn !== undefined) sign.style.rotate = `${turn}deg`
+  const tile = element('span')
+  tile.className = `tile ${tone}`
+  tile.append(sign)
+  const words = element('span', text)
+  if (source) words.append(element('small', source))
+  item.append(tile, words)
+  return item
+}
+
+function facts(items) {
+  const list = element('ul')
+  list.className = 'facts'
+  list.append(...items.map(fact))
+  return list
+}
 
 function rows(items) {
   const list = element('ul')
@@ -246,10 +267,17 @@ function cellTable(cell) {
 function airportText(a) {
   const forecast = element('ul')
   forecast.append(...forecastOf(a.taf, Date.now()).map((line) => element('li', line)))
-  const report = element('p', reportOf(a, Date.now()))
-  report.className = 'credits'
-  const lines = [viewOf(a.view), skyOf(a.sky), windOf(a.wind), turnOf(a.turn)].filter(Boolean).map((line) => element('p', line))
-  return [report, ...lines, element('h3', 'Pronóstico del aeropuerto'), forecast]
+  const from = (text) => Object.assign(element('p', text), { className: 'credits' })
+  const lines = [
+    { icon: 'fog', tone: 'fog', text: viewOf(a.view) },
+    { icon: a.sky?.storm ? 'bolt' : 'rain', tone: a.sky?.storm ? 'flash' : 'plain', text: skyOf(a.sky) },
+    { icon: 'wind', tone: 'plain', text: windOf(a.wind) },
+    { icon: 'turn', tone: 'plain', text: turnOf(a.turn) },
+  ].filter(({ text }) => text)
+  return [
+    from(`${reportOf(a, Date.now())}. METAR de aviationweather.gov (NOAA)`), facts(lines),
+    element('h3', 'Pronóstico del aeropuerto'), forecast, from('TAF de aviationweather.gov (NOAA)'),
+  ]
 }
 
 function originals(a) {
@@ -271,13 +299,14 @@ function drawCard() {
   $('card').hidden = !cell && !port && !gone
   drawHint()
   if ($('card').hidden) return
-  const [title, ...lines] = cell ? describe(cell, expired) : []
+  const title = cell && describe(cell, expired)[0]
+  if (cell && !port) $('card').dataset.level = cell.level
+  else delete $('card').dataset.level
   // Where it is now goes in the title; while an earlier image is on screen it was somewhere else.
   $('card-title').textContent = port ? `${port.name} (${port.code})` : gone || (short ? title : `${title} ${expired ? 'que estaba ' : ''}${place(cell)}`.replace(/(\d) km/, '$1\u00a0km'))
-  const [movement, ...rest] = lines
-  const text = port ? airportText(port) : gone ? [element('p', LOST)] : short ? [] : [movement, flashesOf(cell, expired), heightOf(cell, expired), ...rest].filter(Boolean).map((line) => element('p', line))
+  const text = port ? airportText(port) : gone ? [element('p', LOST)] : short ? [] : [facts(factsOf(cell, expired))]
   // Announced only when it changes, not with every image of the playback.
-  if ($('card-text').textContent !== text.map((part) => part.textContent).join('')) $('card-text').replaceChildren(...text)
+  if ($('card-text').innerHTML !== text.map((part) => part.outerHTML).join('')) $('card-text').replaceChildren(...text)
   $('card-more').replaceChildren(...(port ? [originals(port)] : short || gone ? [] : [...airportsOf(cell), cellTable(cell)]))
   $('card-full').hidden = !$('card-more').childElementCount
   // The card of an airport has nothing to unfold but its original texts; the next card of a cell starts as usual.
@@ -291,6 +320,21 @@ function drawCard() {
   $('card-back').hidden = !port || !cell
   // The button that was just used may be gone.
   if (hadFocus && !($('card').contains(document.activeElement) && document.activeElement.offsetParent)) $('card').focus()
+}
+
+/** An arrow at the foot of a panel or of the card, until its end comes into view. Only for the eyes: the words are all there. */
+function pointToMore(box) {
+  const more = element('div')
+  more.className = 'more'
+  more.ariaHidden = 'true'
+  const button = Object.assign(element('button', 'Hay más abajo'), { type: 'button', tabIndex: -1 })
+  button.append(icon('arrow'))
+  button.addEventListener('click', () => box.scrollBy({ top: box.clientHeight * 0.75, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }))
+  more.append(button)
+  const end = element('span')
+  end.className = 'end'
+  box.append(more, end)
+  new IntersectionObserver(([{ isIntersecting }]) => more.classList.toggle('on', !isIntersecting), { root: box, rootMargin: '0px 0px 24px' }).observe(end)
 }
 
 /** The credits of the map go back behind their button. */
@@ -392,33 +436,41 @@ function openFromList(open) {
 }
 
 function listItem(cell) {
-  const [title, movement] = describe(cell, expired)
+  const [, movement] = describe(cell, expired)
+  const flashes = element('span', flashesOf(cell, expired))
+  flashes.className = 'flashes'
+  if (cell.flashes) flashes.prepend(icon('bolt'))
   const points = isMoving(cell) && !expired
   const sign = points ? icon('arrow') : element('span')
   if (points) sign.style.rotate = `${cell.bearing_deg}deg`
-  return row({ sign, title, aside: place(cell), lines: [movement, flashesOf(cell, expired)], open: () => openFromList(() => openCell(cell)) })
+  return row({ sign, title: capital(place(cell)), aside: '', lines: [movement, flashes], open: () => openFromList(() => openCell(cell)) })
 }
 
 function drawList() {
-  const items = strongestFirst(data.cells).map(listItem)
+  const groups = byLevel(data.cells).flatMap(([level, cells]) => {
+    const many = cells.length === 1 ? '' : 's'
+    const title = element('h3', `Celda${many} ${LEVELS[level]}${many} (${cells.length})`)
+    title.dataset.level = level
+    return [title, rows(cells.map(listItem))]
+  })
   const quiet = data.cells.filter((cell) => isQuiet(cell.flashes)).length
   $('quiet').hidden = !quiet
-  $('quiet').textContent = `${items.length} en total, ${quiet} sin rayos detectados.`
-  $('list').replaceChildren(...(items.length ? items : [element('li', 'No hay celdas de tormenta en la última imagen.')]))
+  $('quiet').textContent = `${data.cells.length} en total, ${quiet} sin rayos detectados.`
+  $('list').replaceChildren(...(groups.length ? groups : [element('p', 'No hay celdas de tormenta en la última imagen.')]))
   $('outside').hidden = !data.flashes_outside
   $('outside').textContent = `Además, ${flashCount(data.flashes_outside)} en 10 min a más de 20 km de todas las celdas.`
   // Here too, so that the airports without a recent report can be reached without a mouse.
   $('airports').hidden = data.airports === undefined || data.airports?.length === 0
   if (!data.airports) return $('airports').replaceChildren(element('p', NO_AIRPORTS))
   const near = new Set(data.cells.flatMap((cell) => cell.airports ?? []))
-  const groups = { 'Niebla o poca visibilidad': isLow, 'Aeropuertos cerca de las celdas': (a) => near.has(a.code) }
-  const drawn = Object.entries(groups).map(([title, belongs]) => {
+  const drawn = [['Niebla o poca visibilidad', 'fog', isLow], ['Aeropuertos cerca de las celdas', 'plane', (a) => near.has(a.code)]].map(([title, sign, belongs]) => {
     const some = data.airports.filter(belongs)
     const details = element('details')
     details.dataset.title = title
     details.hidden = !some.length
     details.open = $('airports').querySelector(`[data-title="${title}"]`)?.open ?? false
     details.append(element('summary', `${title} (${some.length})`), rows(some.map((a) => airportRow(a, () => openFromList(() => openAirport(a))))))
+    details.firstChild.prepend(icon(sign))
     details.firstChild.append(icon('caret'))
     return details
   })
@@ -798,6 +850,7 @@ document.addEventListener('keydown', ({ key }) => {
   open.open = false
   open.querySelector('summary').focus()
 })
+document.querySelectorAll('.sheet, #card .body').forEach(pointToMore)
 refresh()
 setInterval(() => {
   if (document.hidden) return

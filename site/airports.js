@@ -1,6 +1,6 @@
 /** What the page says about an airport: its report (METAR) and its forecast (TAF). No DOM here. */
 
-import { ageOf, clock, direction } from './geo.js'
+import { ageOf, capital, clock, direction } from './geo.js'
 
 const FRESH_MS = 15 * 60000
 const STORMS = { here: 'tormenta en el aeropuerto', near: 'tormenta cerca del aeropuerto' }
@@ -9,7 +9,6 @@ const VIEWS = { fog: 'Niebla', patches: 'Bancos de niebla', mist: 'Neblina', haz
 const LIST = new Intl.ListFormat('es')
 const NUMBER = new Intl.NumberFormat('es-AR')
 
-const capital = (text) => text[0].toUpperCase() + text.slice(1)
 const between = ({ from_utc: from, to_utc: to }) => `entre las ${clock(from)} y las ${clock(to)}`
 
 /** Storm, rain and hail in lower case, or an empty text. */

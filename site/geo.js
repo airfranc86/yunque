@@ -17,6 +17,7 @@ const TRENDS = {
   warming: 'Puede estar debilitándose: la nube pierde altura',
   steady: 'Por ahora se mantiene igual de alta',
 }
+const TREND_ICONS = { cooling: 'up', warming: 'down', steady: 'steady' }
 const FLASH_TRENDS = { rising: ', en aumento', steady: ', estable', falling: ', en baja' }
 const NUMBER = new Intl.NumberFormat('es-AR')
 const DIRECTIONS = ['norte', 'noreste', 'este', 'sureste', 'sur', 'suroeste', 'oeste', 'noroeste']
@@ -46,6 +47,8 @@ export function circle(lat, lon, km, steps = 48) {
   const ring = Array.from({ length: steps }, (_, i) => destination(lat, lon, (i * 360) / steps, km))
   return [...ring, ring[0]]
 }
+
+export const capital = (text) => text[0].toUpperCase() + text.slice(1)
 
 export function direction(bearing) {
   return DIRECTIONS[Math.round(bearing / 45) % 8]
@@ -87,6 +90,19 @@ export function heightOf({ height_km: km }, expired = false) {
   return km == null ? null : `La nube ${expired ? 'llegaba' : 'llega'} a unos ${NUMBER.format(Math.round(km * 2) / 2)} km de altura`
 }
 
+/** What the card says about a cell, each fact with its icon and where it comes from. */
+export function factsOf(cell, expired = false) {
+  const [, movement, trend] = describe(cell, expired)
+  const height = heightOf(cell, expired)
+  const course = isMoving(cell) ? { icon: 'arrow', turn: cell.bearing_deg } : { icon: 'dot' }
+  return [
+    { ...course, tone: 'move', text: movement, source: 'Cálculo de Yunque con el satélite GOES-19 (NOAA)' },
+    { icon: 'bolt', tone: 'flash', text: flashesOf(cell, expired), source: cell.flashes == null ? null : 'Sensor de rayos GLM del satélite GOES-19 (NOAA)' },
+    height && { icon: 'height', tone: 'level', text: height, source: 'Estimación de NOAA por la temperatura de la nube (ACHA)' },
+    trend && { icon: TREND_ICONS[cell.trend], tone: 'level', text: trend, source: 'Temperatura de la nube en 30 min, GOES-19 (NOAA)' },
+  ].filter(Boolean)
+}
+
 function duration(minutes) {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
@@ -115,9 +131,9 @@ export function reach(cell, margins, part = 1) {
   }))
 }
 
-export function strongestFirst(cells) {
-  const order = Object.keys(LEVELS)
-  return cells.toSorted((a, b) => order.indexOf(a.level) - order.indexOf(b.level))
+/** The levels that have cells, the most intense first. */
+export function byLevel(cells) {
+  return Object.keys(LEVELS).map((level) => [level, cells.filter((cell) => cell.level === level)]).filter(([, some]) => some.length)
 }
 
 /** Argentine time of an image, or of some minutes later. */
