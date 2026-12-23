@@ -361,6 +361,7 @@ main:has(#card:not([hidden]) #card-play:not([hidden])) + footer #play { --face: 
 /* The line of time: a notch for each image and, under it, the hours of both ends, or that of the past image on screen. */
 .track { --steps: 1; --done: 100%; --knob: 18px; position: relative; flex: 1; min-width: 0; height: 2.5rem; color: var(--muted); font-size: 0.75rem; line-height: 1rem; font-variant-numeric: tabular-nums; }
 .track b { color: var(--ink); }
+.ends, #time { pointer-events: none; }
 .ends { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; }
 #time { position: absolute; bottom: 0; left: var(--done); translate: calc(-1 * var(--done)); visibility: hidden; white-space: nowrap; }
 .past #time { visibility: visible; }
