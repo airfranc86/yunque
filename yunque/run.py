@@ -15,11 +15,12 @@ from pathlib import Path
 
 import numpy as np
 
-from yunque import cells, glm, goes, render, tracks
+from yunque import cells, glm, goes, metar, render, tracks
 
 log = logging.getLogger("yunque")
 
 FRAMES = 12
+KEEP_TURNS = 5000  # about 1 MB; the page never reads this file
 LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publishes late
 
 # 80th percentile of the error measured by scripts/backtest.py (see README): 32.6 and 52.6 km.
@@ -59,12 +60,38 @@ def _flashes(end: datetime, read: Callable[[datetime], np.ndarray]) -> np.ndarra
         return None
 
 
+def _turns(path: Path, airports: list[dict], state: tracks.State) -> list[dict]:
+    """The wind turns seen so far and how each cell was moving. Kept to be studied: no arrow uses them."""
+    try:
+        kept = list(json.loads(path.read_text("utf-8"))) if path.exists() else []
+        known = {(t["airport"], t["cell"], t["to_utc"]) for t in kept}
+    except (ValueError, KeyError, TypeError) as error:
+        log.warning("the kept wind turns are damaged, starting again: %s", error)
+        kept, known = [], set()
+    turns = {a["code"]: a["turn"] for a in airports if a["turn"]}
+    new = [
+        {
+            "airport": code,
+            "cell": t.id,
+            **turns[code],
+            "bearing_deg": t.bearing_deg,
+            "speed_kmh": t.speed_kmh,
+            "image_utc": tracks.iso(state.utc),
+        }
+        for t in state.tracks
+        for code in t.cell.airports
+        if code in turns and (code, t.id, turns[code]["to_utc"]) not in known
+    ]
+    return [*kept, *new][-KEEP_TURNS:]
+
+
 def run(
     out: Path,
     now: datetime,
     list_keys: Callable[[datetime, datetime], list[str]] = goes.keys_since,
     download: Callable[[str], goes.Image] = goes.download,
     flashes: Callable[[datetime], np.ndarray] = glm.flashes,
+    airports: Callable[[datetime], list[dict] | None] = metar.airports,
 ) -> int:
     """Processes every image that is not published yet. Returns how many were added."""
     data_dir = out / "data"
@@ -78,6 +105,8 @@ def run(
         log.info("no new image since %s", state.utc)
         return 0
 
+    reports = airports(now)
+    places = {a["code"]: (a["lat"], a["lon"]) for a in reports or ()}
     drawn: dict[str, bytes] = {}
     outside = None  # flashes far from every cell in the latest image
     for key in new:
@@ -87,7 +116,7 @@ def run(
             log.warning("skipping one image: %s", error)
             continue
         seen = _flashes(image.utc, flashes)
-        found = cells.detect(image, seen)
+        found = cells.detect(image, seen, places)
         outside = None if seen is None else len(seen) - sum(c.flashes or 0 for c in found)
         state = tracks.update(state, found, image.utc)
         url = f"frames/{image.utc:%Y%m%dT%H%MZ}.webp"
@@ -103,15 +132,19 @@ def run(
     (data_dir / "frames").mkdir(parents=True, exist_ok=True)
     for url in keep & drawn.keys():
         (data_dir / url).write_bytes(drawn[url])
+    near = {code for t in state.tracks for code in t.cell.airports}
     payload = {
         "generated_utc": tracks.iso(now),
         "bounds": {"west": goes.WEST, "south": goes.SOUTH, "east": goes.EAST, "north": goes.NORTH},
         "frames": frames,
         "margins_km": MARGINS_KM,
         "flashes_outside": outside,
+        "airports": None if reports is None else [a for a in reports if a["code"] in near],
         **tracks.to_json(state),
     }
     json_path.write_text(json.dumps(payload, separators=(",", ":")), "utf-8", newline="\n")
+    turns = _turns(data_dir / "turns.json", reports or [], state)
+    (data_dir / "turns.json").write_text(json.dumps(turns, separators=(",", ":")), "utf-8", newline="\n")
     for path in (data_dir / "frames").iterdir():
         if f"frames/{path.name}" not in keep:
             path.unlink()
@@ -134,6 +167,10 @@ def restore(site_url: str, out: Path) -> None:
     for url, content in pictures.items():
         (out / "data" / url).write_bytes(content)
     (out / "data" / "cells.json").write_bytes(raw)
+    try:
+        (out / "data" / "turns.json").write_bytes(goes.fetch(f"{base}/turns.json", tries=2))
+    except goes.SatelliteError as error:
+        log.warning("no wind turns to continue from: %s", error)
 
 
 def main() -> int:

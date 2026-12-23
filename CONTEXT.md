@@ -26,3 +26,15 @@ _Avoid_: Lightning jump, alert
 
 **Flashes outside the cells** (rayos fuera de las celdas):
 Flashes more than 20 km away from every cell. They can belong to storms that are just being born.
+
+**Airport report** (METAR):
+What an airport observed at a given time: wind, storm, rain, hail. It tells what already happened, once an hour or when the weather changes suddenly.
+_Avoid_: Forecast
+
+**Airport forecast** (TAF):
+What is expected at an airport in the next hours. It is not an observation.
+_Avoid_: Report
+
+**Near a cell** (cerca de una celda):
+Up to 30 km from the edge of a cell, or under it.
+_Avoid_: Near its top, near its centre

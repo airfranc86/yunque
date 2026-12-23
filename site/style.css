@@ -69,15 +69,36 @@ h3 { font-size: 0.9375rem; }
 svg { fill: currentColor; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--surface); }
 
-button, footer summary {
+/* One family of buttons. All: 44 px, the same corner, a step lighter under the mouse and one more when pressed.
+   `.primary` plays images, `.bare` has only an icon, and those that open something end in a caret. */
+button, :is(footer, #card) summary, #theme label {
+  --face: var(--raised);
   min-height: 44px; border: 1px solid var(--line); border-radius: var(--control);
-  background: var(--raised); color: var(--ink); font: inherit; cursor: pointer;
+  background: var(--face); color: var(--ink); font: inherit; cursor: pointer;
   -webkit-tap-highlight-color: transparent; /* FIX: sin destello gris al tocar */
-  transition: background-color 0.15s ease-out;
+  transition: background-color 0.15s ease-out, transform 0.15s ease-out;
 }
-button:hover:enabled, footer summary:hover { background: color-mix(in srgb, var(--raised), var(--ink) 10%); }
-button:active:enabled, footer summary:active { background: color-mix(in srgb, var(--raised), var(--ink) 18%); }
+button:hover:enabled, :is(footer, #card) summary:hover, #theme label:hover { background: color-mix(in srgb, var(--face), var(--ink) 12%); }
+button:active:enabled, :is(footer, #card) summary:active, #theme label:active { background: color-mix(in srgb, var(--face), var(--ink) 24%); transform: translateY(1px); }
 button:disabled { opacity: 0.55; cursor: default; }
+button svg, :is(footer, #card) summary svg { flex: none; width: 1rem; height: 1rem; }
+.primary { --face: var(--move); border-color: transparent; color: var(--on-move); font-weight: 700; }
+.bare { --face: var(--panel); border-color: transparent; }
+.primary, .actions button, :is(footer, #card) summary { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.9rem; white-space: nowrap; }
+:is(footer, #card) summary { list-style: none; }
+:is(footer, #card) summary::-webkit-details-marker { display: none; }
+:is(footer, #card) summary svg { width: 0.8rem; height: 0.8rem; rotate: 90deg; }
+:is(footer, #card) [open] > summary { border-color: var(--move); }
+:is(footer, #card) [open] > summary svg { rotate: -90deg; }
+.left { rotate: 180deg; }
+
+.rows { display: grid; gap: 0.4rem; padding: 0; list-style: none; }
+.rows button { display: grid; grid-template-columns: 1.25rem 1fr 0.8rem; align-items: center; gap: 0 0.7rem; width: 100%; padding: 0.45rem 0.7rem; text-align: left; }
+.rows span > span { display: block; }
+.rows span > span:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; }
+.rows small { color: var(--muted); font-size: var(--small); font-variant-numeric: tabular-nums; }
+.rows svg:first-child { width: 1.25rem; height: 1.25rem; color: var(--move); }
+.rows svg:last-child { width: 0.8rem; height: 0.8rem; }
 
 header {
   --high: 5.25rem;
@@ -126,35 +147,46 @@ main { position: relative; flex: 1; min-height: 0; }
 /* FIX: left con safe-area, para que en horizontal el selector no quede bajo el notch. */
 #theme { position: absolute; z-index: 2; top: 10px; left: max(10px, env(safe-area-inset-left)); display: flex; padding: 3px; border: 1px solid var(--line); border-radius: var(--surface); background: var(--panel); }
 #theme legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#theme label { display: grid; place-items: center; min-height: 44px; padding: 0 0.75rem; border-radius: var(--control); font-size: var(--small); cursor: pointer; }
-#theme label:has(:checked) { background: var(--move); color: var(--on-move); font-weight: 700; }
+#theme label { --face: var(--panel); display: grid; place-items: center; padding: 0 0.75rem; border-color: transparent; font-size: var(--small); }
+#theme label:has(:checked) { --face: var(--move); color: var(--on-move); font-weight: 700; }
 #theme label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 #theme input { position: absolute; opacity: 0; pointer-events: none; }
 
+#hint {
+  position: absolute; z-index: 2; bottom: 1rem; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 0.6rem;
+  width: max-content; max-width: calc(100% - 2 * var(--edge)); padding: 0.6rem 0.9rem; pointer-events: none;
+}
+#hint svg { flex: none; width: 1.25rem; height: 1.25rem; color: var(--move); }
+
 #card {
-  position: absolute; z-index: 3; left: var(--edge); bottom: 1rem; width: 21rem;
-  padding: 0.85rem 1rem 1rem;
+  position: absolute; z-index: 3; left: var(--edge); bottom: 1rem; width: 22rem; max-height: calc(100% - 9rem);
+  display: flex; flex-direction: column; overflow: hidden;
 }
 #card:focus { outline: none; }
-#card h2 { padding-right: 2.5rem; }
-#card-close { position: absolute; top: 0; right: 0; width: 44px; border: 0; background: none; }
-#card-close svg { display: block; width: 1rem; height: 1rem; margin: auto; }
-#card dl { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1rem; margin-top: 0.6rem; font-size: var(--small); font-variant-numeric: tabular-nums; }
+#card:focus-visible { outline: 2px solid var(--move); }
+#card-title { flex: none; padding: 0.75rem 3.25rem 0.5rem 1rem; }
+#card .body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 1rem 1rem; }
+#card-text p + p { margin-top: 0.3rem; }
+#card h3 { margin: 1rem 0 0.4rem; }
+#card-close { position: absolute; top: 1px; right: 1px; width: 44px; }
+#card-close svg { display: block; margin: auto; }
+#card-then { min-height: 3em; font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
+.actions > * { flex: 1; }
+.actions:not(:has(> :not([hidden]))) { display: none; }
+#card dl { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1rem; margin-top: 0.7rem; font-size: var(--small); font-variant-numeric: tabular-nums; }
 #card dt { color: var(--muted); }
 #card dd { text-align: right; }
+#card-text ul { display: grid; gap: 0.35rem; padding: 0; list-style: none; }
+#card details { margin-top: 0.8rem; }
+#card code { display: block; margin-top: 0.6rem; font: inherit; font-size: var(--small); color: var(--muted); overflow-wrap: anywhere; }
 
 footer {
   position: relative; z-index: 4; display: flex; align-items: center; gap: 0.75rem 1.5rem;
   padding: 0.6rem var(--edge) max(0.6rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--line);
 }
 .player { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1rem; }
-#play {
-  display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 13rem; padding: 0 1rem;
-  border-color: transparent; background: var(--move); color: var(--on-move); font-weight: 700; white-space: nowrap;
-}
-#play svg { width: 1rem; height: 1rem; }
-#play:hover:enabled { background: color-mix(in srgb, var(--move), var(--ink) 15%); }
-#play:active:enabled { background: color-mix(in srgb, var(--move), var(--ink) 30%); }
+#play { min-width: 13rem; }
 #time { min-width: 10.5rem; color: var(--muted); font-size: var(--small); font-variant-numeric: tabular-nums; white-space: nowrap; }
 #time b { margin-right: 0.35em; color: var(--ink); font-size: 1.0625rem; }
 
@@ -172,9 +204,6 @@ footer {
 #slider::-moz-range-thumb { width: 14px; height: 14px; border: 3px solid var(--ground); border-radius: 50%; background: var(--move); }
 
 nav { display: flex; gap: 0.5rem; }
-footer summary { display: grid; place-items: center; padding: 0 0.9rem; list-style: none; white-space: nowrap; }
-footer summary::-webkit-details-marker { display: none; }
-footer [open] > summary { border-color: var(--move); }
 /* Opens over the map, so the map keeps its size. */
 .sheet {
   position: absolute; right: var(--edge); bottom: calc(100% + 0.6rem); width: min(30rem, calc(100% - 2 * var(--edge)));
@@ -188,28 +217,23 @@ footer [open] > summary { border-color: var(--move); }
 .sheet dd + dt { margin-top: 0.6rem; }
 .credits { color: var(--muted); font-size: var(--small); }
 
-#list { padding: 0; list-style: none; }
-#list button {
-  display: grid; grid-template-columns: 1.25rem 1fr auto; align-items: center; gap: 0 0.75rem;
-  width: 100%; padding: 0.4rem 0.6rem; border: 0; background: none; text-align: left;
-}
-#list button:hover { background: var(--raised); }
-#list svg { width: 1.25rem; height: 1.25rem; color: var(--move); }
-#list b { display: block; }
-#list span:last-child { color: var(--muted); font-size: var(--small); font-variant-numeric: tabular-nums; }
-
 /* The controls of the map, in the colours of the page. */
 .maplibregl-map { font: inherit; }
 .maplibregl-ctrl-top-left { top: 60px; left: env(safe-area-inset-left); } /* FIX: fuera del notch en horizontal */
 .maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right { right: env(safe-area-inset-right); } /* FIX: ídem a la derecha */
-.maplibregl-ctrl-group { border: 1px solid var(--line); border-radius: var(--control); background: var(--panel); }
+.maplibregl-ctrl-group { overflow: hidden; border: 1px solid var(--line); border-radius: var(--control); background: var(--panel); }
 .maplibregl-ctrl-group:not(:empty) { box-shadow: none; }
-.maplibregl-ctrl-group button { width: 44px; height: 44px; border-radius: 0; }
+.maplibregl-ctrl-group button { --face: var(--panel); width: 44px; height: 44px; border: 0; border-radius: 0; background: var(--face); }
+.maplibregl-ctrl-group button:focus-visible { outline-offset: -3px; box-shadow: none; }
 .maplibregl-ctrl-group button + button { border-top: 1px solid var(--line); }
 .maplibregl-ctrl button .maplibregl-ctrl-icon, .maplibregl-ctrl-attrib-button { filter: invert(var(--invert)); }
 .maplibregl-ctrl.maplibregl-ctrl-attrib { max-width: calc(100vw - 84px); background-color: var(--panel); color: var(--muted); font-size: 0.75rem; }
 .maplibregl-ctrl-attrib a { color: inherit; }
 .maplibregl-ctrl-attrib-button, .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button { background-color: transparent; }
+
+.maplibregl-popup-content { padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: var(--control); background: var(--panel); box-shadow: none; font-size: var(--small); }
+.maplibregl-popup { pointer-events: none; }
+.maplibregl-popup-tip { display: none; }
 
 @media (max-width: 1180px) {
   header { grid-template: 'brand state' minmax(var(--high), auto) 'legend legend' auto / auto auto; } /* FIX: fila que crece */
@@ -233,10 +257,10 @@ footer [open] > summary { border-color: var(--move); }
   .trial { grid-area: trial; margin: 0 0 0.4rem var(--edge); font-size: 0.75rem; }
   .player { flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
   .track { order: 3; flex-basis: 100%; }
-  #time { min-width: 0; }
+  #time { min-width: 0; line-height: 1.25; text-align: right; } /* two lines, so that the map keeps its size while it plays */
+  #time b { display: block; margin: 0; }
   .sheet { max-height: 56vh; max-height: 56dvh; padding: 0.9rem 0.8rem; }
-  #list button { gap: 0 0.5rem; padding-inline: 0.2rem; }
-  #card { right: var(--edge); bottom: 0.75rem; width: auto; }
+  #card { right: var(--edge); bottom: 0.75rem; width: auto; max-height: 56%; }
 }
 /* FIX: teléfonos angostos (iPhone SE 1.ª gen, Android con letra grande). A 320 px la marca de 232 px,
    "Cómo leer el mapa" sin cortes y el botón de 13rem desbordaban el ancho. */
@@ -248,7 +272,7 @@ footer [open] > summary { border-color: var(--move); }
   #play { min-width: 0; padding: 0 0.75rem; }
   #time { white-space: normal; text-align: right; line-height: 1.2; } /* hora arriba, "la última" abajo */
   nav > * { min-width: 0; }
-  footer summary { padding: 0.25rem 0.5rem; white-space: normal; text-align: center; line-height: 1.2; }
+  :is(footer, #card) summary { gap: 0.3rem; padding: 0.25rem 0.5rem; white-space: normal; text-align: center; line-height: 1.2; }
 }
 /* A phone on its side: the map comes first. */
 @media (max-height: 480px) {
@@ -264,8 +288,14 @@ footer [open] > summary { border-color: var(--move); }
   footer { flex-direction: row; align-items: center; }
   .player { flex-wrap: nowrap; }
   .track { order: 0; flex-basis: 0; }
+  #time { min-width: 0; line-height: 1.25; text-align: right; }
+  #time b { display: block; margin: 0; }
+  footer summary { padding: 0 0.7rem; }
+  footer summary svg { display: none; }
   #play { min-width: 0; }
   .sheet { max-height: 70dvh; }
+  /* At one side, so that the storm stays in view. */
+  #card { right: auto; width: min(20rem, 46%); max-height: calc(100% - 1.5rem); }
 }
 @media (max-height: 480px) and (max-width: 720px) {
   #legend { display: none; }
@@ -282,4 +312,5 @@ footer [open] > summary { border-color: var(--move); }
 @keyframes rise { from { transform: translateY(50px); } }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
+  :active { transform: none !important; }
 }

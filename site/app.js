@@ -1,13 +1,20 @@
-import { AttributionControl, Map, NavigationControl } from './vendor/maplibre-gl.mjs'
-import { ageOf, before, circle, clock, countByLevel, degrees, describe, flashCount, flashesOf, isMoving, isQuiet, LEVELS, positionsAt, reach, strongestFirst } from './geo.js'
+import { AttributionControl, Map, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
+import { forecastOf, isFresh, reportOf, skyOf, turnOf, windOf } from './airports.js'
+import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, flashCount, flashesOf, isMoving, isQuiet, LEVELS, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
 import { mapStyle, THEMES, unlisted } from './mapstyle.js'
 
 const DATA = 'data/'
+const NO_AIRPORTS = 'No se pudieron leer los reportes de los aeropuertos.'
 const REFRESH_MS = 2 * 60 * 1000
 const FRAME_MS = 450
 const GROW_MS = 700
 const CREDITS_MS = 6000
+const TOUCH_PX = 22
+const FAR_TOUCH_PX = 11 // of an airport, when the whole country is on screen and it would take the taps of its storm
+const NEAR_ZOOM = 5.5
+const STORM_ZOOM = 6.5 // closer than this, only a piece of a large storm fits
 const THEME_KEY = 'yunque-map'
+const HINT_KEY = 'yunque-hint'
 
 const $ = (id) => document.getElementById(id)
 
@@ -16,7 +23,11 @@ let theme = 'dark'
 let ready = false // the map can be drawn on
 let data = null
 let shown = 0
-let selected = null
+let selected = null // id of the chosen cell
+let airport = null // code of the airport on the card; its cell stays chosen
+let hovered = null // what is under the mouse, as `touched` gives it
+let marks = [] // the points on the map that can be touched
+let popup = null
 let timer = null
 let loading = null // the playback that waits for its images
 let growing = 0
@@ -27,14 +38,17 @@ let noBaseMap = false
 const collection = (features) => ({ type: 'FeatureCollection', features })
 const feature = (type, coordinates, properties) => ({ type: 'Feature', geometry: { type, coordinates }, properties })
 const isLatest = () => shown === data.frames.length - 1
+const isPlaying = () => Boolean(timer || loading)
+const cellOf = (id) => data.cells.find((cell) => cell.id === id)
+const airportOf = (code) => data.airports?.find((a) => a.code === code)
 
-/** Zones and arrows of the latest image. `part` goes from 0 to 1 while they grow. */
-function projections(part) {
+/** Zones and arrows of the latest image. `part` goes from 0 to 1 while they grow: all of them, or only those of one cell. */
+function projections(part, only = null) {
   const zones = []
   const arrows = []
   for (const cell of data.cells.filter(isMoving)) {
     const properties = { id: cell.id, level: cell.level, quiet: isQuiet(cell.flashes) }
-    const steps = reach(cell, data.margins_km, part)
+    const steps = reach(cell, data.margins_km, only && cell.id !== only ? 1 : part)
     // The times go to one side of the arrow, so that they cover neither it nor the cell.
     const side = (cell.bearing_deg * Math.PI) / 180
     const offset = [4.6 * Math.cos(side), 1.5 * Math.sin(side)]
@@ -54,12 +68,13 @@ function drawProjections({ zones, arrows }) {
 }
 
 /** The arrows leave from the cells, and their margin widens with the time ahead. */
-function growProjections() {
+function growProjections(only = null) {
+  cancelAnimationFrame(growing)
   if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return drawProjections(projections(1))
   const from = performance.now()
   const step = (now) => {
     const time = Math.min(1, Math.max(0, now - from) / GROW_MS)
-    drawProjections(projections(Math.max(0.02, 1 - (1 - time) ** 4)))
+    drawProjections(projections(Math.max(0.02, 1 - (1 - time) ** 4), only))
     if (time < 1) growing = requestAnimationFrame(step)
   }
   growing = requestAnimationFrame(step)
@@ -73,6 +88,9 @@ function drawFrame() {
   const centres = latest
     ? data.cells.map((cell) => ({ cell, lat: cell.lat, lon: cell.lon, flashes: cell.flashes }))
     : positionsAt(data.cells, frame.utc)
+  const airports = latest ? (data.airports ?? []) : []
+  marks = [...centres.map(({ cell, lat, lon }) => ({ cell, lat, lon })), ...airports.map((a) => ({ airport: a, lat: a.lat, lon: a.lon }))]
+  map.getSource('airports').setData(collection(airports.map(({ lat, lon }) => feature('Point', [lon, lat], {}))))
   map.getSource('sky').updateImage({ url: DATA + frame.url })
   map.getSource('cells').setData(
     collection(centres.map(({ cell, lat, lon, flashes }) => feature('Point', [lon, lat], { id: cell.id, level: cell.level, quiet: isQuiet(flashes) }))),
@@ -80,6 +98,7 @@ function drawFrame() {
   cancelAnimationFrame(growing)
   if (latest && !ageOf(data.image_utc, Date.now()).expired) growProjections()
   else drawProjections({ zones: collection([]), arrows: collection([]) })
+  paintChosen()
 }
 
 /** Time of the frame on screen. */
@@ -104,7 +123,7 @@ function drawStatus() {
     expired = age.expired
     drawFrame()
     drawList()
-    if (selected) select(selected)
+    drawCard()
   }
   drawNotice()
 }
@@ -136,67 +155,180 @@ function icon(name) {
 
 const place = (cell) => `${Math.abs(cell.lat).toFixed(1)}° S, ${Math.abs(cell.lon).toFixed(1)}° O`.replaceAll('.', ',')
 
-/** Marks the chosen cell, its zone and its times. */
+/** Marks the chosen cell, its zone, its times and the route up to the image on screen. */
 function paintChosen() {
   const chosen = ['==', ['get', 'id'], selected ?? '']
   const paintOf = (id) => mapStyle(theme).layers.find((layer) => layer.id === id).paint
   map.setFilter('zone-label', chosen)
   map.setPaintProperty('zone', 'fill-opacity', ['case', chosen, 0.32, paintOf('zone')['fill-opacity']])
   map.setPaintProperty('cell', 'circle-stroke-color', ['case', chosen, THEMES[theme].chosen, THEMES[theme].edge])
+  map.setFilter('cell-ring', ['in', ['get', 'id'], ['literal', [selected ?? '', hovered?.cell?.id ?? '']]])
+  const cell = data && cellOf(selected)
+  const route = cell ? routeOf(cell, data.frames[shown].utc) : []
+  const line = route.length > 1 ? [feature('LineString', route, {})] : []
+  map.getSource('route').setData(collection([...line, ...route.map((point) => feature('Point', point, {}))]))
 }
 
-function select(id) {
-  const cell = data.cells.find((c) => c.id === id)
-  selected = cell ? id : null
-  $('card').hidden = !cell
-  if (ready) paintChosen()
-  if (!cell) return
-  const [title, ...lines] = describe(cell, expired)
-  const rows = [['Tope de la nube', degrees(cell.top_c)]]
+/** A button that opens a cell or an airport: every row of the page is one of these. */
+function row({ sign, title, aside, lines, open }) {
+  const button = element('button')
+  const words = element('span')
+  const head = element('span')
+  head.append(bold(title), element('small', aside))
+  words.append(head, ...lines.filter(Boolean).map((line) => element('span', line)))
+  button.append(sign, words, icon('caret'))
+  button.addEventListener('click', open)
+  const item = element('li')
+  item.append(button)
+  return item
+}
+
+const airportRow = (a, open) => row({
+  sign: icon('plane'), title: a.name, aside: clock(a.utc),
+  lines: [hasWeather(a) && skyOf(a.sky), windOf(a.wind), turnOf(a.turn)],
+  open,
+})
+const hasWeather = ({ sky }) => Boolean(sky && (sky.storm || sky.rain || sky.hail))
+
+function rows(items) {
+  const list = element('ul')
+  list.className = 'rows'
+  list.append(...items)
+  return list
+}
+
+/** Airports of a cell whose report is of the time of the image. Data of an earlier version has none, and nothing is said. */
+function airportsOf(cell) {
+  if (data.airports === null) return [element('p', NO_AIRPORTS)]
+  const near = (cell.airports ?? []).map(airportOf).filter(Boolean)
+  if (!near.length) return []
+  const fresh = near.filter((a) => isFresh(a, data.image_utc))
+  return [
+    element('h3', 'Aeropuertos cercanos'),
+    fresh.length ? rows(fresh.map((a) => airportRow(a, () => openAirport(a)))) : element('p', 'Ninguno tiene un reporte a 15 minutos o menos de la imagen. Al tocar un avión en el mapa se ve el último.'),
+  ]
+}
+
+function cellTable(cell) {
+  const lines = [['Tope de la nube', degrees(cell.top_c)]]
   if (isMoving(cell) && !expired) {
-    for (const min of [30, 60]) rows.push([`Tope a las ${clock(data.image_utc, min)}`, `margen de ${data.margins_km[min]} km`])
+    for (const min of [30, 60]) lines.push([`Tope a las ${clock(data.image_utc, min)}`, `margen de ${data.margins_km[min]} km`])
   }
-  const details = element('dl')
-  details.append(...rows.flatMap(([term, value]) => [element('dt', term), element('dd', value)]))
-  $('card-text').replaceChildren(element('h2', title), element('p', flashesOf(cell, expired)), ...lines.map((line) => element('p', line)), details)
+  const table = element('dl')
+  table.append(...lines.flatMap(([term, value]) => [element('dt', term), element('dd', value)]))
+  return table
+}
+
+function airportText(a) {
+  const forecast = element('ul')
+  forecast.append(...forecastOf(a.taf, Date.now()).map((line) => element('li', line)))
+  const report = element('p', reportOf(a, Date.now()))
+  report.className = 'credits'
+  const lines = [skyOf(a.sky), windOf(a.wind), turnOf(a.turn)].filter(Boolean).map((line) => element('p', line))
+  return [report, ...lines, element('h3', 'Pronóstico del aeropuerto'), forecast]
+}
+
+function originals(a) {
+  const details = element('details')
+  details.append(element('summary', 'Textos originales'), ...[a.raw, a.taf?.raw].filter(Boolean).map((raw) => element('code', raw)))
+  details.firstChild.append(icon('caret'))
+  return details
+}
+
+/** The card: an airport, the chosen cell, or a short form of the cell while an earlier image is on screen. */
+function drawCard() {
+  const cell = data && cellOf(selected)
+  const port = data && airportOf(airport)
+  if (!cell) selected = null
+  if (!port) airport = null
+  const short = !port && (isPlaying() || !isLatest())
+  const hadFocus = $('card').contains(document.activeElement)
+  $('card').hidden = !cell && !port
+  drawHint()
+  if ($('card').hidden) return
+  const [title, ...lines] = cell ? describe(cell, expired) : []
+  $('card-title').textContent = port ? `${port.name} (${port.code})` : title
+  const text = port ? airportText(port) : short ? [] : [flashesOf(cell, expired), ...lines].map((line) => element('p', line))
+  // Announced only when it changes, not with every image of the playback.
+  if ($('card-text').textContent !== text.map((part) => part.textContent).join('')) $('card-text').replaceChildren(...text)
+  $('card-more').replaceChildren(...(port ? [originals(port)] : short ? [] : [...airportsOf(cell), cellTable(cell)]))
+  $('card-then').hidden = !short
+  $('card-then').textContent = short ? thenOf(cell, data.frames[shown].utc) : ''
+  $('card-play').hidden = Boolean(port) || cell.track.length < 2
+  $('card-latest').hidden = !short
+  $('card-back').hidden = !port || !cell
+  // The button that was just used may be gone.
+  if (hadFocus && !($('card').contains(document.activeElement) && document.activeElement.offsetParent)) $('card').focus()
+}
+
+/** The card of something else starts from its top. */
+function openCard() {
+  drawCard()
+  document.querySelector('#card .body').scrollTop = 0
 }
 
 function closeCard() {
-  select(null)
+  selected = airport = null
+  drawCard()
+  if (ready) paintChosen()
   map?.getCanvas().focus()
 }
 
-/** Moves the map when the card covers the cell it talks about. */
-function uncover({ lon, lat }) {
-  const { x, y } = map.project([lon, lat])
-  const { offsetLeft, offsetTop, offsetWidth } = $('card')
-  if (y > offsetTop - 30 && x > offsetLeft - 30 && x < offsetLeft + offsetWidth + 30) map.panBy([0, y - offsetTop + 60])
+/** Moves the map to some places, in the part of it that the card leaves free. */
+function goTo(points, maxZoom) {
+  if (!ready) return
+  const { offsetWidth: width, offsetHeight: height, offsetLeft: left } = $('card')
+  const beside = width < map.getContainer().clientWidth / 2
+  const padding = { top: 76, right: 64, bottom: beside ? 40 : height + 32, left: beside ? left + width + 32 : 32 }
+  const [lons, lats] = [0, 1].map((i) => points.map((point) => point[i]))
+  map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom })
 }
 
-function openFromList(cell) {
+const goToCell = (cell) => goTo([
+  ...routeOf(cell, data.image_utc), [cell.lon, cell.lat],
+  ...(isMoving(cell) ? reach(cell, data.margins_km).map(({ point }) => point) : []),
+], STORM_ZOOM)
+
+/** Leaves the playback and the earlier images: a cell and an airport open with the latest one. */
+function toLatest() {
   stop()
-  $('list').closest('details').open = false
-  show(data.frames.length - 1)
-  select(cell.id)
-  $('card').focus()
+  if (!isLatest()) show(data.frames.length - 1)
+}
+
+/** Opens a storm: its card, its route, and its arrow and circles growing again. */
+function openCell(cell) {
+  selected = cell.id
+  airport = null
+  forgetHint()
+  toLatest()
+  openCard()
   if (!ready) return
-  // The card covers the bottom of the map: centre the cell in what is left.
-  map.easeTo({ center: [cell.lon, cell.lat], zoom: Math.max(map.getZoom(), 5.5), offset: [0, -$('card').offsetHeight / 2] })
+  paintChosen()
+  if (!ageOf(data.image_utc, Date.now()).expired) growProjections(cell.id)
+  goToCell(cell)
+}
+
+function openAirport(a) {
+  toLatest()
+  airport = a.code
+  openCard()
+  goTo([[a.lon, a.lat]], Math.max(NEAR_ZOOM, map?.getZoom() ?? 0))
+  $('card').focus()
+}
+
+function openFromList(open) {
+  $('list').closest('details').open = false
+  selected = null
+  open()
+  $('card').focus()
 }
 
 function listItem(cell) {
   const [title, movement] = describe(cell, expired)
-  const button = element('button')
   const points = isMoving(cell) && !expired
   const sign = points ? icon('arrow') : element('span')
   if (points) sign.style.rotate = `${cell.bearing_deg}deg`
-  const words = element('span')
-  words.append(bold(title), ' ', movement, element('br'), flashesOf(cell, expired))
-  button.append(sign, words, element('span', place(cell)))
-  button.addEventListener('click', () => openFromList(cell))
-  const item = element('li')
-  item.append(button)
-  return item
+  return row({ sign, title, aside: place(cell), lines: [movement, flashesOf(cell, expired)], open: () => openFromList(() => openCell(cell)) })
 }
 
 function drawList() {
@@ -204,41 +336,68 @@ function drawList() {
   $('list').replaceChildren(...(items.length ? items : [element('li', 'No hay celdas de tormenta en la última imagen.')]))
   $('outside').hidden = !data.flashes_outside
   $('outside').textContent = `Además, ${flashCount(data.flashes_outside)} en 10 min a más de 20 km de todas las celdas.`
+  // Here too, so that the airports without a recent report can be reached without a mouse.
+  const airports = (data.airports ?? []).map((a) => airportRow(a, () => openFromList(() => openAirport(a))))
+  $('airports').hidden = data.airports === undefined || data.airports?.length === 0
+  $('airports').replaceChildren(element('h3', 'Aeropuertos cerca de las celdas'), data.airports ? rows(airports) : element('p', NO_AIRPORTS))
+}
+
+/** The hint goes away for good the first time that a cell is opened. */
+function drawHint() {
+  $('hint').hidden = !ready || !data?.cells.length || recall(HINT_KEY) === 'used' || !$('card').hidden
+}
+
+function forgetHint() {
+  keep(HINT_KEY, 'used')
 }
 
 function show(index) {
   shown = index
+  if (!isLatest()) airport = null
   drawFrame()
-  if (!isLatest()) select(null)
+  drawCard()
 }
 
-function playButton(name, text) {
+/** Both buttons play the same images: the one of the page all of them, the one of the card those of its cell. */
+function playButtons(name, text, own = text) {
   $('play').replaceChildren(icon(name), element('span', text))
+  $('card-play').replaceChildren(icon(name), element('span', own))
 }
 
 function stop() {
   clearInterval(timer)
   timer = loading = null
-  playButton('play', 'Ver las últimas 2 h')
+  playButtons('play', 'Ver las últimas 2 h', 'Ver su recorrido')
+  if (data) drawCard()
 }
 
-async function play() {
-  if (timer || loading) return stop()
+async function play(from) {
+  if (isPlaying()) return stop()
   const turn = (loading = {})
-  playButton('play', 'Cargando…')
+  playButtons('play', 'Cargando…')
+  drawCard()
   const frames = data.frames.map(({ url }) => Object.assign(new Image(), { src: DATA + url }))
   await Promise.allSettled(frames.map((frame) => frame.decode()))
   if (loading !== turn) return // stopped while loading
-  loading = null
-  playButton('pause', 'Pausar')
+  playButtons('pause', 'Pausar')
   let rest = 0
-  show(0)
   timer = setInterval(() => {
     // Hold the latest image for a moment: it is the one with the arrows.
     if (isLatest() && rest++ < 5) return
     rest = 0
-    show((shown + 1) % data.frames.length)
+    show(isLatest() ? from : shown + 1)
   }, FRAME_MS)
+  loading = null
+  show(from)
+}
+
+/** Plays the chosen storm from its first image, with its whole route in view. */
+function playCell() {
+  const cell = cellOf(selected)
+  const first = data.frames.findIndex(({ utc }) => cell.track.some(([time]) => time === utc))
+  const starts = !isPlaying()
+  play(Math.max(0, first))
+  if (starts) goToCell(cell)
 }
 
 async function refresh() {
@@ -258,7 +417,7 @@ async function refresh() {
     show(follow || same < 0 ? data.frames.length - 1 : same)
     drawStatus()
     drawList()
-    if (selected) select(selected)
+    drawCard()
   } catch (error) {
     console.warn('Data unavailable', error)
     if (data) drawStatus()
@@ -297,6 +456,18 @@ const pictures = {
     context.fill()
     context.stroke()
   }),
+  // The plane of Phosphor on a small disc: quieter than the point of a cell.
+  plane: () => picture(40, (context, size) => {
+    context.fillStyle = THEMES[theme].halo
+    context.strokeStyle = THEMES[theme].region
+    context.arc(size / 2, size / 2, size / 2 - 2, 0, 2 * Math.PI)
+    context.fill()
+    context.stroke()
+    context.translate(8, 8)
+    context.scale(24 / 256, 24 / 256)
+    context.fillStyle = THEMES[theme].region
+    context.fill(new Path2D(document.querySelector('#i-plane path').getAttribute('d')))
+  }),
   room: () => picture(28, () => {}), // invisible: keeps the names away from the cells
 }
 
@@ -314,22 +485,28 @@ function setTheme(next) {
   paintChosen()
 }
 
-/** The choice of the last visit; private windows may refuse to keep it. */
-function savedTheme() {
+/** What the page remembers from the last visit; private windows may refuse to keep it. */
+function recall(key) {
   try {
-    const saved = localStorage.getItem(THEME_KEY)
-    return Object.hasOwn(THEMES, saved) ? saved : 'dark'
+    return localStorage.getItem(key)
   } catch {
-    return 'dark'
+    return kept[key] ?? null
   }
 }
 
-function saveTheme(name) {
+const kept = {}
+function keep(key, value) {
+  kept[key] = value
   try {
-    localStorage.setItem(THEME_KEY, name)
+    localStorage.setItem(key, value)
   } catch (error) {
-    console.warn('The choice of map was not saved', error)
+    console.warn('The choice was not saved', error)
   }
+}
+
+function savedTheme() {
+  const saved = recall(THEME_KEY)
+  return Object.hasOwn(THEMES, saved) ? saved : 'dark'
 }
 
 /** The base map and our list both have the larger places. */
@@ -386,32 +563,57 @@ function start() {
     ready = true
     setTheme(theme) // the choice may have changed while the map was loading
     if (data) drawFrame()
+    drawHint()
     hideRepeatedNames()
   })
   listenToCells()
 }
 
-function listenToCells() {
-  map.on('click', (event) => {
-    if (!ready || !data || !isLatest()) return
-    const ids = new Set(map.queryRenderedFeatures(event.point, { layers: ['cell-touch'] }).map((hit) => hit.properties.id))
-    const distance = (cell) => map.project([cell.lon, cell.lat]).dist(event.point)
-    const [nearest] = data.cells.filter((cell) => ids.has(cell.id)).sort((a, b) => distance(a) - distance(b))
-    select(nearest?.id ?? null)
-    if (nearest) uncover(nearest)
-  })
-  map.on('mousemove', (event) => {
-    if (!ready || !data) return
-    const over = isLatest() && map.queryRenderedFeatures(event.point, { layers: ['cell-touch'] }).length
-    map.getCanvas().style.cursor = over ? 'pointer' : ''
-  })
+/** The cell or the airport at a place of the screen: first the points, then the clouds. */
+function touched({ point, lngLat }) {
+  if (!ready || !data) return null
+  const near = marks.map((mark) => ({ ...mark, px: map.project([mark.lon, mark.lat]).dist(point) })).filter(({ airport: a, px }) => px <= (a && map.getZoom() < NEAR_ZOOM ? FAR_TOUCH_PX : TOUCH_PX))
+  if (near.length) return near.reduce((best, mark) => (mark.px < best.px ? mark : best))
+  const cell = cellAt(data.cells, lngLat.lat, lngLat.lng, isLatest() ? null : data.frames[shown].utc)
+  return cell && { cell }
 }
 
+function listenToCells() {
+  map.on('click', (event) => {
+    const hit = touched(event)
+    hover(null)
+    if (hit?.airport) openAirport(hit.airport)
+    else if (hit) openCell(hit.cell)
+    else if (!$('card').hidden) closeCard()
+  })
+  if (!matchMedia('(hover: hover)').matches) return
+  map.on('mousemove', (event) => hover(touched(event)))
+  map.on('mouseout', () => hover(null))
+}
+
+/** The mouse shows what a click would open: a ring on the cell, or the report of the airport. */
+function hover(hit) {
+  const key = (h) => h?.airport?.code ?? h?.cell?.id
+  if (key(hit) === key(hovered)) return
+  hovered = hit
+  map.getCanvas().style.cursor = hit ? 'pointer' : ''
+  paintChosen()
+  popup?.remove()
+  popup = null
+  if (!hit?.airport || hit.airport.code === airport) return
+  const a = hit.airport
+  const text = element('div')
+  text.append(bold(a.name), ...[reportOf(a, Date.now()), skyOf(a.sky), windOf(a.wind), turnOf(a.turn)].filter(Boolean).map((line) => element('p', line)))
+  popup = new Popup({ closeButton: false, closeOnClick: false, focusAfterOpen: false, offset: 14, maxWidth: '18rem' })
+    .setLngLat([a.lon, a.lat]).setDOMContent(text).addTo(map)
+}
+
+playButtons('play', 'Ver las últimas 2 h', 'Ver su recorrido')
 setTheme(savedTheme())
 for (const input of document.querySelectorAll('input[name="theme"]')) {
   input.addEventListener('change', () => {
     setTheme(input.value)
-    saveTheme(input.value)
+    keep(THEME_KEY, input.value)
   })
 }
 try {
@@ -423,7 +625,16 @@ try {
   drawNotice()
 }
 
-$('play').addEventListener('click', play)
+$('play').addEventListener('click', () => play(0))
+$('card-play').addEventListener('click', playCell)
+$('card-latest').addEventListener('click', () => {
+  toLatest()
+  $('card').focus()
+})
+$('card-back').addEventListener('click', () => {
+  openCell(cellOf(selected))
+  $('card').focus()
+})
 $('slider').addEventListener('input', (event) => {
   stop()
   show(Number(event.target.value))
@@ -432,7 +643,7 @@ $('card-close').addEventListener('click', closeCard)
 document.addEventListener('keydown', ({ key }) => {
   if (key !== 'Escape') return
   const open = document.querySelector('footer details[open]')
-  if (!open) return selected && closeCard()
+  if (!open) return $('card').hidden || closeCard()
   open.open = false
   open.querySelector('summary').focus()
 })

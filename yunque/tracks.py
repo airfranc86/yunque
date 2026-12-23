@@ -194,6 +194,8 @@ def to_json(state: State) -> dict:
                 "flash_trend": t.flash_trend,
                 "bearing_deg": t.bearing_deg,
                 "speed_kmh": t.speed_kmh,
+                "airports": t.cell.airports,
+                "area": t.cell.area,
                 # The highest top, its temperature, the centre of the cell and its flashes.
                 "track": [[iso(p.utc), *p.peak, p.top_c, p.lat, p.lon, p.flashes] for p in t.points],
             }

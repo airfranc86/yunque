@@ -69,6 +69,19 @@ because the cloud top looks shifted; the rest are counted apart. Measured on 202
 - "En aumento" and "en baja" need a change of 25% and 10 flashes. With that limit, 12% of the changes turned back in the
   next image; with 10%, it was 23%.
 
+## Airports
+
+Reports (METAR) and forecasts (TAF) come from NOAA's [Aviation Weather Center](https://aviationweather.gov/data/api/),
+without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured over 8 hours of 2026-12-22 and 23:
+
+- About 14 airports are up to 30 km from the edge of a cell in each image. Only one or none is that close to a top.
+- Most airports report once an hour, so 47% have a report within 15 minutes of the image: 11 or 12 around each hour,
+  2 in between. The card of a cell shows only those; touching an airport always shows its latest report.
+- A wind turn is 60 degrees or more between two reports in a row, with 15 km/h before or after. A cold front makes the
+  same turn as a storm, so the page tells the fact and not the cause.
+- The turns are kept in `data/turns.json` with the movement of the cell, to study whether they help. The arrow does not
+  use them: a storm moves mostly with the wind higher up, not with the one at the ground.
+
 ## Known limits
 
 - The point is the highest top of the cell, not the place of the rain. A large storm can have several tops: the point

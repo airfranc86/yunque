@@ -70,6 +70,8 @@ export function mapStyle(theme) {
       cities: { type: 'geojson', data: 'cities.json', attribution: '<a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a>' },
       sky: { type: 'image', url: BLANK, coordinates: AREA },
       zones: { type: 'geojson', data: NOTHING },
+      airports: { type: 'geojson', data: NOTHING },
+      route: { type: 'geojson', data: NOTHING },
       arrows: { type: 'geojson', data: NOTHING },
       cells: { type: 'geojson', data: NOTHING },
     },
@@ -98,13 +100,19 @@ export function mapStyle(theme) {
 
       { id: 'zone', type: 'fill', source: 'zones', paint: { 'fill-color': c.move, 'fill-opacity': dimmed(byLevel(0.14, 0.11, 0.06)) } },
       { id: 'zone-edge', type: 'line', source: 'zones', paint: { 'line-color': c.move, 'line-width': 1.2, 'line-opacity': dimmed(byLevel(0.8, 0.6, 0.35)) } },
+      { id: 'airport', type: 'symbol', source: 'airports', layout: { 'icon-image': 'plane', 'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.7, 6, 1.1], 'icon-allow-overlap': true } },
+      // Where the chosen cell came from: dashed, with a point per image. Where it goes is the solid arrow.
+      { id: 'route-halo', type: 'line', source: 'route', filter: isShape('LineString'), paint: { 'line-color': c.edge, 'line-width': 5, 'line-opacity': 0.6 } },
+      { id: 'route', type: 'line', source: 'route', filter: isShape('LineString'), paint: { 'line-color': c.chosen, 'line-width': 2, 'line-dasharray': [2, 1.5] } },
+      { id: 'route-point', type: 'circle', source: 'route', filter: isShape('Point'), paint: { 'circle-radius': 3, 'circle-color': c.chosen, 'circle-stroke-color': c.edge, 'circle-stroke-width': 1.5 } },
       { ...arrow, id: 'arrow-halo', paint: { 'line-color': c.edge, 'line-width': byLevel(6, 5, 3.5), 'line-opacity': dimmed(0.7) } },
       { ...arrow, id: 'arrow', paint: { 'line-color': c.move, 'line-width': byLevel(3, 2.5, 1.5), 'line-opacity': dimmed(1) } },
       {
         id: 'cell', type: 'circle', source: 'cells',
         paint: { 'circle-radius': byLevel(6, 5, 3.5), 'circle-color': c.move, 'circle-stroke-color': c.edge, 'circle-stroke-width': 2, 'circle-opacity': dimmed(1), 'circle-stroke-opacity': dimmed(1) },
       },
-      { id: 'cell-touch', type: 'circle', source: 'cells', paint: { 'circle-radius': 22, 'circle-opacity': 0 } },
+      // Around the chosen cell and the one under the mouse.
+      { id: 'cell-ring', type: 'circle', source: 'cells', filter: ['==', ['get', 'id'], ''], paint: { 'circle-radius': 14, 'circle-opacity': 0, 'circle-stroke-color': c.chosen, 'circle-stroke-width': 2.5 } },
 
       // Names: the last layer gets its place first, so cities win over provinces and countries.
       names('state', 'place', { minzoom: 4.5, maxzoom: 7.5, filter: isClass('state') },
@@ -135,6 +143,8 @@ export function mapStyle(theme) {
         },
         paint: { 'icon-opacity': dimmed(1) },
       },
+      // From afar the name of the city matters more than the plane.
+      { id: 'airport-room', type: 'symbol', source: 'airports', minzoom: 5.5, layout: { 'icon-image': 'room', 'icon-allow-overlap': true } },
       { id: 'cell-room', type: 'symbol', source: 'cells', layout: { 'icon-image': 'room', 'icon-allow-overlap': true } },
       {
         id: 'zone-label', type: 'symbol', source: 'zones', filter: ['==', ['get', 'id'], ''],

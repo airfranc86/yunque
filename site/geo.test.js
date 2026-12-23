@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ageOf, before, circle, clock, countByLevel, degrees, describe, destination, direction, flashesOf, isQuiet, positionsAt, reach, strongestFirst } from './geo.js'
+import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, destination, direction, flashesOf, isQuiet, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
 
 const cell = {
   id: 'c0001', level: 'intense', lat: -31, lon: -64, area_km2: 5000, top_c: -72.4,
@@ -124,4 +124,42 @@ test('no flashes detected is not the same as no data', () => {
   assert.equal(flashesOf({ ...cell, flashes: 0, flash_trend: 'falling' }), 'Sin rayos detectados')
   assert.equal(flashesOf({ ...cell, flashes: null, flash_trend: null }), 'Sin datos de rayos')
   assert.deepEqual([0, null, undefined, 1].map(isQuiet), [true, false, false, false])
+})
+
+const wide = { ...cell, id: 'wide', lat: -31, lon: -64, area: [[-31, -64], [-31, -63.6], [-31, -63.2]] }
+const other = { ...cell, id: 'other', lat: -31, lon: -62.6, area: [[-31, -62.9], [-31, -62.5]] }
+
+test('a tap anywhere on the cloud belongs to its cell', () => {
+  assert.equal(cellAt([wide, other], -31.1, -63.6)?.id, 'wide')
+  assert.equal(cellAt([wide, other], -33, -63.6), null)
+})
+
+test('between two clouds the nearest one wins', () => {
+  assert.equal(cellAt([wide, other], -31, -63.1)?.id, 'wide')
+  assert.equal(cellAt([wide, other], -31, -62.95)?.id, 'other')
+})
+
+test('cells published without their area are not hit, and nothing breaks', () => {
+  assert.equal(cellAt([cell], -31, -64), null)
+  assert.equal(cellAt([{ ...cell, area: null }], -31, -64), null)
+})
+
+test('in an earlier image the cloud is where its centre was', () => {
+  const moved = { ...wide, track: [['2026-12-22T22:40:00Z', -31, -66, -70, -31, -66, 0], ['2026-12-22T22:50:00Z', -31, -64, -72, -31, -64, 5]] }
+  assert.equal(cellAt([moved], -31, -65.6, '2026-12-22T22:40:00Z')?.id, 'wide')
+  assert.equal(cellAt([moved], -31, -63.2, '2026-12-22T22:40:00Z'), null)
+  assert.equal(cellAt([moved], -31, -65.6, '2026-12-22T22:30:00Z'), null)
+})
+
+test('the route goes from the first image of the cell to the one on screen', () => {
+  assert.deepEqual(routeOf(cell, '2026-12-22T22:50:00Z'), [[-64.08, -31], [-64, -31]])
+  assert.deepEqual(routeOf(cell, '2026-12-22T22:40:00Z'), [[-64.08, -31]])
+  assert.deepEqual(routeOf(cell, '2026-12-22T22:30:00Z'), [])
+})
+
+test('what a cell was like in an earlier image', () => {
+  assert.equal(thenOf(cell, '2026-12-22T22:50:00Z'), 'A las 19:50: tope de −72,4 °C y 532 rayos en 10 min')
+  assert.equal(thenOf(cell, '2026-12-22T22:40:00Z'), 'A las 19:40: tope de −70,0 °C, sin rayos detectados')
+  assert.equal(thenOf({ ...cell, track: [['2026-12-22T22:40:00Z', -31, -64, -70, -31, -64]] }, '2026-12-22T22:40:00Z'), 'A las 19:40: tope de −70,0 °C')
+  assert.equal(thenOf(cell, '2026-12-22T22:30:00Z'), 'A las 19:30: todavía no se había detectado')
 })

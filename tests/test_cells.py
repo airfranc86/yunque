@@ -88,3 +88,24 @@ def test_a_cell_without_flashes_has_zero_and_without_data_has_none():
     img = image([(-31.0, -64.5, 6, -65)])
     assert cells.detect(img, np.empty((0, 2)))[0].flashes == 0
     assert cells.detect(img)[0].flashes is None
+
+
+def test_airports_up_to_30_km_from_the_edge_or_under_the_cell():
+    storm = image([(-31.4, -64.2, 30, -65)])
+    (alone,) = cells.detect(storm)
+    edge = np.sqrt(alone.area_km2 / np.pi) / 111.2  # degrees from the centre to the edge, about
+    places = {
+        "UNDER": (-31.4, -64.2),
+        "NEAR": (-31.4 - edge - 0.15, -64.2),
+        "FAR": (-31.4 - edge - 0.5, -64.2),
+    }
+    (cell,) = cells.detect(storm, places=places)
+    assert cell.airports == ("NEAR", "UNDER")
+    assert alone.airports == ()
+
+
+def test_the_area_covers_the_cloud_and_even_the_smallest_cell_has_a_point():
+    large, small = cells.detect(image([(-31.4, -65.2, 60, -65), (-31.4, -62.0, 4, -55)]))
+    assert len(large.area) > 10
+    assert max(abs(lat + 31.4) for lat, _ in large.area) > 0.7
+    assert len(small.area) >= 1

@@ -1,0 +1,197 @@
+"""What the airports of Argentina observe (METAR) and expect (TAF), from NOAA's Aviation Weather Center."""
+
+import json
+import logging
+import re
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from itertools import pairwise
+
+from yunque import goes
+from yunque.tracks import iso
+
+log = logging.getLogger("yunque")
+
+API = "https://aviationweather.gov/api/data"
+KNOT_KMH = 1.852
+HISTORY_HOURS = 3  # enough for the report before the last one, also where there is one every two hours
+
+# A weak wind changes direction by itself, so a turn needs both.
+TURN_DEG = 60
+TURN_KT = 8  # 15 km/h
+TURN_RECENT = timedelta(hours=1)
+AHEAD = timedelta(hours=6)  # of the forecast
+
+# ponytail: a fixed list, those that sent a report on 2026-12-22; a new airport has to be added here.
+NAMES = {
+    "SAAC": "Concordia",
+    "SAAG": "Gualeguaychú",
+    "SAAP": "Paraná",
+    "SAAR": "Rosario",
+    "SAAV": "Santa Fe",
+    "SABE": "Buenos Aires, Aeroparque",
+    "SACO": "Córdoba",
+    "SADF": "San Fernando",
+    "SADJ": "Mariano Moreno",
+    "SADL": "La Plata",
+    "SADM": "Morón",
+    "SADP": "El Palomar",
+    "SAEZ": "Buenos Aires, Ezeiza",
+    "SAME": "Mendoza",
+    "SAMM": "Malargüe",
+    "SAMR": "San Rafael",
+    "SANC": "Catamarca",
+    "SANE": "Santiago del Estero",
+    "SANL": "La Rioja",
+    "SANR": "Termas de Río Hondo",
+    "SANT": "Tucumán",
+    "SANU": "San Juan",
+    "SAOC": "Río Cuarto",
+    "SAOR": "Villa Reynolds",
+    "SAOS": "Valle del Conlara",
+    "SAOU": "San Luis",
+    "SARC": "Corrientes",
+    "SARE": "Resistencia",
+    "SARF": "Formosa",
+    "SARI": "Puerto Iguazú",
+    "SARL": "Paso de los Libres",
+    "SARP": "Posadas",
+    "SASA": "Salta",
+    "SASJ": "Jujuy",
+    "SATR": "Reconquista",
+    "SAVC": "Comodoro Rivadavia",
+    "SAVE": "Esquel",
+    "SAVT": "Trelew",
+    "SAVV": "Viedma",
+    "SAVY": "Puerto Madryn",
+    "SAWC": "El Calafate",
+    "SAWE": "Río Grande",
+    "SAWG": "Río Gallegos",
+    "SAWH": "Ushuaia",
+    "SAZB": "Bahía Blanca",
+    "SAZG": "General Pico",
+    "SAZM": "Mar del Plata",
+    "SAZN": "Neuquén",
+    "SAZR": "Santa Rosa",
+    "SAZS": "Bariloche",
+    "SAZT": "Tandil",
+    "SAZY": "San Martín de los Andes",
+}
+KINDS = {"FM": "from", "BECMG": "becoming", "TEMPO": "sometimes", "PROB": "chance"}
+
+
+def _utc(seconds: int) -> datetime:
+    return datetime.fromtimestamp(seconds, UTC)
+
+
+def _direction(entry: dict) -> int | None:
+    """Where the wind comes from; None when it is variable or calm."""
+    return entry["wdir"] if isinstance(entry.get("wdir"), int) and entry.get("wspd") else None
+
+
+def _wind(entry: dict) -> dict | None:
+    if entry.get("wspd") is None:
+        return None
+    gust = entry.get("wgst")
+    return {
+        "deg": _direction(entry),
+        "kmh": round(entry["wspd"] * KNOT_KMH),
+        "gust_kmh": None if gust is None else round(gust * KNOT_KMH),
+    }
+
+
+def _sky(weather: str | None) -> dict:
+    """Storm, rain and hail of the present weather codes, such as "-TSGR -TSRA"."""
+    groups = (weather or "").split()
+    here = [g for g in groups if not g.startswith("VC")]
+    rain = [g for g in here if re.search("RA|DZ", g)]
+    storm = "here" if any("TS" in g for g in here) else "near" if "VCTS" in groups else None
+    strength = None
+    if rain:
+        light = all(g.startswith("-") for g in rain)
+        strength = "heavy" if any(g.startswith("+") for g in rain) else "light" if light else "moderate"
+    return {"storm": storm, "rain": strength, "hail": any(re.search("GR|GS", g) for g in here)}
+
+
+def _turn(reports: list[dict], now: datetime) -> dict | None:
+    """The latest wind turn between two reports in a row, if it is recent."""
+    for before, after in reversed(list(pairwise(reports))):
+        if now - _utc(after["obsTime"]) > TURN_RECENT:
+            return None
+        start, end = _direction(before), _direction(after)
+        if start is None or end is None or max(before["wspd"], after["wspd"]) < TURN_KT:
+            continue
+        if abs((end - start + 180) % 360 - 180) >= TURN_DEG:
+            return {
+                "from_deg": start,
+                "to_deg": end,
+                "from_utc": iso(_utc(before["obsTime"])),
+                "to_utc": iso(_utc(after["obsTime"])),
+            }
+    return None
+
+
+def _changes(periods: list[dict], now: datetime) -> list[dict]:
+    """The changes of wind, storm, rain or hail that the forecast has for the next hours."""
+    wind, sky = _wind(periods[0]), _sky(periods[0].get("wxString"))
+    changes = []
+    for period in periods[1:]:
+        kind = "chance" if period.get("probability") else KINDS[period["fcstChange"]]
+        # The source fills what the text does not mention with what was there before.
+        new_wind, new_sky = _wind(period), _sky(period.get("wxString"))
+        same_wind = new_wind is None or new_wind == wind
+        if kind in ("from", "becoming"):
+            wind, old_sky, sky = new_wind or wind, sky, new_sky
+        else:
+            old_sky = sky
+        start = _utc(period["timeFrom"])
+        end = _utc((kind == "becoming" and period.get("timeBec")) or period["timeTo"])
+        if (same_wind and new_sky == old_sky) or start > now + AHEAD or end <= now:
+            continue
+        change = {
+            "kind": kind,
+            "from_utc": iso(start),
+            "to_utc": iso(end),
+            "wind": None if same_wind else new_wind,
+            "sky": new_sky,
+        }
+        changes.append({**change, "percent": period["probability"]} if kind == "chance" else change)
+    return changes
+
+
+def _forecasts(now: datetime, fetch: Callable[[str], bytes]) -> dict[str, dict]:
+    try:
+        answer = json.loads(fetch(f"{API}/taf?ids={','.join(NAMES)}&format=json"))
+        return {f["icaoId"]: {"raw": f["rawTAF"], "changes": _changes(f["fcsts"], now)} for f in answer}
+    except (goes.SatelliteError, ValueError, KeyError, TypeError, IndexError) as error:
+        log.warning("no airport forecasts: %s", error)
+        return {}
+
+
+def airports(now: datetime, fetch: Callable[[str], bytes] = goes.fetch) -> list[dict] | None:
+    """The latest report of each airport, its last wind turn and its forecast; None when the source fails."""
+    try:
+        answer = json.loads(fetch(f"{API}/metar?ids={','.join(NAMES)}&hours={HISTORY_HOURS}&format=json"))
+        by_code: dict[str, list[dict]] = {}
+        for report in sorted(answer, key=lambda r: r["obsTime"]):
+            if report["icaoId"] in NAMES:
+                by_code.setdefault(report["icaoId"], []).append(report)
+        found = [
+            {
+                "code": code,
+                "name": NAMES[code],
+                "lat": reports[-1]["lat"],
+                "lon": reports[-1]["lon"],
+                "utc": iso(_utc(reports[-1]["obsTime"])),
+                "wind": _wind(reports[-1]),
+                "sky": _sky(reports[-1].get("wxString")),
+                "raw": reports[-1]["rawOb"],
+                "turn": _turn(reports, now),
+            }
+            for code, reports in sorted(by_code.items())
+        ]
+    except (goes.SatelliteError, ValueError, KeyError, TypeError) as error:
+        log.warning("no airport reports: %s", error)
+        return None
+    forecasts = _forecasts(now, fetch) if found else {}
+    return [{**airport, "taf": forecasts.get(airport["code"])} for airport in found]

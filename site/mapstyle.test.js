@@ -54,3 +54,14 @@ test('villages of the base map are drawn only where the list has no city', () =>
   assert.deepEqual(places.coordinates, [[-64.18, -31.41], [-60.66, -32.95]])
   assert.ok(metres >= 1000 && metres <= 5000)
 })
+
+test('the mark of an airport is under the point and the arrow of a cell, and above the image', () => {
+  const ids = mapStyle('dark').layers.map((l) => l.id)
+  assert.ok(ids.indexOf('airport') > ids.indexOf('sky'))
+  assert.ok(ids.indexOf('airport') < ids.indexOf('arrow-halo'))
+})
+
+test('the route can be told from the arrow: it is dashed', () => {
+  assert.ok(layer('dark', 'route').paint['line-dasharray'])
+  assert.equal(layer('dark', 'arrow').paint['line-dasharray'], undefined)
+})

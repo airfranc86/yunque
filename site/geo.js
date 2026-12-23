@@ -5,6 +5,7 @@ const RAD = Math.PI / 180
 const STALE_MINUTES = 30
 const EXPIRED_MINUTES = 60 // the last time an arrow talks about
 const STILL_KMH = 5
+const TOUCH_KM = 30 // the points of an area are about 35 km apart
 
 export const LEVELS = { intense: 'intensa', strong: 'fuerte', moderate: 'moderada' }
 const TRENDS = {
@@ -118,7 +119,48 @@ export function countByLevel(cells) {
 /** Where the current cells were in an earlier image, with the flashes they had then. */
 export function positionsAt(cells, utc) {
   return cells.flatMap((cell) => {
-    const point = cell.track.find(([time]) => time === utc)
+    const point = seenAt(cell, utc)
     return point ? [{ cell, lat: point[1], lon: point[2], flashes: point[6] }] : []
   })
+}
+
+/** Km between two places. Flat, which is enough for a few hundred km. */
+function distance(lat1, lon1, lat2, lon2) {
+  return EARTH_KM * RAD * Math.hypot(lat2 - lat1, (lon2 - lon1) * Math.cos(lat1 * RAD))
+}
+
+const seenAt = (cell, utc) => cell.track.find(([time]) => time === utc)
+
+/**
+ * The cell whose cloud covers a place, the nearest one if there are several, or null.
+ * The area is the one of the latest image: for an earlier one it is moved to where the cloud was.
+ */
+export function cellAt(cells, lat, lon, utc = null) {
+  let best = { cell: null, km: TOUCH_KM }
+  for (const cell of cells) {
+    const now = cell.track.at(-1)
+    const then = utc ? seenAt(cell, utc) : now
+    if (!cell.area || !then) continue
+    const [north, east] = [then[4] - now[4], then[5] - now[5]]
+    for (const [areaLat, areaLon] of cell.area) {
+      const km = distance(lat, lon, areaLat + north, areaLon + east)
+      if (km < best.km) best = { cell, km }
+    }
+  }
+  return best.cell
+}
+
+/** Where the top of a cell was, image by image, up to the given one. As [lon, lat]. */
+export function routeOf(cell, utc) {
+  return cell.track.filter(([time]) => Date.parse(time) <= Date.parse(utc)).map(([, lat, lon]) => [lon, lat])
+}
+
+/** What a cell was like in one of its images. */
+export function thenOf(cell, utc) {
+  const at = `A las ${clock(utc)}: `
+  const point = seenAt(cell, utc)
+  if (!point) return `${at}todavía no se había detectado`
+  const [, , , top, , , flashes] = point
+  const seen = flashes == null ? '' : isQuiet(flashes) ? ', sin rayos detectados' : ` y ${flashCount(flashes)} en 10 min`
+  return `${at}tope de ${degrees(top)}${seen}`
 }
