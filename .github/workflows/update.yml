@@ -1,8 +1,9 @@
 name: Update the map
 
 on:
+  # GitHub starts schedules hours late or not at all, so each run starts the next one (see the job `next`).
+  # The schedule only revives the chain if it breaks.
   schedule:
-    # NOAA publishes each image about 10 min and 20 s after its scan starts, at :00, :10, :20...
     - cron: "2-59/10 * * * *"
   push:
     branches: [main]
@@ -10,16 +11,13 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   # Runs third-party packages, so it gets no permission to publish.
   build:
     name: Read the satellite
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency: build
     permissions:
       contents: read # to check out the code
     steps:
@@ -29,7 +27,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
       - name: Check the code
-        if: github.event_name != 'schedule'
+        if: github.event_name == 'push'
         run: |
           uv run ruff check .
           uv run pytest -q
@@ -45,6 +43,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency: pages
     permissions:
       pages: write # to publish the page
       id-token: write # GitHub Pages checks where the page comes from
@@ -54,3 +53,42 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # Its environment has a wait timer of 7 minutes, which uses no machine. It also runs when an image fails.
+  next:
+    name: Start the next update
+    needs: [build, deploy]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write # to start a run and delete old artifacts
+    environment:
+      name: next-update
+      deployment: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # The free plan stores 500 MB, and a day of pages is about 700 MB.
+      - name: Delete the pages of older runs
+        continue-on-error: true
+        run: |
+          gh api --paginate "repos/$GH_REPO/actions/artifacts?name=github-pages&per_page=100" \
+            --jq ".artifacts[] | select(.workflow_run.id < $GITHUB_RUN_ID) | .id" |
+            while read -r id; do gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"; done
+      - name: Start it when the next image is ready
+        run: |
+          # NOAA publishes each image about 10 min and 20 s after its scan starts, at :00, :10, :20...
+          left=$(( 600 - ($(date +%s) - 60) % 600 ))
+          if [ "$left" -le 180 ]; then sleep "$left"; fi
+          newest=$(gh run list --workflow update.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ "$newest" != "$GITHUB_RUN_ID" ]; then
+            echo "Run $newest is newer and starts the next one."
+            exit 0
+          fi
+          for wait in 10 30 60 0; do
+            gh workflow run update.yml --ref main && exit 0
+            sleep "$wait"
+          done
+          exit 1

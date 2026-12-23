@@ -99,7 +99,9 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
   of 52° S. Flashes say nothing about rain or hail.
 - The cloud top can look shifted 10 to 17 km from its real place (no parallax correction).
 - A storm cut by the edge of the area (longitude −76 to −52, latitude −56 to −20) gets no arrow.
-- The GitHub schedule is not punctual, and GitHub may stop schedules of repositories without activity for 60 days.
+- GitHub starts schedules hours late or not at all. Each run starts the next one instead, after the wait timer of the
+  environment `next-update` (7 minutes, free on public repositories). The schedule only revives a broken chain, and
+  GitHub may stop it after 60 days without activity. To stop the updates, disable the workflow.
 
 ## Credits
 
