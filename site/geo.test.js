@@ -247,6 +247,18 @@ test('a card says nothing about what it does not know', () => {
   assert.deepEqual(old.map(({ text }) => text), ['Iba al este a 49 km/h', 'Sin rayos detectados', 'La nube llegaba a unos 12 km de altura'])
 })
 
+test('a cloud without flashes that seems to go over 100 km/h gets no course', () => {
+  const fast = { ...cell, speed_kmh: 138, flashes: 0 }
+  assert.equal(describe(fast)[1], 'Rumbo poco confiable')
+  assert.equal(describe(fast, true)[1], 'Rumbo poco confiable')
+  assert.equal(factsOf(fast)[0].icon, 'dot')
+  assert.deepEqual(openingOf([fast], { 30: 40, 60: 62 }), [[fast.lon, fast.lat]])
+  // With flashes, without data of them, or up to 100 km/h, the course stays.
+  for (const kept of [{ flashes: 3 }, { flashes: null }, { speed_kmh: 100 }]) {
+    assert.match(describe({ ...fast, ...kept })[1], /^Va al este a 1[03]/)
+  }
+})
+
 test('how many active cores the image has, and nothing without lightning data', () => {
   assert.equal(coresOf([[], []]), '2 núcleos activos')
   assert.equal(coresOf([[]]), '1 núcleo activo')

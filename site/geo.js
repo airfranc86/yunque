@@ -5,6 +5,7 @@ const RAD = Math.PI / 180
 const STALE_MINUTES = 30
 const EXPIRED_MINUTES = 60 // the last time an arrow talks about
 const STILL_KMH = 5
+const DOUBTFUL_KMH = 100 // without flashes, most of these cells are not found again half an hour later
 const TOUCH_KM = 30 // the points of an area are about 35 km apart
 const KNOWN_PEOPLE = 5000 // a town that people of other towns know
 const KNOWN_KM = 60 // a known town this close is told instead of a nearer hamlet
@@ -66,8 +67,11 @@ export function direction(bearing) {
   return DIRECTIONS[Math.round(bearing / 45) % 8]
 }
 
+/** A speed that cannot be trusted: that of a fast cloud without flashes. */
+export const isDoubtful = (cell) => isQuiet(cell.flashes) && cell.speed_kmh > DOUBTFUL_KMH
+
 export function isMoving(cell) {
-  return cell.speed_kmh !== null && cell.speed_kmh >= STILL_KMH
+  return cell.speed_kmh !== null && cell.speed_kmh >= STILL_KMH && !isDoubtful(cell)
 }
 
 /** Temperature with its decimal: rounded, -59,6 would look like the next level. */
@@ -77,6 +81,7 @@ export const degrees = (celsius) => `${celsius.toFixed(1).replace('-', '−').re
 export function describe(cell, expired = false) {
   const title = `Celda ${LEVELS[cell.level]}`
   if (cell.speed_kmh === null) return [title, 'Recién detectada: todavía sin rumbo']
+  if (isDoubtful(cell)) return [title, 'Rumbo poco confiable', expired ? undefined : TRENDS[cell.trend]].filter(Boolean)
   const course = `al ${direction(cell.bearing_deg)} a ${Math.round(cell.speed_kmh)} km/h`
   if (expired) return [title, isMoving(cell) ? `Iba ${course}` : 'Estaba casi quieta']
   const movement = isMoving(cell) ? `Va ${course}` : 'Casi quieta'

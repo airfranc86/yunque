@@ -91,6 +91,9 @@ test('a storm that goes elsewhere, is still or has no course yet is only near', 
   assert.match(say(dataOf(storm(50, 0, 60))), /Su flecha no pasa por ahí/)
   assert.match(say(dataOf(storm(50, 90, 2))), /Casi no se mueve/)
   assert.match(say(dataOf(storm(50, null, null))), /Todavía no se sabe hacia dónde va/)
+  const doubtful = storm(50, 90, 138)
+  doubtful.cell.flashes = 0
+  assert.match(say(dataOf(doubtful)), /Su rumbo es poco confiable/)
 })
 
 test('under the cloud of a storm whose lightning is elsewhere, it says so', () => {

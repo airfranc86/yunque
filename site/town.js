@@ -1,6 +1,6 @@
 /** "Does it come to my town?": the search of a town and what its nearest storms are about to do. No DOM here. */
 
-import { ageOf, cellAt, clock, destination, direction, distance, isInside, isMoving } from './geo.js'
+import { ageOf, cellAt, clock, destination, direction, distance, isDoubtful, isInside, isMoving } from './geo.js'
 
 const RAD = Math.PI / 180
 const MOST = 8 // towns in the answer to a search
@@ -92,6 +92,7 @@ function timesOf(minutes, utc, now) {
 
 function courseOf(cell) {
   if (!cell || cell.speed_kmh === null) return 'Todavía no se sabe hacia dónde va.'
+  if (isDoubtful(cell)) return 'Su rumbo es poco confiable.'
   return isMoving(cell) ? 'Su flecha no pasa por ahí, pero puede cambiar de rumbo o crecer.' : 'Casi no se mueve, pero puede crecer.'
 }
 

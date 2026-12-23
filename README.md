@@ -298,11 +298,15 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
   cell. The centre is the one of its cold core (−65 °C, at least 1,000 km²), or of the whole cell when it has none.
   With the whole cloud always as the centre, a large storm lost its arrow each time that a second core appeared.
 - Merging cells move the centre without real movement. The speed is the median of the steps of the last hour, so one jump
-  does not turn the arrow once the cell is in four images. Several jumps in a row still can.
+  of the centre does not turn the arrow once the cell is in four images. Several jumps in a row still can, and so can one
+  jump of the lightning while it has been in three images only. Waiting for a fourth did not make the arrows better.
 - The arrow waits for the third image of a cell. With two, about one arrow in eight pointed against the nearest large
   storm; with three, one in ten. Some of those are real, because cells do not all move the same way.
 - The page stops at zoom 10: the satellite pixels are 2 km wide, so a closer view would only show a blur.
 - A cell slower than 5 km/h is called almost still and gets no arrow and no circles.
+- A cell without flashes that seems to go over 100 km/h gets no arrow and no circles either, and the page says that its
+  course is not reliable. On the five nights above, three of four arrows over 100 km/h were of clouds without flashes, and
+  the cell of three of four was not found again 30 minutes later, against four of ten below 60 km/h.
 - The height of a cloud is an estimate from its temperature, on pixels of 10 km. It arrives after the image, so it is
   usually the one of 10 minutes before: over 48 cells the difference was 0.3 km (median), and 1.6 km or more in one of ten.
 - A cold high cloud without a storm can count as a cell. Those without flashes have a hollow point.
