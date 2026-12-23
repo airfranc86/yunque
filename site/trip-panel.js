@@ -217,7 +217,9 @@ export function tripPanel(page) {
       $('trip-from').focus()
     })
     where.append(change)
-    const [title, text] = wait ? [wait.title, wait.text] : wordsOfTrip(storms, points, now)
+    // The storm that comes to a standing car heads the panel, unless it is less urgent than what the road says.
+    const head = storms.kind === 'meet' && wait?.level === 'orange' ? null : wait
+    const [title, text] = head ? [head.title, head.text] : wordsOfTrip(storms, points, now)
     const list = element('ul')
     list.className = 'rows'
     list.append(...storms.stretches.map((stretch) => {
@@ -233,19 +235,19 @@ export function tripPanel(page) {
     const answer = [
       where, element('h2', title), storms.stretches.length ? list : null, element('p', text), ...followed(now), see,
       far && element('p', `Lo que sigue después de las ${hourOf(storms.until)} todavía no se puede ver: es la parte punteada.`),
-      ...(lost ? [] : [length, ...alertBoxes(now)]), page.credits(wait ? wait.odds : tripOddsOf(storms, now)),
+      ...(lost ? [] : [length, ...alertBoxes(now)]), page.credits(head ? head.odds : tripOddsOf(storms, now)),
     ].filter(Boolean)
     $('trip-answer').ariaLive = stop ? 'off' : 'polite' // the alarm is what has to be read aloud on the way
     if ($('trip-answer').innerHTML !== answer.map((part) => part.outerHTML).join('')) $('trip-answer').replaceChildren(...answer)
   }
 
   /** The kilometre of the road where the car is, or null if it is not followed. */
-  const kmOf = () => (car ? (trip.points.findLast(({ at }) => at <= Date.now()) ?? trip.points[0]).km : null)
+  const kmOf = (time = Date.now()) => (car ? (trip.points.findLast(({ at }) => at <= time) ?? trip.points[0]).km : null)
 
   const nameOf = () => (trip ? `${trip.from.properties.name} a ${trip.to.properties.name}` : null)
 
-  /** The alarm of a followed car that stands, or null. */
-  const waiting = (now) => (car ? waitAlarmOf(page.data(), page.alerts(), car, kmOf(), now) : null)
+  /** The alarm of a followed car that stands, or null. At the kilometre where it was last seen: closed, it stays closed. */
+  const waiting = (now) => (car ? waitAlarmOf(page.data(), page.alerts(), car, kmOf(car.at), now) : null)
 
   for (const side of ['from', 'to']) {
     $(`trip-${side}`).addEventListener('input', () => {

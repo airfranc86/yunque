@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 
 import { destination } from './geo.js'
+import { isSame } from './risk.js'
 
 // watch.js listens to the page as soon as it is read.
 globalThis.document = { addEventListener: () => {} }
@@ -14,11 +15,15 @@ const NOW = Date.parse('2026-12-23T20:17:00Z')
 // East along the parallel of 32° S, 100 km in each hour, from 64° W.
 const place = (km) => { const [lon, lat] = destination(-32, -64, 90, km); return [lon, lat] }
 const route = { geometry: { coordinates: Array.from({ length: 41 }, (_, i) => place(i * 10)) }, duration: 4 * 3600, distance: 400000, legs: [{ annotation: { duration: Array(40).fill(360) } }] }
-// At km 0 of the road, going east at 60 km/h: behind a car that drives, on the way to one that stands at km 50.
-const [lon, lat] = place(0)
-const storm = { id: 'c1', lat, lon, area: [[lat, lon]], speed_kmh: 60, bearing_deg: 90, level: 'strong', flashes: 90, track: [[IMAGE, lat, lon, -65, lat, lon, 90]] }
-const core = [0, 60, 120, 180, 240, 300, 360].map((b) => destination(lat, lon, b, 4))
-const data = { image_utc: IMAGE, cells: [storm], frames: [{ utc: IMAGE, cores: [core] }] }
+/** A storm on the road at this kilometre, going east, and its lightning of now around it. */
+function stormAt(km, speed) {
+  const [lon, lat] = place(km)
+  const cell = { id: `c${km}`, lat, lon, area: [[lat, lon]], speed_kmh: speed, bearing_deg: 90, level: 'strong', flashes: 90, track: [[IMAGE, lat, lon, -65, lat, lon, 90]] }
+  return { cell, core: [0, 60, 120, 180, 240, 300, 360].map((b) => destination(lat, lon, b, 4)) }
+}
+const weather = (...storms) => ({ image_utc: IMAGE, cells: storms.map(({ cell }) => cell), frames: [{ utc: IMAGE, cores: storms.map(({ core }) => core) }] })
+// Behind a car that drives, on the way to one that stands at km 50.
+const data = weather(stormAt(0, 60))
 const towns = ['Origen', 'Destino'].map((name, i) => ({ geometry: { coordinates: place(i * 400) }, properties: { name, country: 'AR', people: 1000 } }))
 
 function fake(name, textContent = '') {
@@ -36,7 +41,7 @@ function fake(name, textContent = '') {
 }
 
 /** A panel whose trip from km 0 is followed from km 50, and how to move the car and the clock. */
-async function followedAt50() {
+async function followedAt50(seen = data) {
   const nodes = {}
   let watched = null
   document.getElementById = (id) => (nodes[id] ??= fake('div'))
@@ -45,7 +50,7 @@ async function followedAt50() {
   const panel = tripPanel({
     element: fake, icon: () => fake('svg'), row: ({ title, open }) => Object.assign(fake('li', title), { open }),
     riskBox: () => fake('div'), credits: (text) => text && fake('p', text), loudButton: () => fake('button'),
-    towns: () => towns, data: () => data, alerts: () => null, alertsNote: () => null,
+    towns: () => towns, data: () => seen, alerts: () => null, alertsNote: () => null,
     draw: () => {}, mark: () => {}, go: () => {}, lead: () => {}, changed: () => {},
   })
   panel.propose(towns[0])
@@ -64,7 +69,8 @@ async function followedAt50() {
     at(km)
   }
   at(50)
-  return { after, titles: () => panel.alarms(Date.now()).map(({ title }) => title), told: () => nodes['trip-answer'].innerHTML }
+  const alarms = () => panel.alarms(Date.now())
+  return { after, alarms, titles: () => alarms().map(({ title }) => title), told: () => nodes['trip-answer'].innerHTML }
 }
 
 const COMING = 'Una tormenta con rayos va hacia el lugar donde está el auto'
@@ -91,6 +97,22 @@ test('a car that sends no more places counts as standing where it was', async (t
   const car = await followedAt50()
   mock.timers.tick(3 * MIN)
   assert.deepEqual(car.titles(), [COMING])
+  const [first] = car.alarms()
+  mock.timers.tick(15 * MIN) // the planned car would be 25 km further: the alarm that was closed must not call again
+  assert.ok(isSame(car.alarms()[0], first))
+})
+
+test('a storm that is less urgent for a standing car does not take the headline from the road', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  // Behind, a slow one that is late to reach km 50. At km 90, one that stays: the road meets it.
+  const car = await followedAt50(weather(stormAt(0, 35), stormAt(90, 0)))
+  for (const km of [50, 50, 50]) car.after(1, km)
+  const wait = car.alarms().find(({ waits }) => waits)
+  assert.equal(wait.level, 'orange')
+  assert.ok(car.told().includes('<h2>Hay riesgo de cruzarse con una tormenta con rayos</h2>'))
+  assert.ok(!car.told().includes(COMING))
+  assert.ok(wait.odds && !car.told().includes(wait.odds))
 })
 
 test('a car that keeps driving is not warned of what it leaves behind', async (t) => {

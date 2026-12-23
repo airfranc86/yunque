@@ -225,8 +225,8 @@ The page has to be open on the screen, which it keeps on.
 
 The answer of the road counts that the car drives away from what comes from behind. So a car that has not left a circle
 of 500 m for 3 minutes (wider if its place is imprecise), or that sends no more places, is also told what "Mi ciudad"
-would tell the place where it is (`waitAlarmOf`). Neither the circle nor the minutes are measured, and the trips below
-have no stops.
+would tell the place where it is (`waitAlarmOf`), and it heads the panel unless what the road says is more urgent.
+Neither the circle nor the minutes are measured, and the trips below have no stops.
 
 Measured with 6,120 invented trips followed for their whole length over the same nights, 21,979 hours of driving, with
 images that arrive 17 minutes late:
