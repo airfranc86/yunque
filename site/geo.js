@@ -29,7 +29,8 @@ const TIME = new Intl.DateTimeFormat('es-AR', {
 /** If a phone draws the page as on a computer (980 px) and then shrinks it, with all its buttons. */
 export function isShrunk(page, screen) {
   const side = page.width > page.height ? Math.max : Math.min
-  return page.width > 1.5 * side(screen.width, screen.height)
+  // On a wider screen a wide page only means that the browser is zoomed out.
+  return Math.min(screen.width, screen.height) < 600 && page.width > 1.5 * side(screen.width, screen.height)
 }
 
 /** Point reached from a place, as [lon, lat]. */

@@ -206,6 +206,7 @@ test('a phone that shows the page as on a computer, where every button is tiny',
   assert.equal(isShrunk({ width: 998, height: 380 }, phone), false) // on its side, in browsers that turn the screen or not
   assert.equal(isShrunk({ width: 998, height: 380 }, { width: 998, height: 448 }), false)
   assert.equal(isShrunk({ width: 800, height: 1200 }, { width: 800, height: 1280 }), false) // a tablet
+  assert.equal(isShrunk({ width: 2732, height: 1300 }, { width: 1366, height: 768 }), false) // a laptop with the page at 50 %
 })
 
 test('how high the cloud reaches, to half a kilometre', () => {

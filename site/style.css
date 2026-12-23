@@ -194,12 +194,13 @@ h1 { align-self: end; min-width: 25.5rem; }
 
 main { position: relative; flex: 1; min-height: 0; }
 #map { position: absolute; inset: 0; background: var(--ground); }
+/* Between the switch and the zoom, where a short card does not reach. */
 #notice, .notice {
-  position: absolute; z-index: 3; top: 7.5rem; left: var(--edge); max-width: min(24rem, calc(100% - 6rem));
+  position: absolute; z-index: 3; top: 10px; left: calc(max(10px, env(safe-area-inset-left)) + 2 * var(--button) + 16px); max-width: 24rem;
   padding: 0.6rem 0.9rem;
 }
 /* Drawn for a computer and shrunk to a phone: this has to be read before anything else. */
-.shrunk #notice { z-index: 5; right: var(--edge); max-width: none; padding: 1.5rem; font-size: 2.25rem; line-height: 1.35; }
+.shrunk #notice { z-index: 5; top: 7.5rem; right: var(--edge); left: var(--edge); max-width: none; padding: 1.5rem; font-size: 2.25rem; line-height: 1.35; }
 
 /* FIX: left con safe-area, para que en horizontal el selector no quede bajo el notch. */
 #theme { position: absolute; z-index: 2; top: 10px; left: max(10px, env(safe-area-inset-left)); display: flex; padding: 3px; border: 1px solid var(--line); border-radius: var(--surface); background: var(--panel); }
@@ -362,8 +363,9 @@ nav { display: flex; gap: 0.5rem; }
   /* A strip of map stays above an open panel: touching it closes the panel. */
   .sheet { max-height: 56vh; max-height: max(15rem, calc(100dvh - 25rem)); --inside: 0.8rem; --under: 0.9rem; }
   #hint { bottom: 4.5rem; } /* above the sources while they are open */
-  /* The card takes the lower part of the map, so the notice goes to the very top. */
-  main:has(#card:not([hidden])) #notice { top: 8px; right: var(--edge); z-index: 4; max-width: none; font-size: var(--small); line-height: 1.35; }
+  #notice { right: calc(var(--button) + 20px); max-width: none; font-size: var(--small); line-height: 1.35; }
+  /* A tall card leaves no room for it, and says by itself that its data are old. */
+  main:has(#card:not([hidden]) #card-full[open]:not([hidden])) #notice { visibility: hidden; }
   /* The sources of the map stay in view under the card. */
   #card { right: var(--edge); bottom: 2.75rem; width: auto; max-height: min(calc(100% - 3.5rem), max(56%, 13.5rem)); }
   #card:has(#card-full.plain) { max-height: 70%; }
@@ -418,6 +420,7 @@ nav { display: flex; gap: 0.5rem; }
   #play { min-width: 0; }
   .sheet { max-height: 70dvh; }
   #hint { bottom: 3.5rem; } /* above the sources while they are open */
+  #notice { left: auto; right: calc(var(--button) + 26px); max-width: calc(54% - 7rem); } /* the card takes the other side */
   /* At one side, so that the storm stays in view. */
   #card { right: auto; bottom: 0.75rem; width: min(20rem, 46%); max-height: calc(100% - 1.5rem); }
 }
@@ -442,7 +445,11 @@ nav { display: flex; gap: 0.5rem; }
   #card .body > * { flex: 1 0 100%; }
   #card .body > .actions { flex: 3 1 0; }
   #card .body > #card-full:not([open], .plain) { flex: 2 1 0; margin-top: 0.7rem; }
-  #card-full > summary { padding: 0 0.5rem; }
+  #card-full > summary { padding: 0 0.5rem; white-space: nowrap; }
+}
+/* Both still fit in one line at 320 px. */
+@media (max-width: 380px) {
+  #card-play, #card-full > summary { gap: 0.3rem; padding: 0 0.35rem; }
 }
 /* The storm grows once, when the page opens: the tower rises and the wind spreads its anvil. */
 @media (prefers-reduced-motion: no-preference) {

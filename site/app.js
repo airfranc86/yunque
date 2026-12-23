@@ -38,6 +38,7 @@ let towns = null
 let moved = false // the map is where the person left it, and only they move it
 let lost = null // the title of the storm that was on the card and is no longer in the latest image
 let fromList = false // the card was opened from the list, and closing it goes back there
+let unfolded = false // the cell showed all its data when its airport was opened, and going back shows them again
 let noSky = false // the satellite picture failed
 let timer = null
 let loading = null // the playback that waits for its images
@@ -151,7 +152,7 @@ function drawNotice() {
   const shrunk = navigator.maxTouchPoints > 0 && isShrunk({ width: innerWidth, height: innerHeight }, screen)
   document.documentElement.classList.toggle('shrunk', shrunk)
   if (noMap) text = 'Este navegador no puede mostrar el mapa (falta WebGL). Las celdas están en "Lista de celdas".'
-  else if (expired) text = `Datos atrasados: la última imagen es de las ${clock(data.image_utc)}. Las flechas se ocultan hasta que llegue una nueva.`
+  else if (expired) text = `Datos atrasados, de las ${clock(data.image_utc)}. Las flechas vuelven con la próxima imagen.`
   else if (shrunk) text = 'El navegador muestra esta página como en una computadora, y todo queda muy chico. Para agrandarla: menú ⋮, "Sitio para computadoras", y destildarlo.'
   else if (noSky) text = 'No se pudo cargar la imagen del satélite. Las celdas y sus flechas se muestran igual.'
   else if (noBaseMap) text = 'No se pudo cargar el mapa de fondo. Las celdas y sus flechas se muestran igual.'
@@ -420,6 +421,7 @@ function openCell(cell) {
 }
 
 function openAirport(a) {
+  if (!airport) unfolded = $('card-full').open
   toLatest()
   lost = null
   airport = a.code
@@ -830,7 +832,10 @@ $('card-latest').addEventListener('click', () => {
   toLatest()
   $('card').focus()
 })
-$('card-back').addEventListener('click', () => openCell(cellOf(selected)))
+$('card-back').addEventListener('click', () => {
+  openCell(cellOf(selected))
+  $('card-full').open = unfolded
+})
 for (const button of document.querySelectorAll('.sheet-close')) {
   button.addEventListener('click', () => {
     const panel = button.closest('details')
@@ -851,6 +856,7 @@ document.addEventListener('keydown', ({ key }) => {
   open.querySelector('summary').focus()
 })
 document.querySelectorAll('.sheet, #card .body').forEach(pointToMore)
+addEventListener('resize', drawNotice)
 refresh()
 setInterval(() => {
   if (document.hidden) return
