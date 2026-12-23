@@ -121,6 +121,31 @@ one of 360,000 km² that was all at −65 °C or colder. Measured over 8 images 
 Each image has its own lines, so they move when the last 2 hours are played. They are not followed from one image to the
 next, so they have no name and no arrow. Without lightning data there are no lines.
 
+## Does it come to my town?
+
+The search takes one of the 1,187 Argentine towns of `site/cities.json` and answers with the active cores of the latest
+image (`site/town.js`). Each core moves with the arrow of its cell for 60 minutes. If it passes within 15 km of the town,
+plus 0.2 km per minute ahead, the storm is coming. The town is kept in the browser and is never sent.
+
+Measured on 61 images of the night of 2026-12-22, over 653 towns at least 25 km apart. "Lightning" is one flash or more
+within 15 km of the town in the hour after the image:
+
+| Answer | Times | Followed by lightning |
+|---|---|---|
+| Here: a core within 15 km | 1,539 | 90% |
+| Coming | 1,356 | 83% |
+| Under the cloud of a storm, with its cores elsewhere | 4,952 | 40% |
+| Near: a core within 60 km, not coming | 1,718 | 31% |
+| None | 30,268 | 3% |
+
+- The hours on the page go from 30 minutes before the time of the arrow to 20 after it: 83% of the storms that came did so
+  in them.
+- Only 24% of the 3,252 arrivals had been called "coming": many storms are born or grow near the town. That is why the page
+  never says that there is no risk, and gives the hour until which it looks.
+- Moving the whole cloud instead of its cores was tried first: only 33 to 37% of its warnings were followed by lightning.
+- It is one night, the same one that was used to choose the distances. More nights have to be measured.
+- South of 52° S the satellite sees almost no lightning, so the page gives no answer there.
+
 ## Airports
 
 Reports (METAR) and forecasts (TAF) come from NOAA's [Aviation Weather Center](https://aviationweather.gov/data/api/),

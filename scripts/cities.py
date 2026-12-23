@@ -21,6 +21,12 @@ OUT = Path("site/cities.json")
 MARGIN = 3  # degrees around the area of the satellite image
 MIN_PEOPLE_ABROAD = 5_000  # in Argentina, every place of the list
 NEIGHBOURHOODS = {"PPLX"}
+# The codes of GeoNames, from 01 to 24.
+PROVINCES = (
+    "Buenos Aires,Catamarca,Chaco,Chubut,Córdoba,Corrientes,Ciudad de Buenos Aires,Entre Ríos,Formosa,Jujuy,"
+    "La Pampa,La Rioja,Mendoza,Misiones,Neuquén,Río Negro,Salta,San Juan,San Luis,Santa Cruz,Santa Fe,"
+    "Santiago del Estero,Tierra del Fuego,Tucumán"
+).split(",")
 
 
 def select(lines: Iterable[str]) -> dict:
@@ -37,6 +43,8 @@ def select(lines: Iterable[str]) -> dict:
             continue
         capital = int(kind == "PPLC" or (kind == "PPLA" and country == "AR"))
         properties = {"name": name, "people": people, "capital": capital, "country": country}
+        if country == "AR":
+            properties["province"] = PROVINCES[int(f[10]) - 1]
         point = {"type": "Point", "coordinates": [round(lon, 3), round(lat, 3)]}
         places.append({"type": "Feature", "geometry": point, "properties": properties})
     places.sort(key=lambda p: -p["properties"]["people"])

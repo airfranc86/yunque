@@ -6,10 +6,10 @@ from pathlib import Path
 from scripts import cities
 
 
-def row(name, lat, lon, kind="PPL", country="AR", people=5000):
+def row(name, lat, lon, kind="PPL", country="AR", people=5000, province="05"):
     fields = [""] * 19
     fields[1], fields[4], fields[5], fields[7] = name, str(lat), str(lon), kind
-    fields[8], fields[14] = country, str(people)
+    fields[8], fields[10], fields[14] = country, province, str(people)
     return "\t".join(fields)
 
 
@@ -48,6 +48,21 @@ def test_provincial_capitals_of_the_neighbours_do_not_push_out_larger_argentine_
         ]
     )
     assert [f["properties"]["capital"] for f in found["features"]] == [1, 0]
+
+
+def test_argentine_places_carry_their_province_because_many_share_their_name():
+    found = cities.select(
+        [row("San Martín", -33.08, -68.47, province="13"), row("Salto", -31.4, -57.9, country="UY")]
+    )
+    assert [f["properties"].get("province") for f in found["features"]] == ["Mendoza", None]
+
+
+def test_no_two_places_of_the_published_file_look_the_same():
+    features = json.loads(Path("site/cities.json").read_text("utf-8"))["features"]
+    argentine = [f["properties"] for f in features if f["properties"]["country"] == "AR"]
+    assert all(p["province"] for p in argentine)
+    seen = {(p["name"], p["province"], p["people"]) for p in argentine}  # what the search of the page shows
+    assert len(seen) == len(argentine)
 
 
 def test_the_published_file_has_the_capital_of_every_province():

@@ -1,10 +1,12 @@
-import { AttributionControl, Map, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
+import { AttributionControl, Map, Marker, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
 import { forecastOf, isFresh, reportOf, skyOf, turnOf, viewOf, windOf } from './airports.js'
 import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
 import { mapStyle, THEMES, unlisted } from './mapstyle.js'
+import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
 
 const DATA = 'data/'
 const LOST = 'Esta celda ya no se distingue: pudo unirse a otra, dividirse, deshacerse o irse al mar.'
+const ASK_TOWN = '¿Viene a mi ciudad?'
 const NO_AIRPORTS = 'No se pudieron leer los reportes de los aeropuertos.'
 const REFRESH_MS = 2 * 60 * 1000
 const FRAME_MS = 450
@@ -13,6 +15,7 @@ const CREDITS_MS = 6000
 const COPIED_MS = 4000
 const BY_HAND_MS = 20000 // to copy the link by hand when the browser does not let the page do it
 const TOUCH_PX = 22
+const PIN_PX = 48 // the mark of a town, over its place
 const FAR_TOUCH_PX = 11 // of an airport, when the whole country is on screen and it would take the taps of its storm
 const NEAR_ZOOM = 5.5
 const STORM_ZOOM = 6.5 // closer than this, only a piece of a large storm fits
@@ -20,6 +23,7 @@ const COUNTRY = [[-72, -40], [-54, -22]]
 const SMALL_PX = 480 // the shorter side of the map of a phone, upright or not: with the whole country in view its arrows are too short
 const THEME_KEY = 'yunque-map'
 const HINT_KEY = 'yunque-hint'
+const TOWN_KEY = 'yunque-town'
 const PHONE = matchMedia('(max-width: 720px), (max-height: 480px)') // the card opens short, to leave the map in view
 
 const $ = (id) => document.getElementById(id)
@@ -35,6 +39,8 @@ let hovered = null // what is under the mouse, as `touched` gives it
 let marks = [] // the points on the map that can be touched
 let popup = null
 let towns = null
+let town = null // the one that the person chose, from `towns`
+let pin = null // its mark on the map
 let moved = false // the map is where the person left it, and only they move it
 let lost = null // the title of the storm that was on the card and is no longer in the latest image
 let fromList = false // the card was opened from the list, and closing it goes back there
@@ -148,6 +154,7 @@ function drawStatus() {
     drawCard()
   }
   drawNotice()
+  drawTown()
 }
 
 /** One notice at a time, the one that matters most. */
@@ -374,7 +381,11 @@ function goTo(points, maxZoom, options = {}) {
   const { offsetWidth: width, offsetTop: top, offsetLeft: left } = $('card')
   const { clientWidth, clientHeight } = map.getContainer()
   const beside = width < clientWidth / 2
-  const above = clientHeight < 500 ? 12 : 76 // on a short map the card needs the room more than the margin of the top
+  const panel = $('town').lastElementChild
+  const under = panel.offsetTop + panel.offsetHeight + PIN_PX
+  const asking = $('town').open && under < clientHeight - 160 // on a phone the panel leaves no map to move
+  // On a short map the card needs the room more than the margin of the top.
+  const above = asking ? under : clientHeight < 500 ? 12 : 76
   const padding = { top: above, right: beside ? 64 : 110, // the time of the arrow hangs to its side
     // A tall card never takes all the height: without room left, the map would not move at all.
     bottom: beside ? 40 : Math.min(clientHeight - top + 8, clientHeight - above - 24), left: beside ? left + width + 32 : 32 }
@@ -399,7 +410,8 @@ function showCountry() {
   map.fitBounds(COUNTRY, { padding: 10 })
 }
 
-const goToCell = (cell) => goTo([
+const goToCell = (cell, also = []) => goTo([
+  ...also,
   ...routeOf(cell, data.image_utc), [cell.lon, cell.lat],
   // The whole circle of each margin, not only its centre.
   ...(isMoving(cell) ? reach(cell, data.margins_km).flatMap(({ point: [lon, lat], km }) => circle(lat, lon, km, 8)) : []),
@@ -411,8 +423,8 @@ function toLatest() {
   if (!isLatest()) show(data.frames.length - 1)
 }
 
-/** Opens a storm: its card, its route, and its arrow and circles growing again. */
-function openCell(cell) {
+/** Opens a storm: its card, its route, and its arrow and circles growing again. `also` are other places to keep in view. */
+function openCell(cell, also) {
   selected = cell.id
   airport = lost = null
   forgetHint()
@@ -422,7 +434,7 @@ function openCell(cell) {
   if (!ready) return
   paintChosen()
   if (!ageOf(data.image_utc, Date.now()).expired) growProjections(cell.id)
-  goToCell(cell)
+  goToCell(cell, also)
 }
 
 function openAirport(a) {
@@ -482,6 +494,76 @@ function drawList() {
     return details
   })
   $('airports').replaceChildren(...drawn)
+}
+
+const idOf = ({ geometry }) => geometry.coordinates.join()
+const placeOfTown = () => ({ lat: town.geometry.coordinates[1], lon: town.geometry.coordinates[0] })
+
+/** The chosen town: its name on the button, its mark on the map and what the latest image says about it. */
+function drawTown() {
+  $('town-name').textContent = town?.properties.name ?? ASK_TOWN
+  $('town-answer').hidden = !town
+  $('town-ask').hidden = Boolean(town)
+  if (ready && town && !pin) {
+    const mark = element('div')
+    mark.className = 'pin'
+    mark.append(icon('pin'))
+    pin = new Marker({ element: mark, anchor: 'bottom' }).setLngLat(town.geometry.coordinates).addTo(map)
+    mark.ariaHidden = 'true'
+  }
+  if (!town || !data) return
+  const outlook = outlookOf(data, placeOfTown(), Date.now())
+  const [title, text] = wordsOf(outlook, town.properties.name, data.image_utc, Date.now())
+  const from = element('p', ['Es una estimación, no una alerta.', oddsOf(outlook.kind), ''].filter((part) => part !== null).join(' '))
+  from.className = 'credits'
+  from.append(Object.assign(element('a', 'Alertas del SMN'), { href: 'https://www.smn.gob.ar/', target: '_blank', rel: 'noopener' }))
+  const change = Object.assign(element('button', 'Cambiar'), { type: 'button', ariaLabel: 'Cambiar de localidad' })
+  change.addEventListener('click', () => {
+    chooseTown(null)
+    $('town-search').focus()
+  })
+  const where = element('p', labelOf(town, towns))
+  where.className = 'where'
+  where.append(change)
+  const see = outlook.cell && Object.assign(element('button', 'Ver esa tormenta'), { type: 'button' })
+  see?.addEventListener('click', () => {
+    $('town').open = false
+    openCell(outlook.cell, [town.geometry.coordinates])
+  })
+  const answer = [where, element('h2', title), element('p', text), see, from].filter(Boolean)
+  // Announced only when it changes.
+  if ($('town-answer').innerHTML !== answer.map((part) => part.outerHTML).join('')) $('town-answer').replaceChildren(...answer)
+}
+
+/** Keeps a town, on this device only, or forgets it. */
+function chooseTown(next) {
+  town = next
+  keep(TOWN_KEY, town ? idOf(town) : '')
+  pin?.remove()
+  pin = null
+  $('town-search').value = ''
+  drawFound()
+  drawTown()
+}
+
+function openTown(next) {
+  if (!$('card').hidden) closeCard()
+  toLatest()
+  chooseTown(next)
+  $('town-answer').focus()
+  if (!data) return
+  const { cell } = outlookOf(data, placeOfTown(), Date.now())
+  goTo([town.geometry.coordinates, ...(cell ? [[cell.lon, cell.lat]] : [])], STORM_ZOOM)
+}
+
+/** The towns that match what is being written. */
+function drawFound() {
+  const text = $('town-search').value.trim()
+  const found = towns ? findTowns(towns, text) : []
+  $('town-found').replaceChildren(...found.map((one) => row({ sign: icon('pin'), title: labelOf(one, towns), aside: '', lines: [], open: () => openTown(one) })))
+  $('town-help').textContent = !towns ? 'La lista de localidades todavía no cargó.'
+    : text.length > 1 && !found.length ? 'No está en la lista. Probar con la localidad más cercana.'
+      : text ? '' : 'Queda guardada solo en este equipo: Yunque no la recibe.'
 }
 
 /** The hint goes away for good the first time that a cell is opened. */
@@ -670,6 +752,9 @@ async function loadTowns() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     towns = (await response.json()).features
     hideRepeatedNames()
+    town = towns.find((one) => idOf(one) === recall(TOWN_KEY)) ?? null
+    drawFound()
+    drawTown()
     if (!data) return
     drawList()
     drawCard()
@@ -752,6 +837,7 @@ function start() {
     drawHint()
     openOnStorms()
     hideRepeatedNames()
+    drawTown()
   })
   listenToCells()
 }
@@ -770,7 +856,7 @@ function listenToCells() {
     const hit = touched(event)
     hover(null)
     fromList = false
-    const panel = document.querySelector('nav > details[open]')
+    const panel = document.querySelector('nav > details[open], #town[open]')
     if (panel) panel.open = false
     if (panel && !hit) return // a tap that only puts the panel away keeps the card
     if (hit?.airport) openAirport(hit.airport)
@@ -855,13 +941,21 @@ $('slider').addEventListener('input', (event) => {
 $('card-close').addEventListener('click', closeCard)
 document.addEventListener('keydown', ({ key }) => {
   if (key !== 'Escape') return
-  const open = document.querySelector('footer details[open]')
+  const open = document.querySelector('footer details[open], #town[open]')
   if (!open) return $('card').hidden || closeCard()
   open.open = false
   open.querySelector('summary').focus()
 })
 document.querySelectorAll('.sheet, #card .body').forEach(pointToMore)
+$('town').addEventListener('toggle', () => {
+  if ($('town').open && !town) $('town-search').focus()
+})
+$('town-search').addEventListener('input', drawFound)
+$('town-search').addEventListener('keydown', ({ key }) => {
+  if (key === 'Enter') $('town-found').querySelector('button')?.click()
+})
 addEventListener('resize', drawNotice)
+drawFound()
 refresh()
 setInterval(() => {
   if (document.hidden) return

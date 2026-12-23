@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { circle, destination } from './geo.js'
+import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
+
+const town = (name, province, people, lon = -64, lat = -31) => ({
+  geometry: { coordinates: [lon, lat] }, properties: { name, people, capital: 0, country: 'AR', province },
+})
+const towns = [
+  town('Buenos Aires', 'Ciudad de Buenos Aires', 13e6), town('Córdoba', 'Córdoba', 1.5e6), town('Río Cuarto', 'Córdoba', 150000),
+  town('San Martín', 'Mendoza', 100000), town('Nueve de Julio', 'Buenos Aires', 40000), town('San Vicente', 'Misiones', 38247),
+  town('San Martín', 'San Juan', 30000), town('San Vicente', 'Misiones', 29231), town('General Roca', 'Río Negro', 90000),
+  { geometry: { coordinates: [-57.9, -31.4] }, properties: { name: 'Salto', people: 1e5, capital: 0, country: 'UY' } },
+]
+const found = (text) => findTowns(towns, text).map((t) => labelOf(t, towns))
+
+test('a town is found without accents, capitals or its whole name', () => {
+  assert.equal(found('cordo')[0], 'Córdoba, Córdoba')
+  assert.deepEqual(found('RIO CU'), ['Río Cuarto, Córdoba'])
+})
+
+test('the province tells apart the towns that share a name, and can be typed too', () => {
+  assert.deepEqual(found('san martin'), ['San Martín, Mendoza', 'San Martín, San Juan'])
+  assert.deepEqual(found('san martin, mendoza'), ['San Martín, Mendoza'])
+})
+
+test('two towns with the same name in the same province show their people', () => {
+  assert.deepEqual(found('san vicente'), ['San Vicente, Misiones (38.247 habitantes)', 'San Vicente, Misiones (29.231 habitantes)'])
+})
+
+test('numbers and usual short forms find the town', () => {
+  assert.deepEqual(found('9 de julio'), ['Nueve de Julio, Buenos Aires'])
+  assert.deepEqual(found('gral roca'), ['General Roca, Río Negro'])
+  assert.deepEqual(found('caba'), ['Buenos Aires, Ciudad de Buenos Aires'])
+})
+
+test('nothing is searched with one letter, and towns of other countries stay out', () => {
+  assert.deepEqual(found('c'), [])
+  assert.deepEqual(found('  '), [])
+  assert.deepEqual(found('salto'), [])
+})
+
+const utc = '2026-12-22T22:50:00Z' // 19:50 in Argentina
+const now = Date.parse(utc) + 15 * 60000
+const home = { lat: -31, lon: -64 }
+const kmWest = (km) => { const [lon, lat] = destination(home.lat, home.lon, 270, km); return { lat, lon } }
+/** A storm with its top and a small active core at some km to the west of home. */
+function storm(km, bearing, speed) {
+  const { lat, lon } = kmWest(km)
+  const cell = { id: `c${km}`, level: 'strong', lat, lon, bearing_deg: bearing, speed_kmh: speed, flashes: 90, area: [[lat, lon]], track: [[utc, lat, lon, -65, lat, lon, 90]] }
+  return { cell, core: circle(lat, lon, 5) }
+}
+const dataOf = (...storms) => ({ image_utc: utc, cells: storms.map((s) => s.cell), frames: [{ utc, cores: storms.map((s) => s.core) }] })
+const outlook = (data, at = now) => outlookOf(data, home, at)
+const say = (data, at = now) => wordsOf(outlook(data, at), 'Achiras', data.image_utc, at).join(' ')
+
+test('a storm that heads for the town is coming, with its times counted from the image', () => {
+  const data = dataOf(storm(60, 90, 60))
+  const { kind, cell, minutes } = outlook(data)
+  assert.deepEqual([kind, cell.id, minutes], ['coming', 'c60', 40]) // 55 km to its edge, less 15 + 0.2 per minute
+  assert.match(say(data), /va hacia Achiras/)
+  assert.match(say(data), /antes de las 20:50/) // 20 minutes later than 20:30; 30 earlier is already now
+})
+
+test('the first arrival counts, and a time that is still ahead is told as a window', () => {
+  const data = dataOf(storm(85, 90, 60), storm(75, 90, 60))
+  assert.equal(outlook(data).cell.id, 'c75')
+  assert.match(say(dataOf(storm(85, 90, 60))), /entre las 20:20 y las 21:10/)
+})
+
+test('a storm that should be there by now is told so, not with a time that has passed', () => {
+  const data = dataOf(storm(30, 90, 60))
+  assert.equal(outlook(data).minutes, 10)
+  assert.match(say(data, Date.parse(utc) + 40 * 60000), /Ya podría haber llegado/)
+})
+
+test('a storm over the town or next to it is not coming: it is here', () => {
+  assert.equal(outlook(dataOf(storm(15, 90, 60))).kind, 'here')
+  const large = storm(0, 90, 60)
+  assert.equal(outlook(dataOf({ ...large, core: circle(home.lat, home.lon, 40) })).kind, 'here') // inside a large core, far from its edge
+})
+
+test('a storm that goes elsewhere, is still or has no course yet is only near', () => {
+  for (const [bearing, speed] of [[270, 60], [0, 60], [90, 2], [null, null]]) {
+    const data = dataOf(storm(50, bearing, speed))
+    const { kind, km } = outlook(data)
+    assert.deepEqual([kind, Math.round(km)], ['near', 45])
+    assert.match(say(data), /a 45 km al oeste de Achiras/)
+  }
+  assert.match(say(dataOf(storm(50, 0, 60))), /Su flecha no pasa por ahí/)
+  assert.match(say(dataOf(storm(50, 90, 2))), /Casi no se mueve/)
+  assert.match(say(dataOf(storm(50, null, null))), /Todavía no se sabe hacia dónde va/)
+})
+
+test('under the cloud of a storm whose lightning is elsewhere, it says so', () => {
+  const far = storm(90, 0, 60)
+  const wide = { ...far, cell: { ...far.cell, area: [[home.lat, home.lon], ...far.cell.area] } }
+  assert.equal(outlook(dataOf(wide)).kind, 'under')
+  assert.equal(outlook(dataOf(wide)).cell.id, 'c90')
+  assert.equal(outlook(dataOf({ ...wide, cell: { ...wide.cell, flashes: 0 } })).kind, 'clear')
+})
+
+test('where the satellite hardly sees lightning, it does not guess', () => {
+  const kind = (lat) => outlookOf(dataOf(), { lat, lon: -68 }, now).kind
+  assert.deepEqual([kind(-54.8), kind(-51.6)], ['south', 'clear'])
+})
+
+test('how often each answer was followed by lightning, only for those that look ahead', () => {
+  assert.match(oddsOf('coming'), /8 de cada 10 veces/)
+  assert.deepEqual(['here', 'late', 'blind'].map(oddsOf), [null, null, null])
+})
+
+test('far from every storm it says until when, and never that there is no risk', () => {
+  for (const data of [dataOf(), dataOf(storm(300, 90, 60))]) {
+    assert.equal(outlook(data).kind, 'clear')
+    assert.match(say(data), /antes de las 20:50/)
+    assert.match(say(data), /puede nacer/)
+  }
+})
+
+test('without lightning data or with a late image it does not guess', () => {
+  const data = dataOf(storm(60, 90, 60))
+  assert.equal(outlook({ ...data, frames: [{ utc, cores: null }] }).kind, 'blind')
+  assert.equal(outlook({ ...data, frames: [{ utc }] }).kind, 'blind')
+  assert.equal(outlook(data, Date.parse(utc) + 61 * 60000).kind, 'late')
+})

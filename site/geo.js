@@ -166,7 +166,7 @@ export function positionsAt(cells, utc) {
 }
 
 /** Km between two places. Flat, which is enough for a few hundred km. */
-function distance(lat1, lon1, lat2, lon2) {
+export function distance(lat1, lon1, lat2, lon2) {
   return EARTH_KM * RAD * Math.hypot(lat2 - lat1, (lon2 - lon1) * Math.cos(lat1 * RAD))
 }
 

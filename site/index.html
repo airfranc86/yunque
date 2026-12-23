@@ -52,6 +52,7 @@
       <symbol id="i-guide" viewBox="0 0 256 256"><path d="M232,44H160a43.86,43.86,0,0,0-32,13.85A43.86,43.86,0,0,0,96,44H24A12,12,0,0,0,12,56V200a12,12,0,0,0,12,12H96a20,20,0,0,1,20,20,12,12,0,0,0,24,0,20,20,0,0,1,20-20h72a12,12,0,0,0,12-12V56A12,12,0,0,0,232,44ZM96,188H36V68H96a20,20,0,0,1,20,20V192.81A43.79,43.79,0,0,0,96,188Zm124,0H160a43.71,43.71,0,0,0-20,4.83V88a20,20,0,0,1,20-20h60ZM164,96h32a12,12,0,0,1,0,24H164a12,12,0,0,1,0-24Zm44,52a12,12,0,0,1-12,12H164a12,12,0,0,1,0-24h32A12,12,0,0,1,208,148Z" /></symbol>
       <symbol id="i-map" viewBox="0 0 256 256"><path d="M231.38,46.54a12,12,0,0,0-10.29-2.18L161.4,59.28l-60-30a12,12,0,0,0-8.28-.91l-64,16A12,12,0,0,0,20,56V200a12,12,0,0,0,14.91,11.64L94.6,196.72l60,30a12,12,0,0,0,8.28.91l64-16A12,12,0,0,0,236,200V56A12,12,0,0,0,231.38,46.54ZM108,59.42l40,20V196.58l-40-20Zm-64,6,40-10V174.63l-40,10ZM212,190.63l-40,10V81.37l40-10Z" /></symbol>
       <symbol id="i-core" viewBox="0 0 40 24"><path d="M7 8c4-6 11-4 16-3s12 2 12 8-6 8-12 7-5-4-10-4S3 14 7 8Z" /></symbol>
+      <symbol id="i-pin" viewBox="0 0 256 256"><path d="M128,16a88.1,88.1,0,0,0-88,88c0,75.3,80,132.17,83.41,134.55a8,8,0,0,0,9.18,0C136,236.17,216,179.3,216,104A88.1,88.1,0,0,0,128,16Zm0,56a32,32,0,1,1-32,32A32,32,0,0,1,128,72Z" /></symbol>
       <symbol id="i-dot" viewBox="0 0 256 256"><circle cx="128" cy="128" r="56" /></symbol>
     </svg>
 
@@ -99,6 +100,18 @@
         <label title="Mapa oscuro"><input type="radio" name="theme" value="dark" checked aria-label="Oscuro" /><svg aria-hidden="true"><use href="#i-moon" /></svg></label>
         <label title="Mapa claro con relieve"><input type="radio" name="theme" value="relief" aria-label="Claro con relieve" /><svg aria-hidden="true"><use href="#i-sun" /></svg></label>
       </fieldset>
+      <details id="town" name="panel">
+        <summary><svg aria-hidden="true"><use href="#i-pin" /></svg><span id="town-name">¿Viene a mi ciudad?</span><svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
+        <div class="panel">
+          <div id="town-answer" aria-live="polite" tabindex="-1" hidden></div>
+          <div id="town-ask">
+            <label for="town-search">Buscar una localidad argentina</label>
+            <input id="town-search" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" />
+            <ul id="town-found" class="rows"></ul>
+            <p id="town-help" class="credits" role="status"></p>
+          </div>
+        </div>
+      </details>
       <div id="map"></div>
 
       <p id="notice" class="panel" role="alert" hidden></p>
@@ -165,6 +178,7 @@
               <li><svg class="core" aria-hidden="true"><use href="#i-core" /></svg><span><b>Contorno violeta.</b> Un núcleo activo: la zona donde se concentran los rayos, con un promedio de 8 o más cada 100 km² en 10 minutos. Una nube grande puede tener varios, y un foco chico puede quedar sin contorno.</span></li>
               <li><svg class="east" aria-hidden="true"><use href="#i-arrow" /></svg><span><b>Flecha.</b> Hacia dónde iría en 60 minutos si la celda sigue como venía. Sin flecha, la celda es nueva o casi no se mueve. Más tenue, no tiene rayos detectados.</span></li>
               <li><svg class="rings" viewBox="0 0 40 24" aria-hidden="true"><circle cx="10" cy="12" r="6" /><circle cx="28" cy="12" r="10" /></svg><span><b>Círculos.</b> Dónde estaría ese punto a los 30 y a los 60 minutos de la imagen. En una noche de prueba, 8 de cada 10 puntos que se pudieron seguir cayeron dentro, pero a los 60 minutos cerca de la mitad ya no se pudo seguir. La celda ocupa más que el círculo.</span></li>
+              <li><svg class="port" aria-hidden="true"><use href="#i-pin" /></svg><span><b>Marca.</b> La localidad elegida en "¿Viene a mi ciudad?".</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-plane" /></svg><span><b>Avión.</b> Un aeropuerto debajo de una celda o a 30 km o menos de su borde. Al tocarlo se lee su reporte y su pronóstico.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-fog" /></svg><span><b>Nube con rayas.</b> Un aeropuerto de cualquier parte del país que reportó niebla, neblina o menos de 5 km de visibilidad en la última hora y media.</span></li>
             </ul>
@@ -202,6 +216,8 @@
                 <dd>Al tocar una celda, o su fila en la lista, la línea de puntos muestra por dónde pasó su punto en las últimas 2 horas, con un punto por imagen.</dd>
                 <dt>Cuenta de los rayos</dt>
                 <dd>Se suman a la celda más cercana hasta 20 km. En aumento o en baja es la comparación con los 10 minutos anteriores.</dd>
+                <dt>¿Viene a mi ciudad?</dt>
+                <dd>Yunque mueve cada núcleo activo con la flecha de su celda, durante 60 minutos desde la imagen, y mira si pasa a menos de 15 km de la localidad, con más margen cuanto más lejos en el tiempo. Se probó con la noche del 22 de diciembre de 2026. Cuando avisó, hubo rayos cerca en la hora siguiente 8 de cada 10 veces, y 8 de cada 10 llegaron dentro del horario dado. Aun así solo anticipó 1 de cada 4 llegadas, porque muchas tormentas nacen o crecen cerca. La localidad queda guardada solo en este equipo.</dd>
                 <dt>Reportes de los aeropuertos</dt>
                 <dd>La ficha de una celda solo muestra los que están a 15 minutos o menos de la imagen. Un giro del viento puede tener otras causas, como un frente frío.</dd>
                 <dt>Niebla y poca visibilidad</dt>

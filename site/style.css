@@ -78,7 +78,7 @@ svg { fill: currentColor; }
 /* One family of buttons. All: `--button` high (on a phone 40 px, touched at 48), the same corner, a step lighter under the mouse
    and one more when pressed.
    `.primary` plays images, `.bare` has only an icon, and those that open something end in a caret. */
-button, :is(footer, #card) summary, #theme label {
+button, :is(footer, #card, #town) summary, #theme label {
   --face: var(--raised);
   min-height: var(--button); border: 1px solid var(--line); border-radius: var(--control);
   background: var(--face); color: var(--ink); font: inherit; cursor: pointer;
@@ -86,23 +86,23 @@ button, :is(footer, #card) summary, #theme label {
   transition: background-color 0.15s ease-out, transform 0.15s ease-out;
 }
 @media (pointer: coarse) {
-  :is(.primary, .bare, .actions button, #card-back, footer summary, #card summary, #theme label)::after { content: ''; position: absolute; inset: -4px 0; }
+  :is(.primary, .bare, .actions button, #card-back, footer summary, #card summary, #town summary, #theme label)::after { content: ''; position: absolute; inset: -4px 0; }
 }
-button:hover:enabled, :is(footer, #card) summary:hover, #theme label:hover { background: color-mix(in srgb, var(--face), var(--ink) 12%); }
-button:active:enabled, :is(footer, #card) summary:active, #theme label:active { background: color-mix(in srgb, var(--face), var(--ink) 24%); transform: translateY(1px); }
+button:hover:enabled, :is(footer, #card, #town) summary:hover, #theme label:hover { background: color-mix(in srgb, var(--face), var(--ink) 12%); }
+button:active:enabled, :is(footer, #card, #town) summary:active, #theme label:active { background: color-mix(in srgb, var(--face), var(--ink) 24%); transform: translateY(1px); }
 button:disabled { opacity: 0.55; cursor: default; }
-button svg, :is(footer, #card) summary svg { flex: none; width: 1rem; height: 1rem; }
+button svg, :is(footer, #card, #town) summary svg { flex: none; width: 1rem; height: 1rem; }
 .primary { --face: var(--move); border-color: transparent; color: var(--on-move); font-weight: 700; }
 .bare { --face: var(--panel); border-color: transparent; }
-.primary, .actions button, #card-back, :is(footer, #card) summary { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.9rem; white-space: nowrap; }
-:is(footer, #card) summary { list-style: none; }
-:is(footer, #card) summary::-webkit-details-marker { display: none; }
-:is(footer, #card) summary svg { color: var(--move); }
+.primary, .actions button, #card-back, :is(footer, #card, #town) summary { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.9rem; white-space: nowrap; }
+:is(footer, #card, #town) summary { list-style: none; }
+:is(footer, #card, #town) summary::-webkit-details-marker { display: none; }
+:is(footer, #card, #town) summary svg { color: var(--move); }
 /* The caret points to where the rest opens: down, or up for the panels over the map. */
-:is(footer, #card) summary svg:last-child { rotate: 90deg; }
-:is(footer, #card) [open] > summary { border-color: var(--move); }
-:is(footer, #card) [open] > summary svg:last-child, :is(footer, #card) nav > details > summary svg:last-child { rotate: -90deg; }
-:is(footer, #card) nav > [open] > summary svg:last-child { rotate: 90deg; }
+:is(footer, #card, #town) summary svg:last-child { rotate: 90deg; }
+:is(footer, #card, #town) [open] > summary { border-color: var(--move); }
+:is(footer, #card, #town) [open] > summary svg:last-child, :is(footer, #card, #town) nav > details > summary svg:last-child { rotate: -90deg; }
+:is(footer, #card, #town) nav > [open] > summary svg:last-child { rotate: 90deg; }
 .left { rotate: 180deg; }
 
 /* The colour of each level, from the scale of the image: the temperature of its cloud. */
@@ -198,9 +198,9 @@ h1 { align-self: end; min-width: 25.5rem; }
 
 main { position: relative; flex: 1; min-height: 0; }
 #map { position: absolute; inset: 0; background: var(--ground); }
-/* Between the switch and the zoom, where a short card does not reach. */
+/* Under the switch, where a short card does not reach. */
 #notice, .notice {
-  position: absolute; z-index: 3; top: 10px; left: calc(max(10px, env(safe-area-inset-left)) + 2 * var(--button) + 16px); max-width: 24rem;
+  position: absolute; z-index: 3; top: calc(var(--button) + 26px); left: max(10px, env(safe-area-inset-left)); max-width: 24rem;
   padding: 0.6rem 0.9rem;
 }
 /* Drawn for a computer and shrunk to a phone: this has to be read before anything else. */
@@ -214,6 +214,25 @@ main { position: relative; flex: 1; min-height: 0; }
 #theme svg { width: 1.25rem; height: 1.25rem; }
 #theme label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 #theme input { position: absolute; opacity: 0; pointer-events: none; }
+
+/* Beside the switch of the map, and its panel under it: at the top, the keyboard of a phone leaves it in view. */
+#town > summary { --face: var(--panel); position: absolute; z-index: 2; top: 14px; left: calc(max(10px, env(safe-area-inset-left)) + 2 * var(--button) + 16px); }
+#town[open] > summary { border-color: var(--move); }
+#town > summary svg:first-child { color: var(--ink); }
+#town[open] > summary svg:last-child { rotate: -90deg; }
+#town-name { overflow: hidden; max-width: min(14rem, calc(100vw - 15.25rem)); text-overflow: ellipsis; white-space: nowrap; }
+#town > .panel { position: absolute; z-index: 4; top: calc(var(--button) + 26px); left: max(10px, env(safe-area-inset-left)); width: min(24rem, calc(100% - 20px)); max-height: calc(100% - var(--button) - 2.5rem); overflow: auto; overscroll-behavior: contain; padding: 0.9rem 1rem 1rem; }
+#town .panel > * > * + * { margin-top: 0.5rem; }
+#town label { display: block; }
+#town-search { display: block; width: 100%; height: var(--button); padding: 0 0.7rem; border: 1px solid var(--muted); border-radius: var(--control); background: var(--ground); color: var(--ink); font: inherit; font-size: 1rem; } /* under 16 px an iPhone zooms in */
+#town-found:empty, #town-help:empty { display: none; }
+#town-found button { min-height: var(--button); }
+#town-answer:focus { outline: none; }
+#town-answer > button { width: 100%; }
+#town .where { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; color: var(--muted); }
+#town .where button { flex: none; padding: 0 0.7rem; font-size: var(--small); }
+.pin { pointer-events: none; }
+.pin svg { display: block; width: 2.25rem; height: 2.25rem; color: var(--ink); stroke: var(--ground); stroke-width: 14; paint-order: stroke fill; }
 
 #copied { position: absolute; z-index: 6; top: 4.5rem; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 2 * var(--edge)); padding: 0.6rem 0.9rem; border-color: var(--move); overflow-wrap: anywhere; }
 #copied:empty { display: none; }
@@ -364,11 +383,14 @@ nav { display: flex; gap: 0.5rem; }
   .trial { grid-area: trial; margin: 0 0 0.4rem var(--edge); font-size: 0.75rem; }
   .player { flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
   #play { min-width: 11.5rem; }
+  nav > * { min-width: 0; }
+  footer summary { gap: 0.4rem; padding: 0.25rem 0.6rem; white-space: normal; text-align: center; line-height: 1.2; } /* two lines rather than out of the screen */
   .track { order: 3; flex-basis: 100%; }
   #time { min-width: 0; line-height: 1.25; text-align: right; } /* two lines, so that the map keeps its size while it plays */
   #time b { display: block; margin: 0; }
   /* A strip of map stays above an open panel: touching it closes the panel. */
   .sheet { max-height: 56vh; max-height: max(15rem, calc(100dvh - 25rem)); --inside: 0.8rem; --under: 0.9rem; }
+  #town > summary { padding: 0 0.6rem; font-size: var(--small); }
   #hint { bottom: 4.5rem; } /* above the sources while they are open */
   #notice { right: calc(var(--button) + 20px); max-width: none; font-size: var(--small); line-height: 1.35; }
   /* A tall card leaves no room for it, and says by itself that its data are old. */
@@ -390,8 +412,7 @@ nav { display: flex; gap: 0.5rem; }
   .player { gap: 0 0.5rem; }
   #play { min-width: 0; padding: 0 0.75rem; }
   #time { white-space: normal; text-align: right; line-height: 1.2; } /* hora arriba, "la última" abajo */
-  nav > * { min-width: 0; }
-  :is(footer, #card) summary { gap: 0.3rem; padding: 0.25rem 0.5rem; white-space: normal; text-align: center; line-height: 1.2; }
+  :is(footer, #card, #town) summary { gap: 0.3rem; padding: 0.25rem 0.5rem; white-space: normal; text-align: center; line-height: 1.2; }
 }
 /* A small map, on a narrow or sideways phone: smaller words on the card, and the trend waits with the rest of the data. */
 @media (max-width: 380px), (max-height: 480px) {
@@ -427,7 +448,7 @@ nav { display: flex; gap: 0.5rem; }
   #play { min-width: 0; }
   .sheet { max-height: 70dvh; }
   #hint { bottom: 3.5rem; } /* above the sources while they are open */
-  #notice { left: auto; right: calc(var(--button) + 26px); max-width: calc(54% - 7rem); } /* the card takes the other side */
+  #notice { top: 10px; left: auto; right: calc(var(--button) + 26px); max-width: calc(54% - 7rem); } /* the card takes the other side */
   /* At one side, so that the storm stays in view. */
   #card { right: auto; bottom: 0.75rem; width: min(20rem, 46%); max-height: calc(100% - 1.5rem); }
 }
