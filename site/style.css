@@ -446,14 +446,7 @@ nav { display: flex; gap: 0.5rem; }
 }
 @media (max-width: 720px) {
   :root { --edge: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right)); }
-  header { --high: 3.75rem; grid-template: 'brand state' minmax(var(--high), auto) 'trial trial' auto / auto auto; gap: 0 0.5rem; } /* FIX: fila que crece */
-  h1 { min-width: 0; }
-  .by { padding: 0 0 0 4.6rem; font-size: 0.6875rem; }
-  .by span { display: none; }
-  .state { display: contents; }
-  #status { grid-area: state; max-width: 8.5rem; font-size: 0.75rem; line-height: 1.35; text-align: right; }
-  #status b { display: block; margin: 0; line-height: 1.5rem; }
-  .trial { grid-area: trial; margin: 0 0 0.4rem var(--edge); font-size: 0.75rem; }
+  #status { font-size: 0.75rem; }
   /* A strip of map stays above an open panel: touching it closes the panel. */
   .sheet { max-height: 56vh; max-height: max(15rem, calc(100dvh - 16.75rem)); --inside: 0.8rem; --under: 0.9rem; }
   #town > summary { padding: 0 0.6rem; font-size: var(--small); }
@@ -468,11 +461,25 @@ nav { display: flex; gap: 0.5rem; }
   /* Unfolded it takes the whole map, rather than half of the switch. */
   #card:has(#card-full[open]) { max-height: calc(100% - 3rem); }
 }
+/* Two lines beside the mark: the hour, and under the name that these are no alerts. */
+@media (max-width: 720px) and (min-height: 481px) {
+  header { --high: 2.875rem; grid-template: 'brand state' minmax(var(--high), auto) / auto auto; gap: 0 0.5rem; padding-bottom: 0.35rem; }
+  h1 { min-width: 0; }
+  .by, .trial span { display: none; }
+  .state { display: contents; }
+  #status { grid-area: state; align-self: start; display: flex; flex-direction: row-reverse; align-items: baseline; gap: 0 0.4rem; padding-top: 0.3rem; line-height: 1.35; white-space: nowrap; }
+  #status b { margin: 0; line-height: 1.5rem; }
+  .trial { grid-area: 1 / 1 / 2 / 3; align-self: end; margin: 0 0 -0.15rem 3.5rem; font-size: 0.75rem; white-space: nowrap; pointer-events: none; }
+  .trial a { position: relative; pointer-events: auto; }
+  .trial a::after { content: ''; position: absolute; inset: -1rem -0.5rem -0.7rem; } /* room for the finger */
+  /* Old or missing data need more words: they take a line of their own. */
+  header:has(.stale) { grid-template: 'brand state' minmax(var(--high), auto) 'trial trial' auto / auto auto; }
+  #status.stale { flex-direction: column; align-items: end; max-width: min(11rem, calc(100vw - 11.6rem)); text-align: right; white-space: normal; }
+  header:has(.stale) .trial { grid-area: trial; margin: 0.25rem 0 0 var(--edge); }
+}
 /* FIX: teléfonos angostos (iPhone SE 1.ª gen, Android con letra grande). A 320 px la marca de 232 px,
    "Cómo leer el mapa" sin cortes y el botón de 13rem desbordaban el ancho. */
 @media (max-width: 380px) {
-  header { --high: 3.125rem; } /* la marca pasa de 232 a 194 px de ancho */
-  .by { padding-left: 3.8rem; } /* sigue alineado bajo el nombre (x = 78 del viewBox a 50 px de alto) */
   #status b { font-size: 1.25rem; line-height: 1.5rem; }
   #town summary { gap: 0.3rem; padding: 0.25rem 0.5rem; white-space: normal; text-align: center; line-height: 1.2; }
 }
