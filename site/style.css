@@ -263,6 +263,11 @@ main { position: relative; flex: 1; min-height: 0; }
 #town #locate + label { margin-top: 0.8rem; }
 #watch { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
 #town .loud svg { color: var(--move); }
+@media (pointer: coarse) { /* touched at 44, the room that there is between them */
+  #town :is(#mode label, #locate, .loud, .where button, #town-answer > button, #trip-answer > button:not(.primary)) { position: relative; }
+  #town :is(#mode label, #locate, .loud, .where button, #town-answer > button, #trip-answer > button:not(.primary))::after { content: ''; position: absolute; inset: -5px 0; }
+  #town :is(.rows button, input:is([type='search'], [type='time'])) { min-height: 44px; }
+}
 #town .loud[aria-pressed='true'] { --face: var(--move); border-color: transparent; color: var(--on-move); font-weight: 700; }
 #town .loud[aria-pressed='true'] svg { color: inherit; }
 .pin.here svg { width: 1.75rem; height: 1.75rem; color: var(--move); }
