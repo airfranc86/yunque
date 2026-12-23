@@ -85,12 +85,12 @@ export function callsOf(here, onTrip) {
   return [here, ...rest].filter(Boolean).toSorted((a, b) => b.rank - a.rank)
 }
 
-/** If two cells are one storm for an alarm: the same one as it moves, or two that are close. */
-export const isOneStorm = (a, b) => a.id === b.id || distance(a.lat, a.lon, b.lat, b.lon) <= APART_KM
+/** If two storms are one for an alarm: the same cell as it moves, or close to each other. */
+export const isOneStorm = (a, b) => Boolean(a.id && a.id === b.id) || distance(a.lat, a.lon, b.lat, b.lon) <= APART_KM
 
 /** If two alarms are about the same: the place of the device, or the same danger in the same stretch and of one storm. */
 export const isSame = (a, b) =>
-  a.what === b.what && (!a.road || (a.road[0] <= b.road[1] + SAME_KM && b.road[0] <= a.road[1] + SAME_KM && (!a.cell || !b.cell || isOneStorm(a.cell, b.cell))))
+  a.what === b.what && (!a.road || (a.road[0] <= b.road[1] + SAME_KM && b.road[0] <= a.road[1] + SAME_KM && (!a.storm || !b.storm || isOneStorm(a.storm, b.storm))))
 
 /** If an alarm, or a worse one about the same, is in a list of those that were told, and was told after `since`. */
 export const wasTold = (alarm, told, since) => told.some((one) => isSame(alarm, one) && alarm.rank <= one.rank && one.at > since)

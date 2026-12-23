@@ -21,7 +21,9 @@ function stormAt(km, speed) {
   const cell = { id: `c${km}`, lat, lon, area: [[lat, lon]], speed_kmh: speed, bearing_deg: 90, level: 'strong', flashes: 90, track: [[IMAGE, lat, lon, -65, lat, lon, 90]] }
   return { cell, core: [0, 60, 120, 180, 240, 300, 360].map((b) => destination(lat, lon, b, 4)) }
 }
-const weather = (...storms) => ({ image_utc: IMAGE, cells: storms.map(({ cell }) => cell), frames: [{ utc: IMAGE, cores: storms.map(({ core }) => core) }] })
+const weather = (...storms) => ({ image_utc: IMAGE, cells: storms.flatMap(({ cell }) => cell ?? []), frames: [{ utc: IMAGE, cores: storms.map(({ core }) => core) }] })
+/** Lightning that belongs to no storm of the image, as happens under a warmer cloud. */
+const lightningAt = (km) => ({ core: stormAt(km, 0).core })
 // Behind a car that drives, on the way to one that stands at km 50.
 const data = weather(stormAt(0, 60))
 const towns = ['Origen', 'Destino'].map((name, i) => ({ geometry: { coordinates: place(i * 400) }, properties: { name, country: 'AR', people: 1000 } }))
@@ -127,6 +129,25 @@ test('two storms far apart on one stretch call each by itself, and both say wher
   assert.ok(far.road[0] > near.road[0] && far.road[1] === near.road[1])
   assert.equal(far.text.split('.')[0], near.text.split('.')[0]) // when the car would be out of it
   assert.equal(car.told().match(/<li>/g).length, 1) // the list still tells one stretch
+})
+
+test('lightning without a storm of its own calls apart from a storm far from it', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const car = await followedAt50(weather(lightningAt(70), stormAt(140, 0)))
+  const [, far, ...more] = car.alarms()
+  assert.deepEqual([more, afterClosing(car.alarms()).map(({ road }) => road)], [[], [far.road]])
+})
+
+test('closing the alarm of a standing car closes the one of the road about the same storm', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  for (const storm of [stormAt(50, 0), lightningAt(50)]) {
+    const car = await followedAt50(weather(storm))
+    for (const km of [50, 50, 50]) car.after(1, km)
+    assert.deepEqual(car.alarms().map(({ waits }) => Boolean(waits)), [true, false])
+    assert.deepEqual(afterClosing(car.alarms()), [])
+  }
 })
 
 test('two storms close to each other call once', async (t) => {

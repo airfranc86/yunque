@@ -68,6 +68,9 @@ function totals(values) {
 /** The road between two of those places, as [lon, lat]. */
 export const roadBetween = ({ geometry: { coordinates: line } }, from, to) => [[from.lon, from.lat], ...line.slice(from.i + 1, to.i + 1), [to.lon, to.lat]]
 
+/** What tells a storm apart in an alarm: its cell or, for lightning that has none, the middle of its core. */
+const whoOf = (cell, [lon, lat]) => cell ?? { lat, lon }
+
 /**
  * Runs of consecutive points, as { from, to, storms }, joined when they are close in time. `storms` are the first point
  * of the run with each storm that calls by itself.
@@ -76,7 +79,7 @@ function stretchesOf(points) {
   return points.reduce((found, point) => {
     const last = found.at(-1)
     if (!last || point.at - last.to.at > JOIN) return [...found, { from: point, to: point, storms: [point] }]
-    const known = !point.cell || last.storms.some(({ cell }) => cell && isOneStorm(cell, point.cell))
+    const known = last.storms.some(({ storm }) => isOneStorm(storm, point.storm))
     return [...found.slice(0, -1), { ...last, to: point, storms: known ? last.storms : [...last.storms, point] }]
   }, [])
 }
@@ -97,11 +100,12 @@ export function stormsOnWay({ image_utc: utc, cells, frames }, points, now, off 
   if (seen.every(({ lat }) => lat < SOUTH)) return say('south')
   const storms = cores.map((line) => {
     const [x, y] = middle(line)
-    return { line, cell: cellAt(cells, y, x) }
+    const cell = cellAt(cells, y, x)
+    return { line, cell, who: whoOf(cell, [x, y]) }
   })
   const met = seen.flatMap((point) => {
     const storm = storms.find((one) => reaches(one, point, Math.max(0, (point.at - image) / MIN)))
-    return storm ? [{ ...point, cell: storm.cell }] : []
+    return storm ? [{ ...point, cell: storm.cell, storm: storm.who }] : []
   })
   if (!met.length) return say('clear')
   return say('meet', stretchesOf(met).map((stretch) => ({ ...stretch, cell: stretch.from.cell })))
@@ -175,7 +179,7 @@ export function waitAlarmOf(data, alerts, { lat, lon, stay }, km, now) {
   const named = alertsAt(alerts, place, now).filter(({ short }) => !short) // the notices call by themselves, see below
   const found = alarmOf({ outlook, alerts: named, name: 'el lugar donde está el auto', utc: data.image_utc, now })
   // With the danger, the kilometre and the storm, closing it also closes the one of the road about that storm.
-  return found && { ...found, what: 'Tormenta con rayos', road: [km, km], cell: outlook.cell, frame: [[lon, lat], ...outlook.line], odds: oddsOf(outlook), waits: true }
+  return found && { ...found, what: 'Tormenta con rayos', road: [km, km], storm: whoOf(outlook.cell, middle(outlook.line)), frame: [[lon, lat], ...outlook.line], odds: oddsOf(outlook), waits: true }
 }
 
 /** The alarms of a car that is followed, as alarmOf in risk.js, the most urgent first, each with the stretch that it is about and its kilometres. */
@@ -183,15 +187,15 @@ export function tripAlarmsOf({ stretches, utc }, onWay, now, km) {
   const notices = onWay.filter(({ alert, from }) => alert.short && from.at <= now + HORIZON * MIN)
   const rankOf = ({ from, alert }) => (from.at <= now + 2 * EVERY ? 3 : alert || from.at - Date.parse(utc) <= SURE * MIN ? 2 : 1)
   // Each storm calls from where it is first met, until the car would be out of the whole stretch.
-  const storms = stretches.flatMap(({ to, storms: met }) => met.map((from) => [{ from, to }, 'Tormenta con rayos', from.cell]))
+  const storms = stretches.flatMap(({ to, storms: met }) => met.map((from) => [{ from, to }, 'Tormenta con rayos', from.storm]))
   const calls = [...storms, ...notices.map((notice) => [notice, 'Aviso del SMN por tormenta'])]
-  return calls.map(([stretch, what, cell]) => {
+  return calls.map(([stretch, what, storm]) => {
     const { from, to } = stretch
     const rank = rankOf(stretch)
     const named = hazardsOf(onWay.filter((one) => one.from.at <= to.at && one.to.at >= from.at).map(({ alert }) => alert.text).join(' '))
     const text = [`Se saldría de ese tramo cerca de las ${hourOf(to.at)}.`, named && `El SMN nombra ${named}.`, rank > 1 ? 'Conviene esperar en un lugar techado.' : 'Conviene seguirla de cerca.']
     return {
-      level: rank > 1 ? 'red' : 'orange', rank, what, stretch, cell, road: [from.km, to.km], text: text.filter(Boolean).join(' '),
+      level: rank > 1 ? 'red' : 'orange', rank, what, stretch, storm, road: [from.km, to.km], text: text.filter(Boolean).join(' '),
       title: rank === 3 ? `${what} en este tramo` : `${what} en unos ${about((from.at - now) / MIN)} min, a unos ${about(from.km - km)} km`,
     }
   }).sort((a, b) => b.rank - a.rank)
