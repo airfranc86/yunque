@@ -70,6 +70,20 @@ because the cloud top looks shifted; the rest are counted apart. Measured on 202
 - "En aumento" and "en baja" need a change of 25% and 10 flashes. With that limit, 12% of the changes turned back in the
   next image; with 10%, it was 23%.
 
+## Active cores
+
+A violet line goes around each place where the flashes crowd together: a smoothed mean of 8 or more every 100 km² in the
+10 minutes before the image. The mean spreads each flash over some 10 km, so a small spot needs many more flashes to get
+a line, and some groups with 8 every 100 km² have none. A line cut by the edge of the image is left out. It tells the storm that is active now from the old cloud around it, which can be just as cold: on 2026-12-23
+at 11:00 UTC a storm with more than 600 flashes near Monte Caseros had no mark of its own, because its cloud had joined
+one of 360,000 km² that was all at −65 °C or colder. Measured over 8 images of that morning (10:00 to 11:10 UTC):
+
+- 8 to 12 cores in each image, with 78 to 85% of all the flashes inside.
+- An outline of the cold (−75 °C) was tried first: it marked parts of the old cloud and left out active storms.
+
+Each image has its own lines, so they move when the last 2 hours are played. They are not followed from one image to the
+next, so they have no name and no arrow. Without lightning data there are no lines.
+
 ## Airports
 
 Reports (METAR) and forecasts (TAF) come from NOAA's [Aviation Weather Center](https://aviationweather.gov/data/api/),

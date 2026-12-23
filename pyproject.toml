@@ -5,6 +5,7 @@ description = "Where each storm cell over Argentina is heading, from NOAA GOES-1
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "contourpy>=1.4.0",
     "h5py>=3.16.0",
     "numpy>=2.5.5",
     "pillow>=13.0.0",

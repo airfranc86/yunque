@@ -282,3 +282,21 @@ def test_the_height_is_published_and_the_map_goes_on_without_it(tmp_path):
     assert read(tmp_path)["cells"][0]["height_km"] == 14.0
     execute(tmp_path, NOON + timedelta(minutes=10), Bucket(), heights=broken)
     assert read(tmp_path)["cells"][0]["height_km"] is None
+
+
+def test_each_frame_has_the_outline_of_its_own_cores(tmp_path):
+    def crowded(end):
+        return np.repeat(lightning(end), 100, axis=0)
+
+    execute(tmp_path, NOON, Bucket(), flashes=crowded)
+    frames = read(tmp_path)["frames"]
+    assert [len(f["cores"]) for f in frames] == [1] * run.FRAMES  # the other place is outside the image
+    assert frames[0]["cores"] != frames[-1]["cores"]  # the cell moves
+
+
+def test_without_lightning_data_the_cores_are_unknown(tmp_path):
+    def broken(_):
+        raise goes.SatelliteError("no lightning")
+
+    execute(tmp_path, NOON, Bucket(), flashes=broken)
+    assert read(tmp_path)["frames"][-1]["cores"] is None

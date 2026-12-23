@@ -106,6 +106,7 @@ function drawFrame() {
   marks = [...centres.map(({ cell, lat, lon }) => ({ cell, lat, lon })), ...airports.map((a) => ({ airport: a, lat: a.lat, lon: a.lon }))]
   map.getSource('airports').setData(collection(airports.map((a) => feature('Point', [a.lon, a.lat], { low: isLow(a) }))))
   map.getSource('sky').updateImage({ url: DATA + frame.url })
+  map.getSource('cores').setData(collection((frame.cores ?? []).map((line) => feature('LineString', line, {}))))
   map.getSource('cells').setData(
     collection(centres.map(({ cell, lat, lon, flashes }) => feature('Point', [lon, lat], { id: cell.id, level: cell.level, quiet: isQuiet(flashes) }))),
   )

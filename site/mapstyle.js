@@ -9,11 +9,11 @@ export const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAAB
 export const THEMES = {
   dark: {
     land: '#44484e', water: '#303338', country: '#9da2aa', state: '#787d85', road: '#565b62', river: '#363a40',
-    label: '#f1efe9', region: '#c3c7cc', halo: '#1f2124', move: '#7fe3ff', edge: '#17181b', chosen: '#ffffff', sky: 0.9,
+    label: '#f1efe9', region: '#c3c7cc', halo: '#1f2124', move: '#7fe3ff', edge: '#17181b', chosen: '#ffffff', flash: '#cdbcff', sky: 0.9,
   },
   relief: {
     land: '#e4e8df', water: '#b9cbd6', country: '#5d6167', state: '#8b8f8d', road: '#c2c1b8', river: '#a9c0cd',
-    label: '#1d2125', region: '#50555a', halo: '#f7f8f5', move: '#0b4fa8', edge: '#ffffff', chosen: '#e0006c', sky: 0.85,
+    label: '#1d2125', region: '#50555a', halo: '#f7f8f5', move: '#0b4fa8', edge: '#ffffff', chosen: '#e0006c', flash: '#5b3da8', sky: 0.85,
   },
 }
 
@@ -33,6 +33,9 @@ const LARGE = ['any', ['==', ['get', 'capital'], 1], ['>=', ['get', 'people'], 2
 const bySize = (large, medium, small) => ['case', LARGE, large, ['>=', ['get', 'people'], 50000], medium, small]
 /** Fewer names from afar, so that they do not cover the storms. From zoom 7 on, all of them that fit. */
 const PEOPLE_BY_ZOOM = ['step', ['zoom'], 150000, 5, 50000, 6, 8000, 7, 0]
+
+/** Thinner with the whole country in view. */
+const byZoom = (far, near) => ['interpolate', ['linear'], ['zoom'], 4, far, 7, near]
 
 const isPlace = isClass('city', 'town', 'village')
 /** Places of the base map that are not in our list of cities, which are mostly villages. */
@@ -69,6 +72,7 @@ export function mapStyle(theme) {
       },
       cities: { type: 'geojson', data: 'cities.json', attribution: '<a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a>' },
       sky: { type: 'image', url: BLANK, coordinates: AREA },
+      cores: { type: 'geojson', data: NOTHING },
       zones: { type: 'geojson', data: NOTHING },
       airports: { type: 'geojson', data: NOTHING },
       route: { type: 'geojson', data: NOTHING },
@@ -101,6 +105,9 @@ export function mapStyle(theme) {
       { id: 'zone', type: 'fill', source: 'zones', paint: { 'fill-color': c.move, 'fill-opacity': dimmed(byLevel(0.14, 0.11, 0.06)) } },
       { id: 'zone-halo', type: 'line', source: 'zones', paint: { 'line-color': c.edge, 'line-width': 3.2, 'line-opacity': dimmed(byLevel(0.6, 0.45, 0.25)) } },
       { id: 'zone-edge', type: 'line', source: 'zones', paint: { 'line-color': c.move, 'line-width': 1.2, 'line-opacity': dimmed(byLevel(0.85, 0.7, 0.5)) } },
+      // Only a line, above the circles: what is inside is the part of the image that matters most.
+      { id: 'core-halo', type: 'line', source: 'cores', layout: { 'line-join': 'round' }, paint: { 'line-color': c.edge, 'line-width': byZoom(3.8, 6) } },
+      { id: 'core', type: 'line', source: 'cores', layout: { 'line-join': 'round' }, paint: { 'line-color': c.flash, 'line-width': byZoom(1.7, 2.8) } },
       { id: 'airport', type: 'symbol', source: 'airports', layout: { 'icon-image': ['case', ['get', 'low'], 'fog', 'plane'], 'symbol-sort-key': ['case', ['get', 'low'], 1, 0], 'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.7, 6, 1.1], 'icon-allow-overlap': true } },
       // Where the chosen cell came from: dashed, with a point per image. Where it goes is the solid arrow.
       { id: 'route-halo', type: 'line', source: 'route', filter: isShape('LineString'), paint: { 'line-color': c.edge, 'line-width': 5, 'line-opacity': 0.6 } },

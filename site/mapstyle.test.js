@@ -84,3 +84,18 @@ test('a cell without flashes is a hollow point, in both maps', () => {
     assert.deepEqual(paint['circle-stroke-color'], ['case', ['get', 'quiet'], THEMES[theme].move, THEMES[theme].edge])
   }
 })
+
+test('the active cores are outlined and never filled, so that the cloud stays in view', () => {
+  const cloud = '#ffc454'
+  for (const theme of Object.keys(THEMES)) {
+    const layers = mapStyle(theme).layers
+    const own = layers.filter(({ source }) => source === 'cores')
+    assert.deepEqual(own.map(({ id, type }) => [id, type]), [['core-halo', 'line'], ['core', 'line']])
+    const [halo, line] = own.map(({ paint }) => paint)
+    for (const zoom of [4, 6]) assert.ok(halo['line-width'][zoom] > line['line-width'][zoom]) // from afar, and close
+    assert.ok(Math.max(contrast(halo['line-color'], cloud), contrast(line['line-color'], cloud)) >= 3)
+    assert.ok(contrast(line['line-color'], halo['line-color']) >= 4.5)
+    const ids = layers.map(({ id }) => id)
+    assert.ok(ids.indexOf('core') > ids.indexOf('sky') && ids.indexOf('core') < ids.indexOf('arrow-halo'))
+  }
+})

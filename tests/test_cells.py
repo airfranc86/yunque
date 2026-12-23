@@ -141,3 +141,28 @@ def test_the_height_of_a_cell_is_the_highest_of_its_cloud():
     metres[img.top_c == -55] = np.nan
     assert [c.height_km for c in cells.detect(img, heights=metres)] == [16.2, None]
     assert [c.height_km for c in cells.detect(img)] == [None, None]
+
+
+def crowd(lat, lon, count=200, spread=0.08):
+    """Flashes around a place, always the same ones."""
+    return np.random.default_rng(1).normal((lat, lon), spread, (count, 2))
+
+
+def test_the_core_where_flashes_crowd_together_gets_a_closed_outline():
+    (line,) = cells.active_cores(image([]), crowd(-31.0, -64.0))
+    assert line[0] == line[-1]
+    lon, lat = np.array(line).T
+    assert lon.min() < -64.0 < lon.max() and lat.min() < -31.0 < lat.max()
+    assert np.hypot(lat + 31.0, (lon + 64.0) * 0.86).max() * 111.2 < 45
+
+
+def test_two_cores_of_the_same_cloud_get_an_outline_each():
+    img = image([(-31.5, -64.0, 60, -72)])
+    assert len(cells.detect(img)) == 1
+    lines = cells.active_cores(img, np.concatenate([crowd(-31.0, -64.0), crowd(-32.2, -64.0)]))
+    assert sorted(round(np.array(line)[:, 1].mean()) for line in lines) == [-32, -31]
+
+
+def test_scattered_flashes_have_no_core():
+    assert cells.active_cores(image([]), crowd(-31.5, -64.0, spread=1.0)) == []
+    assert cells.active_cores(image([]), np.empty((0, 2))) == []

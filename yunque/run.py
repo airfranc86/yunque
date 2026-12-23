@@ -132,7 +132,8 @@ def run(
         state = tracks.update(state, found, image.utc)
         url = f"frames/{image.utc:%Y%m%dT%H%MZ}.webp"
         drawn[url] = render.frame(image)
-        frames = [*frames, {"utc": tracks.iso(image.utc), "url": url}]
+        cores = None if seen is None else cells.active_cores(image, seen)
+        frames = [*frames, {"utc": tracks.iso(image.utc), "url": url, "cores": cores}]
         log.info("%s: %d cells", tracks.iso(image.utc), len(state.tracks))
     if not drawn:
         raise goes.SatelliteError(f"none of the {len(new)} new images could be read")

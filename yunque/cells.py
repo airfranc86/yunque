@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+import contourpy
 import numpy as np
 from scipy import ndimage
 
@@ -21,6 +22,11 @@ MIN_PIXELS = 25  # smaller areas flicker: on 2026-12-22 half of them were lost w
 # A large cloud can hold several storms: each area colder than this and at least this large is one.
 CORE_C = -65.0
 CORE_KM2 = 1000
+# An active core is where flashes crowd together: 8 or more every 100 km2 in 10 minutes, once smoothed. A small spot
+# needs many more. The cold tells less, because the anvil of an old storm is as cold as a new one.
+ACTIVE_PER_KM2 = 0.08
+ACTIVE_PIXELS = 4  # about 10 km, the size of a pixel of the lightning mapper
+MIN_LINE = 24  # points of a line around some 15 km: a smaller one comes and goes
 
 
 @dataclass(frozen=True)
@@ -101,11 +107,32 @@ def _peaks(image: goes.Image, labels: np.ndarray) -> dict[int, tuple[tuple[float
     }
 
 
-def _count_flashes(image: goes.Image, labels: np.ndarray, ids: list[int], flashes: np.ndarray) -> np.ndarray:
-    """Flashes of each label: each one goes to the nearest cell, if it is close enough."""
-    y, x = goes.latlon_to_scan(flashes[:, 0], flashes[:, 1])
+def _pixels_of(image: goes.Image, places: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Row and column of the pixel under each latitude and longitude."""
+    y, x = goes.latlon_to_scan(places[:, 0], places[:, 1])
     rows = np.interp(-y, -image.y, np.arange(len(image.y))).round().astype(int)
     cols = np.interp(x, image.x, np.arange(len(image.x))).round().astype(int)
+    return rows, cols
+
+
+def active_cores(image: goes.Image, flashes: np.ndarray) -> list[list[tuple[float, float]]]:
+    """A closed line of longitudes and latitudes around each place where the flashes crowd together."""
+    counts = np.zeros(image.top_c.shape)
+    np.add.at(counts, _pixels_of(image, flashes), 1)
+    crowding = ndimage.gaussian_filter(counts, ACTIVE_PIXELS) / _pixel_area_km2(image)
+    found = []
+    for line in contourpy.contour_generator(z=crowding).lines(ACTIVE_PER_KM2):
+        if len(line) < MIN_LINE or (line[0] != line[-1]).any():  # small, or cut by the edge of the image
+            continue
+        cols, rows = np.concatenate([line[:-1:3], line[:1]]).T  # a third of the points draws the same line
+        lat, lon = _to_latlon(image, rows, cols)
+        found.append([(round(float(x), 2), round(float(y), 2)) for x, y in zip(lon, lat, strict=True)])
+    return found
+
+
+def _count_flashes(image: goes.Image, labels: np.ndarray, ids: list[int], flashes: np.ndarray) -> np.ndarray:
+    """Flashes of each label: each one goes to the nearest cell, if it is close enough."""
+    rows, cols = _pixels_of(image, flashes)
     nearest = ndimage.distance_transform_edt(
         ~np.isin(labels, ids), return_distances=False, return_indices=True
     )
