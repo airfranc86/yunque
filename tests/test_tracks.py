@@ -21,9 +21,19 @@ def follow(*frames):
     return state
 
 
-def test_no_arrow_until_the_second_image():
+def test_a_cell_seen_once_has_no_arrow_and_no_trend():
     (only,) = follow((0, [cell(-31, -64)])).tracks
     assert only.speed_kmh is None and only.bearing_deg is None and only.trend is None
+
+
+def test_no_arrow_until_the_third_image():
+    # 2026-12-23, 01:10 in Argentina: two small cells seen twice pointed north while the storms went east.
+    path = [(0, [cell(-31, -64)]), (10, [cell(-30.8, -64)]), (20, [cell(-30.6, -64)])]
+    (second,) = follow(*path[:2]).tracks
+    assert second.speed_kmh is None and second.bearing_deg is None
+    assert second.trend == "steady"
+    (third,) = follow(*path).tracks
+    assert third.bearing_deg == pytest.approx(0, abs=0.5)
 
 
 def test_known_speed_and_bearing_to_the_east():
@@ -36,7 +46,7 @@ def test_known_speed_and_bearing_to_the_east():
 
 
 def test_known_bearing_to_the_south():
-    state = follow((0, [cell(-31, -64)]), (10, [cell(-31.1, -64)]))
+    state = follow(*[(10 * i, [cell(-31 - 0.1 * i, -64)]) for i in range(3)])
     assert state.tracks[0].bearing_deg == pytest.approx(180, abs=0.5)
 
 
@@ -104,8 +114,12 @@ def two_tops(lon, first, second):
 
 def test_the_point_stays_on_the_same_top_while_another_is_almost_as_cold():
     # A large storm has several towers: the coldest one changes from image to image without any real movement.
-    state = follow((0, [two_tops(-64, 0.5, -0.5)]), (10, [two_tops(-63.9, -0.5, 0.5)]))
-    assert [p.peak for p in state.tracks[0].points] == [(-30.5, -64), (-30.5, -63.9)]
+    state = follow(
+        (0, [two_tops(-64, 0.5, -0.5)]),
+        (10, [two_tops(-63.9, -0.5, 0.5)]),
+        (20, [two_tops(-63.8, -0.5, 0.5)]),
+    )
+    assert [p.peak for p in state.tracks[0].points] == [(-30.5, -64), (-30.5, -63.9), (-30.5, -63.8)]
     assert state.tracks[0].bearing_deg == pytest.approx(90, abs=0.5)
 
 

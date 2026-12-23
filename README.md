@@ -39,25 +39,25 @@ node --test "site/*.test.js"
 
 ## How good are the arrows
 
-Measured on one real afternoon, 2026-12-22 21:00 to 2026-12-23 01:00 UTC (25 images):
+Measured on one real night of storms, 2026-12-22 21:00 to 2026-12-23 04:50 UTC (48 images):
 
 ```bash
-uv run python -m scripts.backtest --from 2026-12-22T21:00Z --to 2026-12-23T01:00Z
+uv run python -m scripts.backtest --from 2026-12-22T21:00Z --to 2026-12-23T04:50Z
 ```
 
 | Ahead | Compared | Lost | Median error | 80% of errors under | Same, if cells stood still |
 |---|---|---|---|---|---|
-| 30 min | 226 | 168 | 13.0 km | 30.5 km | 55.7 km |
-| 60 min | 144 | 208 | 26.1 km | 49.3 km | 74.0 km |
+| 30 min | 317 | 171 | 15.2 km | 32.6 km | 51.6 km |
+| 60 min | 231 | 241 | 30.5 km | 52.6 km | 84.1 km |
 
-The circles on the page use the 80% column, rounded up (31 and 50 km). Read these numbers with care:
+The circles on the page use the 80% column, rounded up (33 and 53 km). Read these numbers with care:
 
 - "Lost" are cells that merged, split, faded or changed identity before the time was up. They have no error to measure,
   so the table only speaks for the cells that could be followed.
-- One afternoon is a small sample, and the margins were measured on the same afternoon that was used to choose the
+- One night is a small sample, and the margins were measured on the same night that was used to choose the
   minimum cell size.
-- Trend: of the cells whose top was cooling and could be followed, 49 of 56 were larger 30 minutes later. A warming top
-  says less: 24 of 65 still grew, so the page only says that the cell "may be" weakening.
+- Trend: of the cells whose top was cooling and could be followed, 78 of 89 were larger 30 minutes later. A warming top
+  says less: 37 of 103 still grew, so the page only says that the cell "may be" weakening.
 
 ## Lightning
 
@@ -73,10 +73,12 @@ because the cloud top looks shifted; the rest are counted apart. Measured on 202
 
 - The point is the highest top of the cell, not the place of the rain. A large storm can have several tops: the point
   stays on the same one while it is among the coldest (3 °C), and jumps when another one wins.
-- The speed comes from the centre of the cell, which is steadier than its top: around the centre 80% of the errors were
-  under 21 and 37 km, but the centre of a large storm can be far from its strongest part.
+- The speed comes from the centre of the cell, which is steadier than its top: around the centre, 80% of the errors were
+  under 21 and 37 km in the first four hours, but the centre of a large storm can be far from its strongest part.
 - Merging cells move the centre without real movement. The speed is the median of the steps of the last hour, so one jump
-  does not turn the arrow once the cell is in four images. Newer cells and several jumps in a row still can.
+  does not turn the arrow once the cell is in four images. Several jumps in a row still can.
+- The arrow waits for the third image of a cell. With two, about one arrow in eight pointed against the nearest large
+  storm; with three, one in ten. Some of those are real, because cells do not all move the same way.
 - The page stops at zoom 10: the satellite pixels are 2 km wide, so a closer view would only show a blur.
 - A cell slower than 5 km/h is called almost still and gets no arrow and no circles.
 - A cold high cloud without a storm can count as a cell. Those without flashes are dimmed.

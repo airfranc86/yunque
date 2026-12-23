@@ -14,6 +14,7 @@ GATE_KMH = 90.0  # plus this much for each hour between images
 MAX_GAP = timedelta(minutes=40)  # after a longer gap the cells start again
 TREND_WINDOW = timedelta(minutes=30)
 SPEED_WINDOW = timedelta(minutes=60)
+SPEED_POINTS = 3  # with two images, a neighbour taken for the cell itself is enough to turn the arrow
 KEEP = timedelta(minutes=120)  # the path, for every picture the page can show
 TREND_C = 2.0
 FLASH_WINDOW = timedelta(minutes=10)
@@ -124,7 +125,7 @@ def _velocity(points: tuple[Point, ...]) -> tuple[float, float]:
         east.append(kmh * math.sin(angle))
         north.append(kmh * math.cos(angle))
     e, n = median(east), median(north)
-    return math.hypot(e, n), math.degrees(math.atan2(e, n)) % 360
+    return round(math.hypot(e, n), 1), round(math.degrees(math.atan2(e, n)) % 360, 1)
 
 
 def _point(cell: Cell, utc: datetime, expected: tuple[float, float] | None = None) -> Point:
@@ -142,13 +143,14 @@ def _continue(track: Track, cell: Cell, utc: datetime) -> Track:
         )
     points = tuple(p for p in track.points if utc - p.utc <= KEEP) + (_point(cell, utc, expected),)
     first = next(p for p in points if utc - p.utc <= TREND_WINDOW or p is points[-2])
-    speed, bearing = _velocity(tuple(p for p in points if utc - p.utc <= SPEED_WINDOW))
+    recent = tuple(p for p in points if utc - p.utc <= SPEED_WINDOW)
+    speed, bearing = _velocity(recent) if len(recent) >= SPEED_POINTS else (None, None)
     return Track(
         id=track.id,
         cell=cell,
         points=points,
-        speed_kmh=round(speed, 1),
-        bearing_deg=round(bearing, 1),
+        speed_kmh=speed,
+        bearing_deg=bearing,
         trend=_trend(cell.top_c - first.top_c),
         flash_trend=_flash_trend(last, points[-1]),
     )

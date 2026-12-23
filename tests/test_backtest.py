@@ -21,14 +21,14 @@ def history(lons):
 
 def test_a_steady_cell_is_projected_without_error_and_beats_standing_still():
     result = backtest.evaluate(history([-64 + 0.1 * i for i in range(8)]), minutes=30)
-    assert result.count == 4  # images 2 to 5 have an arrow and an image 30 min later
+    assert result.count == 3  # images 3 to 5 have an arrow and an image 30 min later
     assert result.lost == 0
     assert result.p80_km == pytest.approx(0, abs=0.3)
     assert result.still_p80_km == pytest.approx(28.6, abs=0.2)
 
 
 def test_a_cell_that_disappears_is_counted_as_lost():
-    result = backtest.evaluate(history([-64, -63.9, None, None, None, None]), minutes=30)
+    result = backtest.evaluate(history([-64, -63.9, -63.8, None, None, None]), minutes=30)
     assert (result.count, result.lost) == (0, 1)
 
 
