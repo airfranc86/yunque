@@ -333,6 +333,7 @@ main { position: relative; flex: 1; min-height: 0; }
 #card dl { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 1rem; margin-top: 0.7rem; font-size: var(--small); font-variant-numeric: tabular-nums; }
 #card dt { color: var(--muted); }
 #card dd { text-align: right; }
+#card .facts { text-wrap: balance; } /* no line of a single word */
 /* Playing the storm and unfolding its data share a line. */
 #card .body { display: flex; flex-wrap: wrap; align-content: flex-start; column-gap: 0.5rem; }
 #card .body > * { flex: 1 0 100%; }
@@ -345,7 +346,7 @@ main { position: relative; flex: 1; min-height: 0; }
 #card-more ul:not([class]) { display: grid; gap: 0.35rem; padding: 0; list-style: none; }
 /* What only some look for: a line of text, not one more button. */
 #card-tech { margin-top: 0.8rem; }
-#card #card-tech > summary { --face: transparent; justify-content: flex-start; padding: 0; border-color: transparent; color: var(--muted); }
+#card #card-tech > summary { --face: transparent; justify-content: flex-start; margin: 0 -0.6rem; padding: 0 0.6rem; border-color: transparent; color: var(--muted); }
 #card code { display: block; margin-top: 0.6rem; font: inherit; font-size: var(--small); color: var(--muted); overflow-wrap: anywhere; }
 
 footer {
@@ -469,6 +470,8 @@ nav { display: flex; gap: 0.5rem; }
   #card { right: var(--edge); bottom: 2.75rem; width: auto; max-height: min(calc(100% - 3.5rem), max(56%, 13.5rem)); }
   /* Unfolded it takes the whole map, rather than half of the switch. */
   #card:has(#card-full[open]) { max-height: calc(100% - 3rem); }
+  /* Above an open panel stays the strip of map that closes it, not the head of the card. */
+  body:has(nav > details[open]) #card { visibility: hidden; }
 }
 /* Two lines beside the mark: the hour, and under the name that these are no alerts. */
 @media (max-width: 45em) and (min-height: 481px) {

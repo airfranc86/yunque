@@ -299,7 +299,7 @@ function table(lines) {
 function aheadOf(cell) {
   if (!isMoving(cell) || expired) return []
   return [element('h3', 'Si sigue como venía'), table(reach(cell, data.margins_km).map(({ min, point: [lon, lat] }) => [
-    `A las ${clock(data.image_utc, min)}`, `${place({ lat, lon })}, margen de ${data.margins_km[min]} km`,
+    `A las ${clock(data.image_utc, min)}`, `${place({ lat, lon })}, margen\u00a0de\u00a0${data.margins_km[min]}\u00a0km`,
   ]))]
 }
 
@@ -1233,6 +1233,8 @@ $('slider').addEventListener('input', (event) => {
   stop()
   show(Number(event.target.value))
 })
+// They are the last thing of the card, and would open out of sight.
+$('card-tech').addEventListener('toggle', () => $('card-tech').open && $('card-tech').scrollIntoView({ block: 'nearest' }))
 $('card-close').addEventListener('click', closeCard)
 document.addEventListener('keydown', ({ key }) => {
   if (key !== 'Escape') return
