@@ -51,6 +51,7 @@
       <symbol id="i-list" viewBox="0 0 256 256"><path d="M76,64A12,12,0,0,1,88,52H216a12,12,0,0,1,0,24H88A12,12,0,0,1,76,64Zm140,52H88a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Zm0,64H88a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24ZM44,112a16,16,0,1,0,16,16A16,16,0,0,0,44,112Zm0-64A16,16,0,1,0,60,64,16,16,0,0,0,44,48Zm0,128a16,16,0,1,0,16,16A16,16,0,0,0,44,176Z" /></symbol>
       <symbol id="i-guide" viewBox="0 0 256 256"><path d="M232,44H160a43.86,43.86,0,0,0-32,13.85A43.86,43.86,0,0,0,96,44H24A12,12,0,0,0,12,56V200a12,12,0,0,0,12,12H96a20,20,0,0,1,20,20,12,12,0,0,0,24,0,20,20,0,0,1,20-20h72a12,12,0,0,0,12-12V56A12,12,0,0,0,232,44ZM96,188H36V68H96a20,20,0,0,1,20,20V192.81A43.79,43.79,0,0,0,96,188Zm124,0H160a43.71,43.71,0,0,0-20,4.83V88a20,20,0,0,1,20-20h60ZM164,96h32a12,12,0,0,1,0,24H164a12,12,0,0,1,0-24Zm44,52a12,12,0,0,1-12,12H164a12,12,0,0,1,0-24h32A12,12,0,0,1,208,148Z" /></symbol>
       <symbol id="i-map" viewBox="0 0 256 256"><path d="M231.38,46.54a12,12,0,0,0-10.29-2.18L161.4,59.28l-60-30a12,12,0,0,0-8.28-.91l-64,16A12,12,0,0,0,20,56V200a12,12,0,0,0,14.91,11.64L94.6,196.72l60,30a12,12,0,0,0,8.28.91l64-16A12,12,0,0,0,236,200V56A12,12,0,0,0,231.38,46.54ZM108,59.42l40,20V196.58l-40-20Zm-64,6,40-10V174.63l-40,10ZM212,190.63l-40,10V81.37l40-10Z" /></symbol>
+      <symbol id="i-core" viewBox="0 0 40 24"><path d="M7 8c4-6 11-4 16-3s12 2 12 8-6 8-12 7-5-4-10-4S3 14 7 8Z" /></symbol>
       <symbol id="i-dot" viewBox="0 0 256 256"><circle cx="128" cy="128" r="56" /></symbol>
     </svg>
 
@@ -73,7 +74,10 @@
       <p class="by"><span>Hacia dónde va cada tormenta, </span>por Francisco Aucar ©</p>
 
       <figure id="legend">
-        <figcaption>Celdas de tormenta según el frío de la nube</figcaption>
+        <figcaption>
+          <span>Celdas <span class="wide">de tormenta</span></span>
+          <span id="cores" title="Donde se juntan más rayos" hidden><svg class="core" aria-hidden="true"><use href="#i-core" /></svg><span></span></span>
+        </figcaption>
         <ul class="counts">
           <li id="moderate">moderadas</li>
           <li id="strong">fuertes</li>
@@ -99,6 +103,8 @@
 
       <p id="notice" class="panel" role="alert" hidden></p>
       <p id="copied" class="panel" role="status"></p>
+      <!-- Goes with every screenshot of the map. The header already says it to who does not see it. -->
+      <p id="seal" aria-hidden="true">yunque-ar.github.io © Francisco Aucar</p>
       <noscript><p class="panel notice">Esta página necesita JavaScript para dibujar el mapa.</p></noscript>
 
       <p id="hint" class="panel" hidden><svg aria-hidden="true"><use href="#i-tap" /></svg>Elegir un punto del mapa para ver hacia dónde va esa tormenta</p>
@@ -156,7 +162,7 @@
             <h3>Los signos del mapa</h3>
             <ul class="key">
               <li><svg viewBox="0 0 40 24" aria-hidden="true"><circle class="hollow" cx="6" cy="14" r="3.5" /><circle cx="17" cy="13" r="5.5" /><circle cx="31" cy="12" r="7.5" /></svg><span><b>Punto.</b> La parte más alta y fría de la nube. Más grande, más fuerte; hueco, sin rayos detectados. No es el lugar de la lluvia, que puede caer a un costado.</span></li>
-              <li><svg class="core" viewBox="0 0 40 24" aria-hidden="true"><path d="M7 8c4-6 11-4 16-3s12 2 12 8-6 8-12 7-5-4-10-4S3 14 7 8Z" /></svg><span><b>Contorno violeta.</b> Un núcleo activo: la zona donde se concentran los rayos, con un promedio de 8 o más cada 100 km² en 10 minutos. Una nube grande puede tener varios, y un foco chico puede quedar sin contorno.</span></li>
+              <li><svg class="core" aria-hidden="true"><use href="#i-core" /></svg><span><b>Contorno violeta.</b> Un núcleo activo: la zona donde se concentran los rayos, con un promedio de 8 o más cada 100 km² en 10 minutos. Una nube grande puede tener varios, y un foco chico puede quedar sin contorno.</span></li>
               <li><svg class="east" aria-hidden="true"><use href="#i-arrow" /></svg><span><b>Flecha.</b> Hacia dónde iría en 60 minutos si la celda sigue como venía. Sin flecha, la celda es nueva o casi no se mueve. Más tenue, no tiene rayos detectados.</span></li>
               <li><svg class="rings" viewBox="0 0 40 24" aria-hidden="true"><circle cx="10" cy="12" r="6" /><circle cx="28" cy="12" r="10" /></svg><span><b>Círculos.</b> Dónde estaría ese punto a los 30 y a los 60 minutos de la imagen. En una noche de prueba, 8 de cada 10 puntos que se pudieron seguir cayeron dentro, pero a los 60 minutos cerca de la mitad ya no se pudo seguir. La celda ocupa más que el círculo.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-plane" /></svg><span><b>Avión.</b> Un aeropuerto debajo de una celda o a 30 km o menos de su borde. Al tocarlo se lee su reporte y su pronóstico.</span></li>
@@ -203,7 +209,10 @@
               <summary>Instalar en la pantalla de inicio<svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
               <p>Yunque se puede instalar como una aplicación. En Android, con Chrome: menú ⋮, "Agregar a la pantalla principal" o "Instalar". En iPhone, con Safari: Compartir, "Agregar a inicio". Necesita conexión, porque siempre muestra la última imagen.</p>
             </details>
-            <p class="credits">Análisis: Francisco Aucar. Este sitio no pertenece a NOAA ni al SMN.</p>
+
+            <h3>Autor y derechos</h3>
+            <p>© 2026 Francisco Aucar. Todos los derechos reservados. Se puede compartir el vínculo y publicar capturas del mapa con su firma a la vista. Para copiar o adaptar la página, su diseño o su código hace falta permiso del autor.</p>
+            <p class="credits">Los datos, el mapa y las librerías de terceros conservan sus propias licencias. Este sitio no pertenece a NOAA ni al SMN.</p>
           </div>
         </details>
       </nav>

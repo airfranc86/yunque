@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ageOf, before, byLevel, cellAt, circle, clock, countByLevel, degrees, describe, destination, direction, factsOf, flashesOf, heightOf, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
+import { ageOf, before, byLevel, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, destination, direction, factsOf, flashesOf, heightOf, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
 
 const cell = {
   id: 'c0001', level: 'intense', lat: -31, lon: -64, area_km2: 5000, top_c: -72.4,
@@ -235,4 +235,12 @@ test('a card says nothing about what it does not know', () => {
   ])
   const old = factsOf({ ...cell, speed_kmh: 49, bearing_deg: 90, trend: 'cooling', flashes: 0, height_km: 12 }, true)
   assert.deepEqual(old.map(({ text }) => text), ['Iba al este a 49 km/h', 'Sin rayos detectados', 'La nube llegaba a unos 12 km de altura'])
+})
+
+test('how many active cores the image has, and nothing without lightning data', () => {
+  assert.equal(coresOf([[], []]), '2 núcleos activos')
+  assert.equal(coresOf([[]]), '1 núcleo activo')
+  assert.equal(coresOf([]), '0 núcleos activos')
+  assert.equal(coresOf(null), null)
+  assert.equal(coresOf(undefined), null) // an image of an earlier version
 })

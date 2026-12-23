@@ -132,3 +132,8 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 Images: NOAA GOES-19, from the [NOAA Open Data Dissemination bucket](https://registry.opendata.aws/noaa-goes/).
 Base map: OpenFreeMap, OpenMapTiles, OpenStreetMap. Relief: [Mapterhorn](https://mapterhorn.com/attribution).
 Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0; filtered and rounded). Map library: MapLibre GL JS (BSD-3-Clause). Typeface: B612 (OFL-1.1). Icons: Phosphor (MIT). Licences in `site/vendor/`.
+
+## Rights
+
+Copyright (c) 2026 Francisco Aucar. All rights reserved: see [LICENSE](LICENSE). The link of the page and screenshots
+of the map with its signature may be shared. Third-party data, map and libraries keep their own licences.

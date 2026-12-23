@@ -148,6 +148,9 @@ export function countByLevel(cells) {
   return count
 }
 
+/** How many active cores an image has; null without lightning data. */
+export const coresOf = (cores) => (cores ? `${cores.length} núcleo${cores.length === 1 ? '' : 's'} activo${cores.length === 1 ? '' : 's'}` : null)
+
 /** Where the current cells were in an earlier image, with the flashes they had then. */
 export function positionsAt(cells, utc) {
   return cells.flatMap((cell) => {

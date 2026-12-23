@@ -1,6 +1,6 @@
 import { AttributionControl, Map, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
 import { forecastOf, isFresh, reportOf, skyOf, turnOf, viewOf, windOf } from './airports.js'
-import { ageOf, before, byLevel, capital, cellAt, circle, clock, countByLevel, degrees, describe, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
+import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
 import { mapStyle, THEMES, unlisted } from './mapstyle.js'
 
 const DATA = 'data/'
@@ -131,6 +131,9 @@ function drawStatus() {
   for (const [level, count] of Object.entries(countByLevel(data.cells))) {
     $(level).replaceChildren(bold(count), `${LEVELS[level]}${count === 1 ? '' : 's'}`)
   }
+  const cores = coresOf(data.frames.at(-1).cores)
+  $('cores').hidden = !cores
+  $('cores').lastElementChild.textContent = cores ?? ''
   const age = ageOf(data.image_utc, Date.now())
   // Read aloud when the image changes or gets old, not every time its age does.
   const news = `${data.image_utc} ${age.stale}`
