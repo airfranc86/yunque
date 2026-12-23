@@ -119,7 +119,7 @@ def test_the_point_stays_on_the_same_top_while_another_is_almost_as_cold():
         (10, [two_tops(-63.9, -0.5, 0.5)]),
         (20, [two_tops(-63.8, -0.5, 0.5)]),
     )
-    assert [p.peak for p in state.tracks[0].points] == [(-30.5, -64), (-30.5, -63.9), (-30.5, -63.8)]
+    assert [p.spot for p in state.tracks[0].points] == [(-30.5, -64), (-30.5, -63.9), (-30.5, -63.8)]
     assert state.tracks[0].bearing_deg == pytest.approx(90, abs=0.5)
 
 
@@ -165,3 +165,39 @@ def test_a_storm_that_goes_to_sea_takes_its_name_with_it():
 
     state = follow((0, [at(-57.85)]), (10, [at(-57.70, at_sea=True), at(-58.08)]))
     assert [(t.id, t.cell.lon) for t in state.tracks] == [("c0002", -58.08)]
+
+
+def electric(lon, *crowds, centre=None):
+    """A cell whose top is in its centre and whose lightning crowds in other places."""
+    lon_centre = lon if centre is None else centre
+    return Cell("strong", -31, lon_centre, 5000, -65, peaks=((-31, lon_centre),), flashes=90, crowds=crowds)
+
+
+def test_the_point_is_where_the_lightning_crowds_and_without_a_crowd_the_top():
+    state = follow((0, [electric(-64, (-31.2, -64.6))]), (10, [electric(-64)]))
+    assert [(p.spot, p.electric) for p in state.tracks[0].points] == [
+        ((-31.2, -64.6), True),
+        ((-31, -64), False),
+    ]
+    (published,) = tracks.to_json(follow((0, [electric(-64, (-31.2, -64.6))])))["cells"]
+    assert (published["lat"], published["lon"]) == (-31.2, -64.6)
+    assert "crowds" not in published
+    assert tracks.from_json(tracks.to_json(state)).tracks[0].points == state.tracks[0].points
+
+
+def test_the_point_stays_with_its_crowd_while_another_one_is_a_little_larger():
+    state = follow(
+        (0, [electric(-64, (-30.5, -64), (-31.5, -64))]),
+        (10, [electric(-63.9, (-31.5, -63.9), (-30.5, -63.9))]),
+    )
+    assert state.tracks[0].points[-1].spot == (-30.5, -63.9)
+
+
+def test_the_arrow_is_between_the_motion_of_the_cloud_and_that_of_its_lightning():
+    # The wind carries the top of the cloud ahead of the storm: here twice as fast.
+    frames = [(10 * i, [electric(0, (-31, -65 + 0.1 * i), centre=-64 + 0.2 * i)]) for i in range(4)]
+    (moving,) = follow(*frames).tracks
+    assert moving.speed_kmh == pytest.approx(57.2 * 1.5, abs=1)
+    assert moving.bearing_deg == pytest.approx(90, abs=0.5)
+    few = [(m, [cell if m > 10 else electric(-64 + 0.02 * m)]) for m, (cell,) in frames]
+    assert follow(*few).tracks[0].speed_kmh > 80  # with two crowds only the cloud counts

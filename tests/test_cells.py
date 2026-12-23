@@ -216,3 +216,28 @@ def test_a_core_at_sea_has_no_outline():
     img = image([(-38.5, -55.5, 60, -60), (-37.5, -59.0, 60, -60)], centre=(-38.0, -57.5))
     lines = cells.active_cores(img, np.concatenate([crowd(-38.5, -55.5), crowd(-37.5, -59.0)]))
     assert [round(np.array(line)[:, 0].mean()) for line in lines] == [-59]
+
+
+def test_the_lightning_of_a_cell_crowds_where_most_flashes_are_and_not_in_its_centre():
+    # 2026-12-23, Buenos Aires: the flashes were at the western edge, and the cold cloud reached 100 km east.
+    img = image([(-31.0, -64.0, 40, -60)])
+    west = crowd(-31.0, -64.8, count=120)
+    (found,) = cells.detect(img, np.concatenate([west, crowd(-31.0, -63.6, count=20, spread=0.3)]))
+    ((lat, lon),) = found.crowds
+    assert np.hypot(lat + 31.0, (lon + 64.8) * 0.86) * 111.2 < 4
+
+
+def test_other_crowds_come_after_the_first_if_they_are_not_much_smaller():
+    img = image([(-31.5, -64.0, 60, -60)])
+    # 2026-12-23, 17:40 in Argentina: the point stayed on a crowd of 37 flashes while another had 83.
+    several = [crowd(-31.0, -64.0, 200), crowd(-32.2, -64.0, 120), crowd(-31.6, -63.2, 80)]
+    (found,) = cells.detect(img, np.concatenate(several))
+    assert [round(lat, 1) for lat, _ in found.crowds] == [-31.0, -32.2]
+
+
+def test_a_few_flashes_or_those_at_sea_are_not_a_crowd():
+    img = image([(-31.0, -64.0, 40, -60)])
+    assert cells.detect(img, crowd(-31.0, -64.0, count=4))[0].crowds == ()
+    assert cells.detect(img, np.empty((0, 2)))[0].crowds == cells.detect(img)[0].crowds == ()
+    coastal = image([(-38.0, -57.6, 60, -60)], centre=(-38.0, -57.5))
+    assert cells.detect(coastal, crowd(-38.4, -56.6))[0].crowds == ()

@@ -219,10 +219,10 @@
 
             <h3>Los signos del mapa</h3>
             <ul class="key">
-              <li><svg viewBox="0 0 40 24" aria-hidden="true"><circle class="hollow" cx="6" cy="14" r="3.5" /><circle cx="17" cy="13" r="5.5" /><circle cx="31" cy="12" r="7.5" /></svg><span><b>Punto.</b> La parte más alta y fría de la nube. Más grande, más fuerte; hueco, sin rayos detectados. No es el lugar de la lluvia, que puede caer a un costado.</span></li>
+              <li><svg viewBox="0 0 40 24" aria-hidden="true"><circle class="hollow" cx="6" cy="14" r="3.5" /><circle cx="17" cy="13" r="5.5" /><circle cx="31" cy="12" r="7.5" /></svg><span><b>Punto.</b> Donde hay más rayos juntos. Con menos de 5, la parte más alta y fría de la nube. Más grande, más fuerte; hueco, sin rayos detectados. No es el lugar de la lluvia, que puede caer a un costado.</span></li>
               <li><svg class="core" aria-hidden="true"><use href="#i-core" /></svg><span><b>Contorno violeta.</b> Un núcleo activo: la zona donde se concentran los rayos, con un promedio de 8 o más cada 100 km² en 10 minutos. Una nube grande puede tener varios, y un foco chico puede quedar sin contorno. Suele estar en el borde por donde la tormenta crece, que no siempre es la parte más clara de la nube.</span></li>
               <li><svg class="east" aria-hidden="true"><use href="#i-arrow" /></svg><span><b>Flecha.</b> Hacia dónde iría en 60 minutos si la celda sigue como venía. Sin flecha, la celda es nueva o casi no se mueve. Más tenue, no tiene rayos detectados.</span></li>
-              <li><svg class="rings" viewBox="0 0 40 24" aria-hidden="true"><circle cx="10" cy="12" r="6" /><circle cx="28" cy="12" r="10" /></svg><span><b>Círculos.</b> Dónde estaría ese punto a los 30 y a los 60 minutos de la imagen. En una noche de prueba, 8 de cada 10 puntos que se pudieron seguir cayeron dentro, pero a los 60 minutos cerca de la mitad ya no se pudo seguir. La celda ocupa más que el círculo.</span></li>
+              <li><svg class="rings" viewBox="0 0 40 24" aria-hidden="true"><circle cx="10" cy="12" r="6" /><circle cx="28" cy="12" r="10" /></svg><span><b>Círculos.</b> Dónde estaría ese punto a los 30 y a los 60 minutos de la imagen. En cinco noches de prueba, 8 de cada 10 puntos que se pudieron seguir cayeron dentro, pero a los 60 minutos 2 de cada 3 ya no se pudieron seguir. La celda ocupa más que el círculo.</span></li>
               <li><svg class="port risk-key" aria-hidden="true"><use href="#i-warning" /></svg><span><b>Triángulo.</b> Una zona con alerta por tormentas del SMN, vigente o para las próximas 24 horas, con su color: amarilla, naranja o roja. Al tocarlo se ven su horario, sus peligros y su contorno. De lejos no entran todos.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-pin" /></svg><span><b>Marca.</b> La localidad elegida en "Mi ciudad", la ubicación de este equipo o el auto que se sigue.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-car" /></svg><span><b>Línea de la ruta.</b> En rojo, donde hay riesgo de cruzarse con una tormenta. Llena, hasta donde se puede ver. Punteada, lo que queda más adelante y todavía no se sabe.</span></li>
@@ -259,7 +259,7 @@
                 <dt>Nubes grandes</dt>
                 <dd>Una nube grande puede juntar varias tormentas. Cada zona a −65 °C o menos, de unos 1.000 km² o más, se muestra aparte, con su punto, su flecha y sus rayos.</dd>
                 <dt>Cambios del punto</dt>
-                <dd>Una tormenta grande puede tener varias partes muy altas: el punto sigue a la misma mientras sea de las más frías, y salta si otra la supera.</dd>
+                <dd>El viento estira la nube alta por delante de la tormenta, así que el punto puede quedar cerca de un borde. Una tormenta grande puede tener varios grupos de rayos: el punto sigue al mismo hasta que otro tiene el doble de rayos.</dd>
                 <dt>Espera de la flecha</dt>
                 <dd>Aparece desde la tercera imagen de la celda, unos 20 minutos después de detectarla.</dd>
                 <dt>Recorrido</dt>
@@ -267,7 +267,7 @@
                 <dt>Cuenta de los rayos</dt>
                 <dd>Se suman a la celda más cercana hasta 20 km. En aumento o en baja es la comparación con los 10 minutos anteriores.</dd>
                 <dt>Mi ciudad</dt>
-                <dd>Yunque mueve cada núcleo activo con la flecha de su celda, durante 60 minutos desde la imagen, y mira si pasa a menos de 15 km de la localidad, con más margen cuanto más lejos en el tiempo. Se probó con cinco noches de diciembre de 2026. Cuando avisó, hubo rayos cerca 9 de cada 10 veces si faltaban hasta 20 minutos, 7 de cada 10 entre 21 y 40, y 5 de cada 10 desde ahí. Aun así solo anticipó 2 de cada 10 llegadas, porque muchas tormentas nacen o crecen cerca. La localidad queda guardada solo en este equipo.</dd>
+                <dd>Yunque mueve cada núcleo activo con la flecha de su celda, durante 60 minutos desde la imagen, y mira si pasa a menos de 15 km de la localidad, con más margen cuanto más lejos en el tiempo. Se probó con cinco noches de diciembre de 2026. Cuando avisó, hubo rayos cerca 9 de cada 10 veces si faltaban hasta 20 minutos, 8 de cada 10 entre 21 y 40, y 5 de cada 10 desde ahí. Aun así solo anticipó 2 de cada 10 llegadas, porque muchas tormentas nacen o crecen cerca. La localidad queda guardada solo en este equipo.</dd>
                 <dt>Aviso en mi ubicación</dt>
                 <dd>Con la ubicación activada, Yunque avisa en rojo si hay una tormenta con rayos a 15 km o menos, si va hacia ahí y llegaría hasta 40 minutos después de la imagen, o si el SMN da un aviso a muy corto plazo para ese lugar. En naranja, si llegaría entre 41 y 60 minutos después. La imagen llega entre 12 y 22 minutos tarde, así que el aviso se adelanta media hora como mucho. Que no avise no quiere decir que no haya peligro. La ubicación no sale de este equipo ni se guarda.</dd>
                 <dt>Mi ruta</dt>

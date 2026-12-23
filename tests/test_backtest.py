@@ -2,10 +2,12 @@
 
 from datetime import timedelta
 
+import numpy as np
 import pytest
 
 from scripts import backtest
-from tests.helpers import T0
+from tests.helpers import T0, image
+from tests.test_cells import crowd
 from tests.test_tracks import cell
 from yunque import tracks
 from yunque.cells import Cell
@@ -42,3 +44,12 @@ def test_growth_after_each_trend():
         state = tracks.update(state, [found], T0 + timedelta(minutes=10 * i))
         states.append(state)
     assert backtest.growth(states, minutes=30) == {"cooling": (1, 1)}  # only the second image has both
+
+
+def test_the_backtest_follows_the_same_point_as_the_page():
+    storm = image([(-31.0, -64.0, 40, -60)])
+    ((track,),) = [s.tracks for s in backtest.follow([(storm, crowd(-31.0, -64.6))])]
+    assert track.points[-1].electric
+    assert track.points[-1].spot == pytest.approx((-31.0, -64.6), abs=0.03)
+    ((track,),) = [s.tracks for s in backtest.follow([(storm, np.empty((0, 2)))])]
+    assert not track.points[-1].electric

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import contourpy
 import numpy as np
 from scipy import ndimage
+from scipy.spatial import cKDTree
 
 from yunque import coast, glm, goes, tropopause
 
@@ -17,6 +18,13 @@ INTENSE_FROM_C = 3.0
 STRONG_FROM_C = 15.0
 SMOOTH_PIXELS = 2  # the single coldest pixel flickers; this looks at the coldest few kilometres
 SAME_TOP_C = 3.0  # a storm can have several tops: these are as cold as the coldest, for practical purposes
+# Where the lightning of a cell crowds, see "Where the point is" in the README: how far the flashes around a
+# place count, how far they set its centre, and how far apart and how large another crowd has to be.
+CROWD_KM = 15.0
+CROWD_CENTRE_KM = 20.0
+CROWD_APART_KM = 30.0
+CROWD_SHARE = 0.5
+CROWD_MIN = 5  # with fewer flashes together the place says nothing
 FLASH_KM = 20.0  # a storm grows at its edge, where its cloud is not cold yet and is not part of the cell
 AIRPORT_KM = 30.0  # an airport this close to the edge of a cell is near it
 AREA_PIXELS = 14  # about 35 km between the points that cover a cell
@@ -46,6 +54,7 @@ class Cell:
     height_km: float | None = None  # of its highest top above the sea; None without that data
     tropopause_c: float | None = None  # over its highest top
     at_sea: bool = False  # it is not published
+    crowds: tuple[tuple[float, float], ...] = ()  # where its flashes crowd together, the largest crowd first
 
 
 def _level(top_c: float, tropopause_c: float, flashes: int | None) -> str:
@@ -140,8 +149,8 @@ def active_cores(image: goes.Image, flashes: np.ndarray) -> list[list[tuple[floa
     return found
 
 
-def _count_flashes(image: goes.Image, labels: np.ndarray, ids: list[int], flashes: np.ndarray) -> np.ndarray:
-    """Flashes of each label: each one goes to the nearest cell, if it is close enough."""
+def _owners(image: goes.Image, labels: np.ndarray, ids: list[int], flashes: np.ndarray) -> np.ndarray:
+    """The label of each flash: that of the nearest cell, if it is close enough, or 0."""
     rows, cols = _pixels_of(image, flashes)
     nearest = ndimage.distance_transform_edt(
         ~np.isin(labels, ids), return_distances=False, return_indices=True
@@ -150,7 +159,24 @@ def _count_flashes(image: goes.Image, labels: np.ndarray, ids: list[int], flashe
     lat, lon = _to_latlon(image, near_rows, near_cols)
     east = (lon - flashes[:, 1]) * np.cos(np.radians(lat))
     close = np.hypot(lat - flashes[:, 0], east) * 111.2 <= FLASH_KM
-    return np.bincount(labels[near_rows, near_cols][close], minlength=labels.max() + 1)
+    return np.where(close, labels[near_rows, near_cols], 0)
+
+
+def _crowds(flashes: np.ndarray) -> tuple[tuple[float, float], ...]:
+    """The places on land where the flashes of a cell crowd together, the largest crowd first."""
+    if len(flashes) < CROWD_MIN:
+        return ()
+    flat = flashes * (111.2, 111.2 * np.cos(np.radians(flashes[:, 0].mean())))  # in km
+    tree = cKDTree(flat)
+    around = tree.query_ball_point(flat, CROWD_KM, return_length=True)
+    least = max(CROWD_MIN, CROWD_SHARE * around.max())
+    free, found = np.ones(len(flat), dtype=bool), []
+    while (free & (around >= least)).any():
+        densest = int(np.argmax(np.where(free, around, 0)))
+        centre = flashes[tree.query_ball_point(flat[densest], CROWD_CENTRE_KM)].mean(axis=0)
+        found.append(tuple(round(float(degrees), 3) for degrees in centre))
+        free &= np.hypot(*(flat - flat[densest]).T) > CROWD_APART_KM
+    return tuple(place for place in found if not coast.at_sea(*np.atleast_2d(place).T).all())
 
 
 def _airports(image: goes.Image, labels: np.ndarray, ids: list[int], places: dict) -> dict[int, list[str]]:
@@ -211,14 +237,15 @@ def detect(
     peaks = _peaks(image, labels)
     near = _airports(image, labels, ids, places or {})
     points = _areas(image, labels)
-    counts = None if flashes is None else _count_flashes(image, labels, ids, flashes)
+    owners = None if flashes is None else _owners(image, labels, ids, flashes)
     highest = np.zeros(len(ids)) if heights is None else ndimage.maximum(np.nan_to_num(heights), labels, ids)
     found = []
     for i, top, lat, lon, area, metres in zip(ids, tops, lats, lons, areas, highest, strict=True):
         centre, top = (round(float(lat), 3), round(float(lon), 3)), round(float(top), 1)
         places_of = [*peaks.get(i, ()), centre]
         ceiling = tropopause.at(*places_of[0], image.utc, tropopause_c)
-        count = None if counts is None else int(counts[i])
+        own = None if owners is None else flashes[owners == i]
+        count = None if own is None else len(own)
         cell = Cell(
             _level(top, ceiling, count),
             *centre,
@@ -231,6 +258,7 @@ def detect(
             round(float(metres) / 1000, 1) or None,
             round(ceiling, 1),
             bool(coast.at_sea(*zip(*places_of, strict=True)).all()),
+            () if own is None else _crowds(own),
         )
         found.append(cell)
     found = [c for c in found if goes.SOUTH <= c.lat <= goes.NORTH and goes.WEST <= c.lon <= goes.EAST]

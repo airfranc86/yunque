@@ -21,13 +21,13 @@ from yunque import alerts, cells, glm, goes, height, metar, render, tracks, trop
 log = logging.getLogger("yunque")
 
 # Raise it when a change moves the cells or the lines: the last 2 hours are then worked out again.
-METHOD = 2
+METHOD = 3
 FRAMES = 12
 KEEP_TURNS = 5000  # about 1 MB; the page never reads this file
 LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publishes late
 
-# 80th percentile of the error in scripts/backtest.py (see README): 29.7 and 50.1 km, rounded up with slack.
-MARGINS_KM = {"30": 33, "60": 53}
+# 80th percentile of the error in scripts/backtest.py (see README): 39.6 and 61.7 km.
+MARGINS_KM = {"30": 40, "60": 62}
 
 SITE = Path(__file__).parent.parent / "site"
 FRAME_URL = re.compile(r"frames/\d{8}T\d{4}Z\.webp")

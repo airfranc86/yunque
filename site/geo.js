@@ -223,7 +223,7 @@ export function cellAt(cells, lat, lon, utc = null) {
   return best.cell
 }
 
-/** Where the top of a cell was, image by image, up to the given one. As [lon, lat]. */
+/** Where the point of a cell was, image by image, up to the given one. As [lon, lat]. */
 export function routeOf(cell, utc) {
   return cell.track.filter(([time]) => Date.parse(time) <= Date.parse(utc)).map(([, lat, lon]) => [lon, lat])
 }

@@ -1,17 +1,20 @@
-"""Measures how far the projected positions fall from the real ones on a past storm.
+"""Measures how far the projected positions fall from the real ones on past storms.
 
 uv run python -m scripts.backtest --from 2026-12-22T21:00Z --to 2026-12-23T01:00Z
+
+Give --from and --to again to add another night.
 """
 
 import argparse
 import logging
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
 
-from yunque import cells, goes, tracks
+from yunque import cells, glm, goes, tracks
 
 log = logging.getLogger("backtest")
 
@@ -28,10 +31,9 @@ class Result:
     still_p80_km: float  # the same error if every cell were assumed to stand still
 
 
-def load(start: datetime, end: datetime, cache: Path = CACHE) -> list[goes.Image]:
-    """Crops of the window, downloaded once and kept on disk."""
+def load(start: datetime, end: datetime, cache: Path = CACHE) -> Iterator[tuple[goes.Image, np.ndarray]]:
+    """Crops and flashes of the window, downloaded once and kept on disk."""
     cache.mkdir(parents=True, exist_ok=True)
-    images = []
     for key in goes.keys_since(start, end):
         utc = goes.scan_start(key)
         path = cache / f"{utc:%Y%m%dT%H%MZ}.npz"
@@ -39,21 +41,23 @@ def load(start: datetime, end: datetime, cache: Path = CACHE) -> list[goes.Image
             log.info("downloading %s", key)
             image = goes.download(key)
             np.savez_compressed(path, top_c=image.top_c, y=image.y, x=image.x)
+        lightning = path.with_name(f"{path.stem}_flashes.npy")
+        if not lightning.exists():
+            np.save(lightning, glm.flashes(utc))
         with np.load(path) as data:
-            images.append(goes.Image(utc, data["top_c"], data["y"], data["x"]))
-    return images
+            yield goes.Image(utc, data["top_c"], data["y"], data["x"]), np.load(lightning)
 
 
-def follow(images: list[goes.Image]) -> list[tracks.State]:
+def follow(images: Iterable[tuple[goes.Image, np.ndarray]]) -> list[tracks.State]:
     state, states = tracks.EMPTY, []
-    for image in images:
-        state = tracks.update(state, cells.detect(image), image.utc)
+    for image, flashes in images:
+        state = tracks.update(state, cells.detect(image, flashes), image.utc)
         states.append(state)
     return states
 
 
 def evaluate(states: list[tracks.State], minutes: int) -> Result:
-    later = {s.utc: {t.id: t.points[-1].peak for t in s.tracks} for s in states}
+    later = {s.utc: {t.id: t.points[-1].spot for t in s.tracks} for s in states}
     errors, still, lost = [], [], 0
     for state in states:
         future = later.get(state.utc + timedelta(minutes=minutes))
@@ -66,7 +70,7 @@ def evaluate(states: list[tracks.State], minutes: int) -> Result:
             if real is None:
                 lost += 1
                 continue
-            here = track.points[-1].peak
+            here = track.points[-1].spot
             lat, lon = tracks.move(*here, track.bearing_deg, track.speed_kmh * minutes / 60)
             errors.append(tracks.distance_km(lat, lon, *real))
             still.append(tracks.distance_km(*here, *real))
@@ -93,10 +97,10 @@ def growth(states: list[tracks.State], minutes: int) -> dict[str, tuple[int, int
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--from", dest="start", type=datetime.fromisoformat, required=True)
-    parser.add_argument("--to", dest="end", type=datetime.fromisoformat, required=True)
+    parser.add_argument("--from", dest="start", type=datetime.fromisoformat, action="append", required=True)
+    parser.add_argument("--to", dest="end", type=datetime.fromisoformat, action="append", required=True)
     args = parser.parse_args()
-    states = follow(load(args.start, args.end))
+    states = follow(pair for window in zip(args.start, args.end, strict=True) for pair in load(*window))
     log.info("%d images", len(states))
     for minutes in (30, 60):
         r = evaluate(states, minutes)

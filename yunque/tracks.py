@@ -28,8 +28,9 @@ class Point:
     lat: float
     lon: float
     top_c: float
-    peak: tuple[float, float]  # the highest top, which is the point on the map
+    spot: tuple[float, float]  # the point on the map: where its lightning crowds, or its highest top
     flashes: int | None = None
+    electric: bool = False  # which of the two the spot is
 
 
 @dataclass(frozen=True)
@@ -112,31 +113,47 @@ def _flash_trend(last: Point, now: Point) -> str | None:
     return "rising" if change > 0 else "falling"
 
 
-def _velocity(points: tuple[Point, ...]) -> tuple[float, float]:
-    """Speed and bearing from the median of the steps between images.
+def _median_step(path: list[tuple[datetime, tuple[float, float]]]) -> tuple[float, float]:
+    """Kilometres per hour to the east and to the north, from the median of the steps between images.
 
     When cells merge or split the centre jumps without any real movement. The median ignores that step;
     the distance from the first point to the last one would turn the arrow.
     """
     east, north = [], []
-    for a, b in pairwise(points):
-        kmh = distance_km(a.lat, a.lon, b.lat, b.lon) / ((b.utc - a.utc) / timedelta(hours=1))
-        angle = math.radians(bearing_deg(a.lat, a.lon, b.lat, b.lon))
+    for (before, a), (after, b) in pairwise(path):
+        kmh = distance_km(*a, *b) / ((after - before) / timedelta(hours=1))
+        angle = math.radians(bearing_deg(*a, *b))
         east.append(kmh * math.sin(angle))
         north.append(kmh * math.cos(angle))
-    e, n = median(east), median(north)
+    return median(east), median(north)
+
+
+def _velocity(points: tuple[Point, ...]) -> tuple[float, float]:
+    """Speed and bearing: halfway between the motion of the cloud and that of its lightning.
+
+    The wind carries the top ahead of the storm, and the crowds of flashes come and go: together they told
+    better where the lightning would be, see "Where the point is" in the README.
+    """
+    motions = [_median_step([(p.utc, (p.lat, p.lon)) for p in points])]
+    crowds = [(p.utc, p.spot) for p in points if p.electric]
+    if len(crowds) >= SPEED_POINTS:
+        motions.append(_median_step(crowds))
+    e, n = (sum(part) / len(motions) for part in zip(*motions, strict=True))
     return round(math.hypot(e, n), 1), round(math.degrees(math.atan2(e, n)) % 360, 1)
 
 
 def _point(cell: Cell, utc: datetime, expected: tuple[float, float] | None = None) -> Point:
-    """The coldest top; in a cell already followed, the one nearest to where its top should be by now."""
-    peaks = cell.peaks or ((cell.lat, cell.lon),)
-    peak = min(peaks, key=lambda p: distance_km(*expected, *p)) if expected else peaks[0]
-    return Point(utc, cell.lat, cell.lon, cell.top_c, peak, cell.flashes)
+    """The largest crowd of flashes, or the coldest top.
+
+    In a cell already followed, the one nearest to where its point should be by now.
+    """
+    spots = cell.crowds or cell.peaks or ((cell.lat, cell.lon),)
+    spot = min(spots, key=lambda p: distance_km(*expected, *p)) if expected else spots[0]
+    return Point(utc, cell.lat, cell.lon, cell.top_c, spot, cell.flashes, bool(cell.crowds))
 
 
 def _continue(track: Track, cell: Cell, utc: datetime) -> Track:
-    last, expected = track.points[-1], track.points[-1].peak
+    last, expected = track.points[-1], track.points[-1].spot
     if track.speed_kmh is not None:
         expected = move(
             *expected, track.bearing_deg, track.speed_kmh * ((utc - last.utc) / timedelta(hours=1))
@@ -190,8 +207,8 @@ def to_json(state: State) -> dict:
             {
                 "id": t.id,
                 "level": t.cell.level,
-                "lat": t.points[-1].peak[0],
-                "lon": t.points[-1].peak[1],
+                "lat": t.points[-1].spot[0],
+                "lon": t.points[-1].spot[1],
                 "area_km2": t.cell.area_km2,
                 "top_c": t.cell.top_c,
                 "height_km": t.cell.height_km,
@@ -203,8 +220,11 @@ def to_json(state: State) -> dict:
                 "speed_kmh": t.speed_kmh,
                 "airports": t.cell.airports,
                 "area": t.cell.area,
-                # The highest top, its temperature, the centre of the cell and its flashes.
-                "track": [[iso(p.utc), *p.peak, p.top_c, p.lat, p.lon, p.flashes] for p in t.points],
+                # The point, the temperature of the highest top, the centre of the cell, its flashes, and
+                # whether the point is where they crowd.
+                "track": [
+                    [iso(p.utc), *p.spot, p.top_c, p.lat, p.lon, p.flashes, p.electric] for p in t.points
+                ],
             }
             for t in state.tracks
         ],
@@ -213,8 +233,8 @@ def to_json(state: State) -> dict:
 
 def _points(track: list) -> tuple[Point, ...]:
     return tuple(
-        Point(datetime.fromisoformat(utc), lat, lon, top, (peak_lat, peak_lon), flashes)
-        for utc, peak_lat, peak_lon, top, lat, lon, flashes in track
+        Point(datetime.fromisoformat(utc), lat, lon, top, (spot_lat, spot_lon), flashes, electric)
+        for utc, spot_lat, spot_lon, top, lat, lon, flashes, electric in track
     )
 
 
