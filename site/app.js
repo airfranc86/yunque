@@ -159,7 +159,7 @@ function drawTime() {
 /** Cells and age of the latest image. */
 function drawStatus() {
   for (const [level, count] of Object.entries(countByLevel(data.cells))) {
-    $(level).replaceChildren(bold(count), `${LEVELS[level]}${count === 1 ? '' : 's'}`)
+    $(level).replaceChildren(bold(count), ` ${LEVELS[level]}${count === 1 ? '' : 's'}`)
   }
   $('total').textContent = data.cells.length // on a phone the header has no room for the counts
   const cores = coresOf(data.frames.at(-1).cores)
@@ -170,7 +170,7 @@ function drawStatus() {
   const news = `${data.image_utc} ${age.stale}`
   $('status').ariaLive = $('status').dataset.news === news ? 'off' : 'polite'
   $('status').dataset.news = news
-  $('status').replaceChildren(bold(clock(data.image_utc)), element('span', 'imagen de '), `${age.text}${age.stale ? ', atrasada' : ''}`)
+  $('status').replaceChildren(bold(clock(data.image_utc)), ' ', element('span', 'imagen de '), `${age.text}${age.stale ? ', atrasada' : ''}`)
   $('status').classList.toggle('stale', age.stale)
   if (age.expired !== expired) {
     expired = age.expired

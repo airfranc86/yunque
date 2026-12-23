@@ -178,7 +178,6 @@ h1 { align-self: end; min-width: 25.5rem; }
 #legend ul { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; list-style: none; white-space: nowrap; }
 #legend .counts { grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 1.25rem; min-height: 1.75rem; align-items: baseline; }
 .counts b, #status b { font-size: 1.375rem; line-height: 1.75rem; letter-spacing: -0.02em; }
-.counts b { margin-right: 0.3rem; }
 /* The sizes of the points on the map. */
 .counts li::before { content: ''; display: inline-block; width: var(--dot); height: var(--dot); margin-right: 0.3rem; border-radius: 50%; background: var(--move); }
 #moderate { --dot: 0.45rem; }
@@ -194,7 +193,7 @@ h1 { align-self: end; min-width: 25.5rem; }
 .trial a { white-space: nowrap; }
 /* The hour leads, and its age is quieter, until it is too old. */
 #status { color: var(--muted); font-variant-numeric: tabular-nums; }
-#status b { margin-right: 0.45rem; color: var(--ink); }
+#status b { margin-right: 0.2rem; color: var(--ink); }
 #status.stale, .stale b { color: var(--heat); }
 
 main { position: relative; flex: 1; min-height: 0; }
@@ -488,7 +487,7 @@ nav { display: flex; gap: 0.5rem; }
   .by { display: none; }
   .state { display: block; max-width: none; white-space: nowrap; }
   #status { max-width: none; line-height: 1.25; text-align: left; }
-  #status b { display: inline; margin-right: 0.45rem; font-size: 1.125rem; line-height: 1.25; }
+  #status b { display: inline; margin-right: 0.2rem; font-size: 1.125rem; line-height: 1.25; }
   .trial { margin: 0; font-size: 0.75rem; line-height: 1.25; }
   .sheet { max-height: 70dvh; }
   #hint { bottom: 3.5rem; max-width: calc(100% - 2 * (var(--button) + 26px)); } /* clear of the controls of the map */
