@@ -196,6 +196,7 @@ With the GPS (`placeOn` in `site/trip.js`), the car is put on the closest place 
 there, each kilometre or each minute. Its place is not sent or stored; the servers of the map only see which part of it is
 looked at. If it gets lost the car goes on with the pace of the road. The alarm is the one of the location: red in the
 stretch and until 40 minutes after the image, orange later. A very short term notice of the SMN on the way is red too.
+A place with an error of more than 5 km is not used, and the trip only ends with one that is known well.
 The page has to be open on the screen, which it keeps on.
 
 Measured with 6,120 invented trips followed for their whole length over the same nights, 21,979 hours of driving, with
@@ -232,7 +233,8 @@ The alarm is only for the place of the device, and only while the page is open (
   no warning before the storm is near.
 - Hail and wind are named only when the text of the SMN names them. The satellite cannot see them.
 - The place is never sent nor written down: the browser keeps only that the person chose to use it.
-- A closed alarm comes back if it gets worse, or after an hour.
+- A closed alarm comes back if it gets worse, or after an hour. On a trip, closing the one of a storm does not silence the
+  others: a storm more than 15 km farther on the road, or a notice of the SMN, calls by itself.
 - With the phone locked, or with another application in front, there is no alarm. That needs a server that sends
   notifications.
 

@@ -3,7 +3,7 @@
 import { capital, distance, placeOf } from './geo.js'
 import { RISK } from './mapstyle.js'
 import { findTowns, labelOf } from './town.js'
-import { alertsOnWay, departureOf, hourOf, lengthOf, offOf, placeOn, pointsOf, roadBetween, stormsOnWay, stretchOf, tripAlarmOf, tripOddsOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, departureOf, hasArrived, hourOf, lengthOf, offOf, placeOn, pointsOf, roadBetween, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
 import { follow, setAwake } from './watch.js'
 
 // Free, for small sites that are not a business, one question per second at most. It gets the two towns and nothing else.
@@ -13,6 +13,7 @@ const NO_ROAD = ['NoRoute', 'NoSegment']
 const MOST_ALERTS = 3
 const MOVED_KM = 1 // the answer is told again when the car moves this much, or after a minute
 const MINUTE_MS = 60 * 1000
+const COARSE_KM = 5 // a place with a larger error, from the network and not from the GPS, says little of the road
 const SILENT_MS = 5 * MINUTE_MS
 const PRIVATE = 'El origen y el destino se envían a un servicio de OpenStreetMap que calcula el recorrido. Yunque no los recibe ni los guarda.'
 const WORST = Object.keys(RISK)
@@ -99,6 +100,7 @@ export function tripPanel(page) {
 
   /** Follows the car by its GPS. Its place stays in the device. */
   function start() {
+    if (!navigator.geolocation) return finish('Este navegador no puede decir dónde está el auto.')
     signal = 'Buscando la posición…'
     setAwake(true)
     stop = follow(onPlace, (refused) => {
@@ -115,13 +117,18 @@ export function tripPanel(page) {
   function onPlace({ lat, lon, error }) {
     if (!stop) return
     const at = Date.now()
+    if (error > COARSE_KM) {
+      if (car) return
+      signal = 'La posición todavía es muy imprecisa. Yunque sigue buscando el GPS.'
+      return draw()
+    }
     page.mark([lon, lat])
     if (car && at - car.at < MINUTE_MS && distance(lat, lon, car.lat, car.lon) < MOVED_KM) return
     const { route, to } = trip
     const { off, elapsed } = placeOn(route, { lat, lon })
     car = { lat, lon, at, elapsed, off: Math.max(0, off - error) }
     trip = { ...trip, points: pointsOf(route, at - elapsed) }
-    if (elapsed >= route.duration * 1000 - 2 * MINUTE_MS && !offOf(car.off)) return finish(`El viaje llegó a ${to.properties.name}.`)
+    if (hasArrived(route, { elapsed, off }, error)) return finish(`El viaje llegó a ${to.properties.name}.`)
     draw()
     page.lead(ahead())
   }
@@ -253,13 +260,11 @@ export function tripPanel(page) {
   })
   $('trip-help').textContent = PRIVATE
 
-  /** The alarm of the way, with what shows its place on the map. */
-  function alarm(now) {
-    if (!car || !storms) return null
-    const found = tripAlarmOf(storms, onWay, now, kmOf())
-    const { from, to } = found?.stretch ?? {}
-    return found && { ...found, see: () => page.go(roadBetween(trip.route, from, to)) }
+  /** The alarms of the way, each with what shows its place on the map. */
+  function alarms(now) {
+    if (!car || !storms) return []
+    return tripAlarmsOf(storms, onWay, now, kmOf()).map((one) => ({ ...one, see: () => page.go(roadBetween(trip.route, one.stretch.from, one.stretch.to)) }))
   }
 
-  return { draw, propose, alarm, isFollowing: () => Boolean(stop), name: nameOf, level: () => level, areas: () => onWay.flatMap(({ alert, areas }) => areas.map((ring) => ({ ring, level: alert.level }))) }
+  return { draw, propose, alarms, isFollowing: () => Boolean(stop), name: nameOf, level: () => level, areas: () => onWay.flatMap(({ alert, areas }) => areas.map((ring) => ({ ring, level: alert.level }))) }
 }

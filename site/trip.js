@@ -152,23 +152,24 @@ export function stretchOf({ from, to }, now, km = null) {
 /** What to say of a car that is this far from the road, or null. */
 export const offOf = (km) => (km <= OFF_KM ? null : `El auto está a ${Math.round(km)} km de esta ruta. Los horarios cuentan desde su punto más cercano.`)
 
-/** The alarm of a car that is followed, as alarmOf in risk.js, with the stretch that it is about. Or null. */
-export function tripAlarmOf({ kind, stretches, utc }, onWay, now, km) {
-  const notice = onWay.find(({ alert, from }) => alert.short && from.at <= now + HORIZON * MIN)
+/** If the car is at the end of the road. With an error of some km its place could be anywhere near. */
+export const hasArrived = ({ duration }, { elapsed, off }, error) => elapsed >= duration * 1000 - 2 * MIN && off + error <= OFF_KM
+
+/** The alarms of a car that is followed, as alarmOf in risk.js, the most urgent first, each with the stretch that it is about and its kilometres. */
+export function tripAlarmsOf({ stretches, utc }, onWay, now, km) {
+  const notices = onWay.filter(({ alert, from }) => alert.short && from.at <= now + HORIZON * MIN)
   const rankOf = ({ from, alert }) => (from.at <= now + 2 * EVERY ? 3 : alert || from.at - Date.parse(utc) <= SURE * MIN ? 2 : 1)
-  const calls = [
-    ...(kind === 'meet' ? [{ stretch: stretches[0], what: 'Tormenta con rayos', rank: rankOf(stretches[0]) }] : []),
-    ...(notice ? [{ stretch: notice, what: 'Aviso del SMN por tormenta', rank: rankOf(notice) }] : []),
-  ]
-  if (!calls.length) return null
-  const { stretch, what, rank } = calls.reduce((worst, one) => (one.rank > worst.rank ? one : worst))
-  const { from, to } = stretch
-  const named = hazardsOf(onWay.filter((one) => one.from.at <= to.at && one.to.at >= from.at).map(({ alert }) => alert.text).join(' '))
-  const text = [`Se saldría de ese tramo cerca de las ${hourOf(to.at)}.`, named && `El SMN nombra ${named}.`, rank > 1 ? 'Conviene esperar en un lugar techado.' : 'Conviene seguirla de cerca.']
-  return {
-    level: rank > 1 ? 'red' : 'orange', rank, stretch, text: text.filter(Boolean).join(' '),
-    title: rank === 3 ? `${what} en este tramo` : `${what} en unos ${about((from.at - now) / MIN)} min, a unos ${about(from.km - km)} km`,
-  }
+  const calls = [...stretches.map((stretch) => [stretch, 'Tormenta con rayos']), ...notices.map((notice) => [notice, 'Aviso del SMN por tormenta'])]
+  return calls.map(([stretch, what]) => {
+    const { from, to } = stretch
+    const rank = rankOf(stretch)
+    const named = hazardsOf(onWay.filter((one) => one.from.at <= to.at && one.to.at >= from.at).map(({ alert }) => alert.text).join(' '))
+    const text = [`Se saldría de ese tramo cerca de las ${hourOf(to.at)}.`, named && `El SMN nombra ${named}.`, rank > 1 ? 'Conviene esperar en un lugar techado.' : 'Conviene seguirla de cerca.']
+    return {
+      level: rank > 1 ? 'red' : 'orange', rank, what, stretch, road: [from.km, to.km], text: text.filter(Boolean).join(' '),
+      title: rank === 3 ? `${what} en este tramo` : `${what} en unos ${about((from.at - now) / MIN)} min, a unos ${about(from.km - km)} km`,
+    }
+  }).sort((a, b) => b.rank - a.rank)
 }
 
 /** `404 km, unas 4 h 10 min sin paradas`. */

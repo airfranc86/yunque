@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isInside } from './geo.js'
-import { alarmOf, alertsAt, hazardsOf, isSilenced, middleOf, titleOf, toCome, whenOf } from './risk.js'
+import { alarmOf, alertsAt, hazardsOf, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 
 const NOW = Date.parse('2026-12-23T19:45:00Z') // 16:45 in Argentina
 const utc = '2026-12-23T19:30:00Z'
@@ -83,14 +83,26 @@ test('a very short term notice of the SMN is an alarm by itself, and a usual ale
 })
 
 test('a closed alarm comes back only if it gets worse, or after an hour', () => {
-  const closed = { rank: alarm(coming(30)).rank, at: NOW }
-  assert.equal(isSilenced(alarm(coming(20)), closed, NOW), true)
-  assert.equal(isSilenced(alarm({ kind: 'here' }), closed, NOW), false)
-  assert.equal(isSilenced(alarm(coming(20)), closed, NOW + 61 * 60000), false)
-  assert.equal(isSilenced(alarm(coming(30)), { rank: alarm(coming(50)).rank, at: NOW }, NOW), false)
-  assert.equal(isSilenced(alarm(coming(30)), null, NOW), false)
+  const closed = [{ ...alarm(coming(30)), at: NOW }]
+  const since = (minutes) => NOW + (minutes - 60) * 60000
+  assert.equal(wasTold(alarm(coming(20)), closed, since(0)), true)
+  assert.equal(wasTold(alarm({ kind: 'here' }), closed, since(0)), false)
+  assert.equal(wasTold(alarm(coming(20)), closed, since(61)), false)
+  assert.equal(wasTold(alarm(coming(30)), [{ ...alarm(coming(50)), at: NOW }], since(0)), false)
+  assert.equal(wasTold(alarm(coming(30)), [], since(0)), false)
 })
 
+test('closing the alarm of a storm says nothing of another one farther on, nor of what the SMN says', () => {
+  const told = (one, other) => wasTold({ rank: 2, ...other }, [{ rank: 3, at: NOW, ...one }], NOW - 1)
+  const storm = { what: 'Tormenta con rayos', road: [40, 60] }
+  assert.equal(told(storm, { ...storm, road: [50, 58] }), true) // the car moves on, and the storm too
+  assert.equal(told(storm, { ...storm, road: [70, 75] }), true)
+  assert.equal(told(storm, { ...storm, road: [90, 110] }), false)
+  assert.equal(told({ ...storm, road: [90, 110] }, storm), false)
+  assert.equal(told({ what: 'Aviso del SMN por tormenta', road: [0, 200] }, storm), false)
+  assert.equal(told({}, storm), false) // the one of the place of the device
+  assert.equal(told(storm, {}), false)
+})
 test('an area without height does not break the map', () => {
   assert.deepEqual(middleOf([[-64, -31], [-63, -31], [-62, -31], [-64, -31]])[0], -64)
 })

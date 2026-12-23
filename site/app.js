@@ -2,7 +2,7 @@ import { AttributionControl, Map, Marker, NavigationControl, Popup } from './ven
 import { forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
 import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
 import { mapStyle, RISK, THEMES, unlisted } from './mapstyle.js'
-import { alarmOf, alertsAt, hazardsOf, isSilenced, middleOf, titleOf, toCome, whenOf } from './risk.js'
+import { alarmOf, alertsAt, hazardsOf, isSame, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
 import { tripPanel } from './trip-panel.js'
 import { follow, mayFollow, ring, setLoud } from './watch.js'
@@ -33,6 +33,7 @@ const HERE = 'here' // kept instead of the place, which is never written down
 const MOVED_KM = 1
 const ALERTS = 'https://www.smn.gob.ar/alertas'
 const OLD_ALERTS_MS = 3 * 3600 * 1000 // the page reads them every 10 minutes: something is wrong
+const QUIET_MS = 3600 * 1000 // a closed alarm waits this, unless it gets worse: then a storm that is still there is worth another call
 const RING_MS = 110 * 1000 // an alarm that nobody closes rings again with each reading of the data
 const PHONE = matchMedia('(max-width: 720px), (max-height: 480px)') // the card opens short, to leave the map in view
 
@@ -58,9 +59,9 @@ let led = false // the map goes with the car that is followed, until the person 
 let mode = 'town' // what the panel of the top shows: a town or a trip
 let alerts = null // those of the SMN
 let risk = null // the alert that was touched
-let closed = null // the alarm that the person closed: how bad it was, and when
-let rung = null // the last one that sounded, in the same way
-let seeAlarm = null // shows on the map what the alarm is about
+let closed = [] // the alarms that the person closed, and when
+let rung = [] // those that sounded, in the same way
+let calling = null // the alarm on the screen
 let moved = false // the map is where the person left it, and only they move it
 let lost = null // the title of the storm that was on the card and is no longer in the latest image
 let fromList = false // the card was opened from the list, and closing it goes back there
@@ -751,20 +752,21 @@ function alarmHere(now) {
 /** The triangle that calls the person to take shelter. Only for where the device is or goes, and only with data of now. */
 function drawAlarm() {
   const now = Date.now()
-  const [alarm = null] = [alarmHere(now), trip.alarm(now)].filter(Boolean).toSorted((a, b) => b.rank - a.rank)
-  seeAlarm = alarm?.see
-  if (!alarm) closed = rung = null // a core that comes and goes calls again: better than missing the next one
-  const show = Boolean(alarm) && !isSilenced(alarm, closed, now)
-  $('town').dataset.alarm = alarm?.level ?? ''
-  if (show) {
+  const alarms = [alarmHere(now), ...trip.alarms(now)].filter(Boolean).toSorted((a, b) => b.rank - a.rank)
+  const lasts = (told) => alarms.some((one) => isSame(one, told)) // a core that comes and goes calls again: better than missing the next one
+  closed = closed.filter(lasts)
+  rung = rung.filter(lasts)
+  const alarm = calling = alarms.find((one) => !wasTold(one, closed, now - QUIET_MS)) ?? null
+  $('town').dataset.alarm = alarms[0]?.level ?? ''
+  if (alarm) {
     $('alarm').dataset.level = alarm.level
     if ($('alarm-title').textContent !== alarm.title) $('alarm-title').textContent = alarm.title
     if ($('alarm-text').textContent !== alarm.text) $('alarm-text').textContent = alarm.text
     $('alarm-see').hidden = !alarm.see
   }
-  $('alarm').hidden = !show
-  if (!show || (rung && alarm.rank <= rung.rank && now - rung.at < RING_MS)) return
-  rung = { rank: alarm.rank, at: now }
+  $('alarm').hidden = !alarm
+  if (!alarm || wasTold(alarm, rung, now - RING_MS)) return
+  rung = [...rung, { ...alarm, at: now }]
   ring(alarm.rank)
 }
 
@@ -1244,11 +1246,11 @@ $('town-search').addEventListener('keydown', ({ key }) => {
 $('locate').addEventListener('click', () => followMe())
 $('loud').addEventListener('click', () => toggleLoud($('loud').ariaPressed !== 'true'))
 $('alarm-close').addEventListener('click', () => {
-  closed = { rank: rung?.rank ?? 0, at: Date.now() }
+  if (calling) closed = [...closed, { ...calling, at: Date.now() }]
   drawTown()
 })
 $('alarm-see').addEventListener('click', () => {
-  const see = seeAlarm
+  const see = calling?.see
   $('alarm-close').click()
   $('town').open = false
   see?.()

@@ -10,7 +10,7 @@ const COLOURS = { yellow: 'amarilla', orange: 'naranja', red: 'roja' }
 const ORDER = Object.keys(COLOURS)
 
 export const SURE = 40 // minutes: up to here 7 of 10 storms arrived, and later only half, see the README
-const QUIET_MS = 3600 * 1000
+const SAME_KM = 15 // on the road: closer than this, two alarms are about the same storm
 const SHELTER = 'Buscar refugio en un edificio, una casa o un vehículo cerrado.' // the advice of the SMN
 
 export const isCurrent = (alert, now) => Date.parse(alert.from_utc) <= now && Date.parse(alert.to_utc) > now
@@ -75,5 +75,8 @@ export function alarmOf({ outlook, alerts, name, utc, now }) {
   return { level: rank > 1 ? 'red' : 'orange', rank, title, text }
 }
 
-/** Once closed, an alarm waits an hour, unless it gets worse. After it, a storm that is still there is worth another call. */
-export const isSilenced = ({ rank }, closed, now) => Boolean(closed) && rank <= closed.rank && now - closed.at < QUIET_MS
+/** If two alarms are about the same: the place of the device, or the same danger in the same stretch of the road. */
+export const isSame = (a, b) => a.what === b.what && (!a.road || (a.road[0] <= b.road[1] + SAME_KM && b.road[0] <= a.road[1] + SAME_KM))
+
+/** If an alarm, or a worse one about the same, is in a list of those that were told, and was told after `since`. */
+export const wasTold = (alarm, told, since) => told.some((one) => isSame(alarm, one) && alarm.rank <= one.rank && one.at > since)

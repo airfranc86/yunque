@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { destination } from './geo.js'
-import { alertsOnWay, departureOf, lengthOf, offOf, placeOn, pointsOf, roadBetween, stormsOnWay, stretchOf, tripAlarmOf, tripOddsOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, departureOf, hasArrived, lengthOf, offOf, placeOn, pointsOf, roadBetween, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
 
 const IMAGE = '2026-12-23T20:00:00Z'
 const NOW = Date.parse('2026-12-23T20:15:00Z') // 17:15 in Argentina
@@ -154,24 +154,42 @@ test('on the way, a danger tells how long and how far it is, and does not preten
 })
 
 test('the alarm of a trip gets louder as the storm gets closer', () => {
-  const alarm = (km, onWay = []) => tripAlarmOf(stormsOnWay(sky([cell(place(km))]), points, NOW), onWay, NOW, 0)
+  const alarm = (km, onWay = []) => tripAlarmsOf(stormsOnWay(sky([cell(place(km))]), points, NOW), onWay, NOW, 0)[0]
   const [here, near, far] = [alarm(5), alarm(40), alarm(85)]
   assert.deepEqual([here, near, far].map(({ rank, level }) => [rank, level]), [[3, 'red'], [2, 'red'], [1, 'orange']])
   assert.equal(here.title, 'Tormenta con rayos en este tramo')
   assert.match(near.title, /^Tormenta con rayos en unos 1[05] min, a unos \d+ km$/)
   assert.match(near.text, /techado/)
   assert.ok(far.stretch.from.km > 40)
-  assert.equal(tripAlarmOf(stormsOnWay(sky([]), points, NOW), [], NOW, 0), null)
-  assert.equal(tripAlarmOf(stormsOnWay(sky([], null), points, NOW), [], NOW, 0), null)
+  assert.deepEqual(tripAlarmsOf(stormsOnWay(sky([]), points, NOW), [], NOW, 0), [])
+  assert.deepEqual(tripAlarmsOf(stormsOnWay(sky([], null), points, NOW), [], NOW, 0), [])
 })
 
+const wide = (a, b) => { const [w, e] = [place(a).lon, place(b).lon]; return [[[w, -33], [e, -33], [e, -31], [w, -31], [w, -33]]] }
+const alert = (a, b, more) => ({ short: false, level: 'yellow', from_utc: '2026-12-23T20:00:00Z', to_utc: '2026-12-24T03:00:00Z', text: 'Habrá granizo.', areas: wide(a, b), ...more })
+
 test('a very short term notice of the SMN on the way is an alarm too, and a usual alert only adds its dangers', () => {
-  const wide = (a, b) => { const [w, e] = [place(a).lon, place(b).lon]; return [[[w, -33], [e, -33], [e, -31], [w, -31], [w, -33]]] }
-  const alert = (a, b, more) => ({ short: false, level: 'yellow', from_utc: '2026-12-23T20:00:00Z', to_utc: '2026-12-24T03:00:00Z', text: 'Habrá granizo.', areas: wide(a, b), ...more })
-  const alarm = (cells, ...alerts) => tripAlarmOf(stormsOnWay(sky(cells), points, NOW), alertsOnWay({ alerts }, points, NOW), NOW, 0)
+  const alarm = (cells, ...alerts) => tripAlarmsOf(stormsOnWay(sky(cells), points, NOW), alertsOnWay({ alerts }, points, NOW), NOW, 0)[0] ?? null
   assert.equal(alarm([], alert(0, 300)), null)
   assert.match(alarm([cell(place(40))], alert(0, 300)).text, /El SMN nombra granizo/)
   assert.doesNotMatch(alarm([cell(place(40))], alert(200, 300)).text, /granizo/)
   assert.equal(alarm([], alert(0, 60, { short: true })).title, 'Aviso del SMN por tormenta en este tramo')
   assert.deepEqual([alarm([], alert(50, 90, { short: true })).rank, alarm([], alert(300, 350, { short: true }))], [2, null])
+})
+
+test('each storm and each notice on the way has its alarm, the most urgent first', () => {
+  const cells = [cell(place(5)), cell(place(70), { id: 'c2' })]
+  const alarms = tripAlarmsOf(stormsOnWay(sky(cells), points, NOW), alertsOnWay({ alerts: [alert(0, 60, { short: true })] }, points, NOW), NOW, 0)
+  assert.deepEqual(alarms.map(({ rank, what }) => [rank, what.split(' ')[0]]), [[3, 'Tormenta'], [3, 'Aviso'], [1, 'Tormenta']])
+  const [here, , later] = alarms
+  assert.deepEqual(here.road, [here.stretch.from.km, here.stretch.to.km])
+  assert.ok(later.road[0] > here.road[1])
+})
+
+test('a trip ends when the car is close to its end, and only if its place is known well', () => {
+  const end = 4 * 3600 * 1000
+  assert.equal(hasArrived(route, { elapsed: end - MIN, off: 0.1 }, 0.02), true)
+  assert.equal(hasArrived(route, { elapsed: end - 10 * MIN, off: 0 }, 0.02), false)
+  assert.equal(hasArrived(route, { elapsed: end, off: 3 }, 0.02), false)
+  assert.equal(hasArrived(route, { elapsed: end, off: 0 }, 4), false)
 })
