@@ -34,6 +34,7 @@ class Cell:
     flashes: int | None = None  # in the 10 minutes before the image; None without lightning data
     airports: tuple[str, ...] = ()  # codes of those near it
     area: tuple[tuple[float, float], ...] = ()  # points that cover its cloud, so that the page can be touched
+    height_km: float | None = None  # of its highest top above the sea; None without that data
 
 
 def _level(top_c: float) -> str:
@@ -146,10 +147,12 @@ def detect(
     image: goes.Image,
     flashes: np.ndarray | None = None,
     places: dict[str, tuple[float, float]] | None = None,
+    heights: np.ndarray | None = None,
 ) -> list[Cell]:
     """Cells of one image, largest first.
 
     `flashes` has the latitude and longitude of each one, and `places` those of each airport by its code.
+    `heights` are the metres above the sea of the cloud at each pixel of the image.
     """
     cold = image.top_c < CELL_C  # NaN compares as False
     labels, count = ndimage.label(cold)
@@ -170,6 +173,7 @@ def detect(
     near = _airports(image, labels, ids, places or {})
     points = _areas(image, labels)
     counts = None if flashes is None else _count_flashes(image, labels, ids, flashes)
+    highest = np.zeros(len(ids)) if heights is None else ndimage.maximum(np.nan_to_num(heights), labels, ids)
     found = [
         Cell(
             _level(float(top)),
@@ -181,8 +185,9 @@ def detect(
             None if counts is None else _flashes_of(int(counts[i]), float(lat)),
             tuple(near.get(i, ())),
             tuple(points.get(i, ())) or ((round(float(lat), 2), round(float(lon), 2)),),
+            round(float(metres) / 1000, 1) or None,
         )
-        for i, top, lat, lon, area in zip(ids, tops, lats, lons, areas, strict=True)
+        for i, top, lat, lon, area, metres in zip(ids, tops, lats, lons, areas, highest, strict=True)
     ]
     found = [c for c in found if goes.SOUTH <= c.lat <= goes.NORTH and goes.WEST <= c.lon <= goes.EAST]
     return sorted(found, key=lambda c: -c.area_km2)

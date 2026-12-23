@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, destination, direction, flashesOf, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
+import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, destination, direction, flashesOf, heightOf, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
 
 const cell = {
   id: 'c0001', level: 'intense', lat: -31, lon: -64, area_km2: 5000, top_c: -72.4,
@@ -206,4 +206,12 @@ test('a phone that shows the page as on a computer, where every button is tiny',
   assert.equal(isShrunk({ width: 998, height: 380 }, phone), false) // on its side, in browsers that turn the screen or not
   assert.equal(isShrunk({ width: 998, height: 380 }, { width: 998, height: 448 }), false)
   assert.equal(isShrunk({ width: 800, height: 1200 }, { width: 800, height: 1280 }), false) // a tablet
+})
+
+test('how high the cloud reaches, to half a kilometre', () => {
+  assert.equal(heightOf({ height_km: 16.3 }), 'La nube llega a unos 16,5 km de altura')
+  assert.equal(heightOf({ height_km: 12 }), 'La nube llega a unos 12 km de altura')
+  assert.equal(heightOf({ height_km: 16.3 }, true), 'La nube llegaba a unos 16,5 km de altura')
+  assert.equal(heightOf({ height_km: null }), null)
+  assert.equal(heightOf({}), null) // data of an earlier version
 })

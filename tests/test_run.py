@@ -53,10 +53,13 @@ def lightning(end):
     return np.array([(-31.4, -64.2 + minutes * 0.005)] * 3 + [(-40.0, -60.0)])
 
 
-def execute(out, now, bucket, flashes=lightning):
-    return run.run(
-        out, now, list_keys=bucket.keys, download=bucket.download, flashes=flashes, airports=lambda _: []
-    )
+def high(image):
+    """Every cloud reaches 14 km."""
+    return np.full(image.top_c.shape, 14000.0)
+
+
+def execute(out, now, bucket, flashes=lightning, heights=high):
+    return run.run(out, now, bucket.keys, bucket.download, flashes, lambda _: [], heights)
 
 
 def read(out):
@@ -127,6 +130,7 @@ def test_after_a_long_outage_the_old_pictures_are_not_shown_as_the_last_two_hour
         download=bucket.download,
         flashes=lightning,
         airports=lambda _: [],
+        heights=high,
     )
     times = [f["utc"] for f in read(tmp_path)["frames"]]
     assert times == ["2026-12-23T00:30:00Z", "2026-12-23T00:40:00Z", "2026-12-23T00:50:00Z"]
@@ -209,7 +213,7 @@ TURN = {"from_deg": 140, "to_deg": 270, "from_utc": "2026-12-22T21:00:00Z", "to_
 
 def with_airports(out, now, airports):
     bucket = Bucket()
-    return run.run(out, now, bucket.keys, bucket.download, lightning, lambda _: airports)
+    return run.run(out, now, bucket.keys, bucket.download, lightning, lambda _: airports, high)
 
 
 def test_only_the_airports_near_a_cell_are_published(tmp_path):
@@ -268,3 +272,13 @@ def test_a_new_page_never_runs_the_files_a_browser_kept(tmp_path):
         style.write("/* a change */\n")
     run.publish_site(tmp_path / "second", site)
     assert f"v={version}" not in (tmp_path / "second" / "index.html").read_text("utf-8")
+
+
+def test_the_height_is_published_and_the_map_goes_on_without_it(tmp_path):
+    def broken(_):
+        raise goes.SatelliteError("no field")
+
+    execute(tmp_path, NOON, Bucket())
+    assert read(tmp_path)["cells"][0]["height_km"] == 14.0
+    execute(tmp_path, NOON + timedelta(minutes=10), Bucket(), heights=broken)
+    assert read(tmp_path)["cells"][0]["height_km"] is None

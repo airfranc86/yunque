@@ -1,6 +1,6 @@
 # Yunque
 
-A page that shows where each storm cell over Argentina is heading. By Fran Aucar.
+A page that shows where each storm cell over Argentina is heading. By Francisco Aucar.
 
 Every 10 minutes a GitHub Actions job reads the newest NOAA GOES-19 infrared image, finds the areas of very cold
 cloud top, follows them from one image to the next and publishes the page on GitHub Pages. The page only draws.
@@ -14,6 +14,7 @@ These are estimates, not alerts. Official alerts for Argentina come from the
 |---|---|
 | `yunque/goes.py` | Finds and downloads the images, crops Argentina, converts to °C, satellite grid to latitude and longitude |
 | `yunque/glm.py` | Reads the flashes seen by the satellite in the 10 minutes before each image |
+| `yunque/height.py` | Reads the height of the cloud tops worked out by NOAA (ACHA) |
 | `yunque/cells.py` | Finds the cells and counts the flashes of each one. The thresholds start here; its comment says where they are repeated |
 | `yunque/tracks.py` | Matches cells between images: speed, bearing, trend |
 | `yunque/render.py` | Draws each image as a WebP aligned with the map |
@@ -101,6 +102,8 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
   storm; with three, one in ten. Some of those are real, because cells do not all move the same way.
 - The page stops at zoom 10: the satellite pixels are 2 km wide, so a closer view would only show a blur.
 - A cell slower than 5 km/h is called almost still and gets no arrow and no circles.
+- The height of a cloud is an estimate from its temperature, on pixels of 10 km. It arrives after the image, so it is
+  usually the one of 10 minutes before: over 48 cells the difference was 0.3 km (median), and 1.6 km or more in one of ten.
 - A cold high cloud without a storm can count as a cell. Those without flashes have a hollow point.
 - The satellite sees about 70 to 90% of the flashes, cannot tell which ones reach the ground, and sees almost nothing south
   of 52° S. Flashes say nothing about rain or hail.

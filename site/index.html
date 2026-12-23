@@ -7,7 +7,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'self' data: https://tiles.openfreemap.org https://tiles.mapterhorn.com; base-uri 'none'; form-action 'none'" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>Yunque: hacia dónde va cada tormenta</title>
-    <meta name="description" content="Rumbo y velocidad estimados de las celdas de tormenta sobre Argentina, a partir de imágenes del satélite GOES-19. Por Fran Aucar." />
+    <meta name="description" content="Rumbo y velocidad estimados de las celdas de tormenta sobre Argentina, a partir de imágenes del satélite GOES-19. Por Francisco Aucar." />
     <meta name="theme-color" content="#17202a" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icon-180.png" />
@@ -17,7 +17,7 @@
     <meta property="og:locale" content="es_AR" />
     <meta property="og:url" content="https://airfranc86.github.io/yunque/" />
     <meta property="og:title" content="Yunque: hacia dónde va cada tormenta" />
-    <meta property="og:description" content="Rumbo y velocidad estimados de las celdas de tormenta sobre Argentina. Por Fran Aucar." />
+    <meta property="og:description" content="Rumbo y velocidad estimados de las celdas de tormenta sobre Argentina. Por Francisco Aucar." />
     <meta property="og:image" content="https://airfranc86.github.io/yunque/share.jpg" />
     <meta property="og:image:alt" content="Celdas de tormenta sobre el centro de Argentina, cada una con una flecha que marca su rumbo" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -58,7 +58,7 @@
           <svg x="210.5" y="22" width="20" height="22"><path d="M19 2.750H2.750V19.250H19M3 11H17" /></svg>
         </g>
       </svg></button></h1>
-      <p class="by"><span>Hacia dónde va cada tormenta, </span>por Fran Aucar</p>
+      <p class="by"><span>Hacia dónde va cada tormenta, </span>por Francisco Aucar ©</p>
 
       <figure id="legend">
         <figcaption>Celdas de tormenta según el frío de la nube</figcaption>
@@ -159,6 +159,8 @@
               <dl>
                 <dt>Niveles</dt>
                 <dd>Moderada si lo alto de la nube está a −52 °C o menos, fuerte desde −60 °C e intensa desde −70 °C.</dd>
+                <dt>Altura de la nube</dt>
+                <dd>Hasta dónde llega su parte más alta, sobre el nivel del mar. La calcula NOAA con la temperatura de la nube, así que es aproximada, y suele ser la de 10 minutos antes de la imagen.</dd>
                 <dt>Nubes grandes</dt>
                 <dd>Una nube grande puede juntar varias tormentas. Cada zona a −65 °C o menos, de unos 1.000 km² o más, se muestra aparte, con su punto, su flecha y sus rayos.</dd>
                 <dt>Cambios del punto</dt>
@@ -181,7 +183,7 @@
             <p>Yunque se puede instalar como una aplicación. En Android, con Chrome: menú ⋮, "Agregar a la pantalla principal" o "Instalar". En iPhone, con Safari: Compartir, "Agregar a inicio". Necesita conexión, porque siempre muestra la última imagen.</p>
             <h3>Límites</h3>
             <p>Una nube alta y fría sin tormenta puede contar como celda. El satélite no ve todos los rayos, y los rayos no dicen cuánto llueve ni si hay granizo. La nube puede verse corrida entre 10 y 17 km de su lugar real. Las celdas también nacen, se unen y se deshacen, y eso no se anticipa. El mapa se acerca hasta donde alcanza el detalle del satélite, unos 2 km.</p>
-            <p class="credits">Imágenes y rayos: NOAA GOES-19 (banda 13 y GLM), cada 10 minutos. Aeropuertos: METAR y TAF de aviationweather.gov (NOAA). Análisis: Fran Aucar. Este sitio no pertenece a NOAA ni al SMN.</p>
+            <p class="credits">Imágenes, rayos y altura de las nubes: NOAA GOES-19 (banda 13, GLM y ACHA), cada 10 minutos. Aeropuertos: METAR y TAF de aviationweather.gov (NOAA). Análisis: Francisco Aucar. Este sitio no pertenece a NOAA ni al SMN.</p>
           </div>
         </details>
       </nav>

@@ -130,3 +130,14 @@ def test_a_spot_too_small_to_last_does_not_split_a_cloud_and_its_centre_is_its_c
     img = image([(-31.4, -64.2, 90, -55), (-31.0, -64.8, 14, -75), (-31.8, -63.6, 6, -75)])
     (found,) = cells.detect(img)
     assert (found.lat, found.lon) == pytest.approx((-31.0, -64.8), abs=0.03)
+
+
+def test_the_height_of_a_cell_is_the_highest_of_its_cloud():
+    img = image([(-31.4, -65.2, 20, -65), (-31.4, -62.0, 10, -55)])
+    cold = img.top_c < -52
+    metres = np.where(cold, 12000.0, 17000.0)  # what is higher outside does not count
+    row, col = np.argwhere(img.top_c < -60).mean(axis=0).astype(int)
+    metres[row, col] = 16240
+    metres[img.top_c == -55] = np.nan
+    assert [c.height_km for c in cells.detect(img, heights=metres)] == [16.2, None]
+    assert [c.height_km for c in cells.detect(img)] == [None, None]

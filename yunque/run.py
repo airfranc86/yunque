@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from yunque import cells, glm, goes, metar, render, tracks
+from yunque import cells, glm, goes, height, metar, render, tracks
 
 log = logging.getLogger("yunque")
 
@@ -61,6 +61,15 @@ def _flashes(end: datetime, read: Callable[[datetime], np.ndarray]) -> np.ndarra
         return None
 
 
+def _heights(image: goes.Image, read: Callable[[goes.Image], np.ndarray]) -> np.ndarray | None:
+    """Without the cloud height the map goes on, and the page does not mention it."""
+    try:
+        return read(image)
+    except goes.SatelliteError as error:
+        log.warning("no cloud height: %s", error)
+        return None
+
+
 def _turns(path: Path, airports: list[dict], state: tracks.State) -> list[dict]:
     """The wind turns seen so far and how each cell was moving. Kept to be studied: no arrow uses them."""
     try:
@@ -93,6 +102,7 @@ def run(
     download: Callable[[str], goes.Image] = goes.download,
     flashes: Callable[[datetime], np.ndarray] = glm.flashes,
     airports: Callable[[datetime], list[dict] | None] = metar.airports,
+    heights: Callable[[goes.Image], np.ndarray] = height.heights,
 ) -> int:
     """Processes every image that is not published yet. Returns how many were added."""
     data_dir = out / "data"
@@ -117,7 +127,7 @@ def run(
             log.warning("skipping one image: %s", error)
             continue
         seen = _flashes(image.utc, flashes)
-        found = cells.detect(image, seen, places)
+        found = cells.detect(image, seen, places, _heights(image, heights))
         outside = None if seen is None else len(seen) - sum(c.flashes or 0 for c in found)
         state = tracks.update(state, found, image.utc)
         url = f"frames/{image.utc:%Y%m%dT%H%MZ}.webp"

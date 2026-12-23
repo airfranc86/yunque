@@ -1,7 +1,7 @@
 {
   "name": "Yunque: hacia dónde va cada tormenta",
   "short_name": "Yunque",
-  "description": "Rumbo y velocidad estimados de las celdas de tormenta sobre Argentina. Por Fran Aucar.",
+  "description": "Rumbo y velocidad estimados de las celdas de tormenta sobre Argentina. Por Francisco Aucar.",
   "lang": "es-AR",
   "start_url": "./",
   "display": "standalone",

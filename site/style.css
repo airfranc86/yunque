@@ -134,7 +134,7 @@ h1 { align-self: end; min-width: 25.5rem; }
 .tower { fill: var(--tower); }
 .base { fill: var(--base); }
 .name svg { fill: none; stroke: var(--ink); stroke-width: 5.5; }
-.by { pointer-events: none; align-self: end; padding: 0 0 0.2rem 6.45rem; color: var(--muted); font-size: var(--small); white-space: nowrap; }
+.by { pointer-events: none; align-self: end; padding: 0 0 0.2rem 6.45rem; color: var(--muted); font-size: calc(var(--small) - 1px); white-space: nowrap; }
 .by::first-letter { text-transform: uppercase; }
 
 /* The scale of the image, with the cells of each level on top of it. */
@@ -300,7 +300,7 @@ nav { display: flex; gap: 0.5rem; }
   :root { --edge: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right)); }
   header { --high: 3.75rem; grid-template: 'brand state' minmax(var(--high), auto) 'legend legend' auto 'trial trial' auto / auto auto; gap: 0 0.5rem; } /* FIX: fila que crece */
   h1 { min-width: 0; }
-  .by { padding: 0 0 0 4.6rem; font-size: 0.75rem; }
+  .by { padding: 0 0 0 4.6rem; font-size: 0.6875rem; }
   .by span { display: none; }
   .state { display: contents; }
   #status { grid-area: state; max-width: 8.5rem; font-size: 0.75rem; line-height: 1.35; text-align: right; }
@@ -341,7 +341,7 @@ nav { display: flex; gap: 0.5rem; }
 @media (max-width: 380px), (max-height: 480px) {
   #card { font-size: var(--small); }
   #card-title { font-size: 1rem; }
-  #card:has(#card-full:not([open])) #card-text p:nth-child(3) { display: none; }
+  #card:has(#card-full:not([open])) #card-text p:nth-child(n+3) { display: none; }
 }
 /* A small and short phone: only where the storm goes, until the card is unfolded. */
 @media (max-width: 380px) and (max-height: 700px) {

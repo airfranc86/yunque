@@ -6,6 +6,7 @@ import logging
 import re
 import time
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -117,11 +118,24 @@ def keys_since(start: datetime, end: datetime) -> list[str]:
     return [k for k in keys if start <= scan_start(k) <= end]
 
 
+def product_keys(
+    product: str, start: datetime, end: datetime, fetch: Callable[[str], bytes] = fetch
+) -> list[str]:
+    """Files of another product whose scan started from `start` until just before `end`."""
+    hour, keys = start.replace(minute=0, second=0, microsecond=0), []
+    while hour < end:
+        listing = fetch(f"{BUCKET}/?list-type=2&prefix={product}/{hour:%Y/%j/%H}/").decode()
+        keys += re.findall(rf"<Key>({product}/[^<]+)</Key>", listing)
+        hour += timedelta(hours=1)
+    return [k for k in keys if start <= scan_start(k) < end]
+
+
 def download(key: str) -> Image:
     return read_crop(io.BytesIO(fetch(f"{BUCKET}/{key}")), scan_start(key))
 
 
-def _axis(dataset: h5py.Dataset) -> np.ndarray:
+def axis(dataset: h5py.Dataset) -> np.ndarray:
+    """Scan angles of the rows or the columns of a file."""
     return dataset[:] * dataset.attrs["scale_factor"][0] + dataset.attrs["add_offset"][0]
 
 
@@ -143,7 +157,7 @@ def read_crop(source, utc: datetime) -> Image:
             lon_0 = float(f["goes_imager_projection"].attrs["longitude_of_projection_origin"][0])
             if lon_0 != LON_0:
                 raise SatelliteError(f"the satellite is at longitude {lon_0}, expected {LON_0}")
-            y, x = _axis(f["y"]), _axis(f["x"])
+            y, x = axis(f["y"]), axis(f["x"])
             rows, cols = _crop_slices(y, x)
             cmi = f["CMI"]
             raw = cmi[rows, cols]

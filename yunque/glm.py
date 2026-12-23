@@ -2,7 +2,6 @@
 
 import io
 import logging
-import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -18,15 +17,6 @@ WINDOW = timedelta(minutes=10)
 FILES = 30  # one every 20 s
 MIN_FILES = 27  # with fewer, a count would look low without being so
 SOUTH = -52.0  # farther south the mapper sees little or nothing
-
-
-def _keys(start: datetime, end: datetime, fetch: Callable[[str], bytes]) -> list[str]:
-    hour, keys = start.replace(minute=0), []
-    while hour < end:
-        listing = fetch(f"{goes.BUCKET}/?list-type=2&prefix=GLM-L2-LCFA/{hour:%Y/%j/%H}/").decode()
-        keys += re.findall(r"<Key>(GLM-L2-LCFA/[^<]+)</Key>", listing)
-        hour += timedelta(hours=1)
-    return [k for k in keys if start <= goes.scan_start(k) < end]
 
 
 def _read(content: bytes) -> np.ndarray:
@@ -51,8 +41,9 @@ def flashes(end: datetime, fetch: Callable[[str], bytes] = goes.fetch) -> np.nda
             log.warning("skipping one lightning file: %s", error)
             return None
 
+    keys = goes.product_keys("GLM-L2-LCFA", end - WINDOW, end, fetch)
     with ThreadPoolExecutor(8) as pool:
-        found = [f for f in pool.map(one, _keys(end - WINDOW, end, fetch)) if f is not None]
+        found = [f for f in pool.map(one, keys) if f is not None]
     if len(found) < MIN_FILES:
         raise goes.SatelliteError(f"only {len(found)} of {FILES} lightning files before {end:%H:%M} UTC")
     return np.concatenate(found)

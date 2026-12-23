@@ -82,6 +82,11 @@ export function flashesOf({ flashes, flash_trend: trend }, expired = false) {
   return `Tormenta eléctrica: ${flashCount(flashes)} en 10 min${FLASH_TRENDS[trend] ?? ''}`
 }
 
+/** How high the cloud reaches, to half a kilometre: the estimate of NOAA is not finer. Null without it. */
+export function heightOf({ height_km: km }, expired = false) {
+  return km == null ? null : `La nube ${expired ? 'llegaba' : 'llega'} a unos ${NUMBER.format(Math.round(km * 2) / 2)} km de altura`
+}
+
 function duration(minutes) {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60

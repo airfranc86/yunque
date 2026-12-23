@@ -1,6 +1,6 @@
 import { AttributionControl, Map, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
 import { forecastOf, isFresh, reportOf, skyOf, turnOf, viewOf, windOf } from './airports.js'
-import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
+import { ageOf, before, cellAt, circle, clock, countByLevel, degrees, describe, flashCount, flashesOf, heightOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, strongestFirst, thenOf } from './geo.js'
 import { mapStyle, THEMES, unlisted } from './mapstyle.js'
 
 const DATA = 'data/'
@@ -275,7 +275,7 @@ function drawCard() {
   // Where it is now goes in the title; while an earlier image is on screen it was somewhere else.
   $('card-title').textContent = port ? `${port.name} (${port.code})` : gone || (short ? title : `${title} ${expired ? 'que estaba ' : ''}${place(cell)}`.replace(/(\d) km/, '$1\u00a0km'))
   const [movement, ...rest] = lines
-  const text = port ? airportText(port) : gone ? [element('p', LOST)] : short ? [] : [movement, flashesOf(cell, expired), ...rest].map((line) => element('p', line))
+  const text = port ? airportText(port) : gone ? [element('p', LOST)] : short ? [] : [movement, flashesOf(cell, expired), heightOf(cell, expired), ...rest].filter(Boolean).map((line) => element('p', line))
   // Announced only when it changes, not with every image of the playback.
   if ($('card-text').textContent !== text.map((part) => part.textContent).join('')) $('card-text').replaceChildren(...text)
   $('card-more').replaceChildren(...(port ? [originals(port)] : short || gone ? [] : [...airportsOf(cell), cellTable(cell)]))

@@ -189,6 +189,7 @@ def to_json(state: State) -> dict:
                 "lon": t.points[-1].peak[1],
                 "area_km2": t.cell.area_km2,
                 "top_c": t.cell.top_c,
+                "height_km": t.cell.height_km,
                 "trend": t.trend,
                 "flashes": t.cell.flashes,
                 "flash_trend": t.flash_trend,
