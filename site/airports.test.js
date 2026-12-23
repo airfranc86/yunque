@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { changeOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
+import { changeOf, expectedOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
 
 const NOTHING = { storm: null, rain: null, hail: false }
 const change = {
@@ -29,7 +29,7 @@ test('the sky in one sentence', () => {
 })
 
 test('a report without storm says what it does not mention, and no data says nothing', () => {
-  assert.equal(skyOf(NOTHING), 'El reporte no menciona tormenta, lluvia ni granizo')
+  assert.equal(skyOf(NOTHING), 'Sin tormenta ni lluvia en el reporte')
   assert.equal(skyOf(null), null)
   assert.equal(skyOf(undefined), null)
 })
@@ -43,15 +43,27 @@ test('a turn of the wind is a fact with its two times, without a cause', () => {
 test('each kind of expected change', () => {
   const storm = { ...change, wind: null, sky: { storm: 'here', rain: 'heavy', hail: false } }
   assert.equal(changeOf({ ...change, kind: 'from' }), 'Desde las 04:00: viento del suroeste a 9 km/h')
-  assert.equal(changeOf(change), 'Cambio gradual entre las 04:00 y las 05:00: viento del suroeste a 9 km/h')
+  assert.equal(changeOf(change), 'Empezaría entre las 04:00 y las 05:00: viento del suroeste a 9 km/h')
   assert.equal(changeOf({ ...storm, kind: 'sometimes' }), 'Por momentos entre las 04:00 y las 05:00: tormenta en el aeropuerto y lluvia fuerte')
   assert.equal(changeOf({ ...storm, kind: 'chance', percent: 30 }), 'Posible (30 %) entre las 04:00 y las 05:00: tormenta en el aeropuerto y lluvia fuerte')
   assert.equal(changeOf({ ...storm, kind: 'chance' }), 'Posible entre las 04:00 y las 05:00: tormenta en el aeropuerto y lluvia fuerte')
 })
 
 test('wind and sky of a change go together, and a change without them is not told', () => {
-  assert.equal(changeOf({ ...change, sky: { storm: null, rain: 'light', hail: false } }), 'Cambio gradual entre las 04:00 y las 05:00: viento del suroeste a 9 km/h, lluvia débil')
+  assert.equal(changeOf({ ...change, sky: { storm: null, rain: 'light', hail: false } }), 'Empezaría entre las 04:00 y las 05:00: lluvia débil, viento del suroeste a 9 km/h')
   assert.equal(changeOf({ ...change, wind: null }), null)
+})
+
+test('what is expected, in one sentence: a storm, that none is mentioned, or that there is no forecast', () => {
+  const storm = { ...change, kind: 'chance', sky: { storm: 'here', rain: null, hail: false } }
+  assert.equal(expectedOf({ storm: true, changes: [change, storm] }, NOW), 'Posible entre las 04:00 y las 05:00: tormenta en el aeropuerto') // its wind waits with the whole forecast
+  assert.equal(expectedOf({ storm: false, changes: [change] }, NOW), 'El pronóstico no menciona tormentas')
+  assert.equal(expectedOf(null, NOW), 'Sin pronóstico para este aeropuerto')
+})
+
+test('the hour of one in the morning is singular', () => {
+  const late = { ...change, from_utc: '2026-12-23T02:00:00Z', to_utc: '2026-12-23T04:00:00Z' }
+  assert.equal(changeOf(late), 'Empezaría entre las 23:00 y la 01:00: viento del suroeste a 9 km/h')
 })
 
 test('no forecast is not the same as a forecast without changes', () => {

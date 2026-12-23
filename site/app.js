@@ -1,5 +1,5 @@
 import { AttributionControl, Map, Marker, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
-import { forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
+import { expectedOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
 import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
 import { mapStyle, RISK, THEMES, unlisted } from './mapstyle.js'
 import { alarmOf, alertsAt, hazardsOf, isSame, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
@@ -35,7 +35,7 @@ const ALERTS = 'https://www.smn.gob.ar/alertas'
 const OLD_ALERTS_MS = 3 * 3600 * 1000 // the page reads them every 10 minutes: something is wrong
 const QUIET_MS = 3600 * 1000 // a closed alarm waits this, unless it gets worse: then a storm that is still there is worth another call
 const RING_MS = 110 * 1000 // an alarm that nobody closes rings again with each reading of the data
-const PHONE = matchMedia('(max-width: 720px), (max-height: 480px)') // the card opens short, to leave the map in view
+const PHONE = matchMedia('(max-width: 720px), (max-height: 480px)')
 
 const $ = (id) => document.getElementById(id)
 
@@ -244,23 +244,21 @@ function row({ sign, title, aside, lines, open }) {
 }
 
 const airportRow = (a, open) => row({
-  sign: icon(signOf(a)), title: a.name, aside: `METAR ${clock(a.utc)}`,
-  lines: [viewOf(a.view), hasWeather(a) && skyOf(a.sky), windOf(a.wind), turnOf(a.turn), stormOf(a.taf, Date.now())],
+  sign: icon(signOf(a)), title: a.name, aside: `Reporte ${clock(a.utc)}`,
+  lines: [viewOf(a.view), hasWeather(a) && skyOf(a.sky), windOf(a.wind), stormOf(a.taf, Date.now())],
   open,
 })
 const hasWeather = ({ sky }) => Boolean(sky && (sky.storm || sky.rain || sky.hail))
 
-/** One fact: its icon on a tile, what it says and, under it, where it comes from. */
-function fact({ icon: name, tone, turn, text, source }) {
+/** One fact: its icon on a tile and what it says. */
+function fact({ icon: name, tone, turn, text }) {
   const item = element('li')
   const sign = icon(name)
   if (turn !== undefined) sign.style.rotate = `${turn}deg`
   const tile = element('span')
   tile.className = `tile ${tone}`
   tile.append(sign)
-  const words = element('span', text)
-  if (source) words.append(element('small', source))
-  item.append(tile, words)
+  item.append(tile, element('span', text))
   return item
 }
 
@@ -290,40 +288,46 @@ function airportsOf(cell) {
   ]
 }
 
-function cellTable(cell) {
-  const lines = [['En lo alto de la nube', degrees(cell.top_c)]]
-  if (cell.tropopause_c != null) lines.push(['Tropopausa en ese lugar', degrees(cell.tropopause_c)])
-  if (isMoving(cell) && !expired) {
-    for (const { min, point: [lon, lat] } of reach(cell, data.margins_km)) {
-      lines.push([`A las ${clock(data.image_utc, min)}`, `${place({ lat, lon })}, margen de ${data.margins_km[min]} km`])
-    }
+function table(lines) {
+  const list = element('dl')
+  list.append(...lines.flatMap(([term, value]) => [element('dt', term), element('dd', value)]))
+  return list
+}
+
+/** Where a cell would be later, if it goes on as it was. */
+function aheadOf(cell) {
+  if (!isMoving(cell) || expired) return []
+  return [element('h3', 'Si sigue como venía'), table(reach(cell, data.margins_km).map(({ min, point: [lon, lat] }) => [
+    `A las ${clock(data.image_utc, min)}`, `${place({ lat, lon })}, margen de ${data.margins_km[min]} km`,
+  ]))]
+}
+
+const cellText = (cell) => {
+  const known = factsOf(cell, expired)
+  return {
+    text: [facts(known.slice(0, 2))],
+    more: [...(known.length > 2 ? [facts(known.slice(2))] : []), ...aheadOf(cell), ...airportsOf(cell)],
+    raw: [table([['En lo alto de la nube', degrees(cell.top_c)], ...(cell.tropopause_c == null ? [] : [['Tropopausa en ese lugar', degrees(cell.tropopause_c)]])])],
   }
-  const table = element('dl')
-  table.append(...lines.flatMap(([term, value]) => [element('dt', term), element('dd', value)]))
-  return table
 }
 
 function airportText(a) {
-  const forecast = element('ul')
-  forecast.append(...forecastOf(a.taf, Date.now()).map((line) => element('li', line)))
-  const from = (text) => Object.assign(element('p', text), { className: 'credits' })
-  const lines = [
+  const now = Date.now()
+  const credits = (text) => Object.assign(element('p', text), { className: 'credits' })
+  const seen = [
     { icon: 'fog', tone: 'fog', text: viewOf(a.view) },
     { icon: a.sky?.storm ? 'bolt' : 'rain', tone: a.sky?.storm ? 'flash' : 'plain', text: skyOf(a.sky) },
     { icon: 'wind', tone: 'plain', text: windOf(a.wind) },
-    { icon: 'turn', tone: 'plain', text: turnOf(a.turn) },
   ].filter(({ text }) => text)
-  return [
-    from(`${reportOf(a, Date.now())}. METAR de aviationweather.gov (NOAA)`), facts(lines),
-    element('h3', 'Pronóstico del aeropuerto'), forecast, from('TAF de aviationweather.gov (NOAA)'),
-  ]
-}
-
-function originals(a) {
-  const details = element('details')
-  details.append(element('summary', 'Textos originales (hora UTC)'), ...[a.raw, a.taf?.raw].filter(Boolean).map((raw) => element('code', raw)))
-  details.firstChild.append(icon('caret'))
-  return details
+  const expected = expectedOf(a.taf, now)
+  const lines = forecastOf(a.taf, now)
+  const changes = element('ul')
+  changes.append(...lines.map((line) => element('li', line)))
+  return {
+    text: [credits(reportOf(a, now)), facts(seen), element('h3', 'Próximas 12 horas'), element('p', expected)],
+    more: [...(a.turn ? [facts([{ icon: 'turn', tone: 'plain', text: turnOf(a.turn) }])] : []), ...(lines.some((line) => line !== expected) ? [element('h3', 'Pronóstico completo'), changes] : [])],
+    raw: [credits(`Código ${a.code}. Textos originales, en hora UTC: 3 horas más que en Argentina.`), ...[a.raw, a.taf?.raw].filter(Boolean).map((raw) => element('code', raw))],
+  }
 }
 
 /** The card: an airport, the chosen cell, or a short form of the cell while an earlier image is on screen. */
@@ -342,16 +346,13 @@ function drawCard() {
   if (cell && !port) $('card').dataset.level = cell.level
   else delete $('card').dataset.level
   // Where it is now goes in the title; while an earlier image is on screen it was somewhere else.
-  $('card-title').textContent = port ? `${port.name} (${port.code})` : gone || (short ? title : `${title} ${expired ? 'que estaba ' : ''}${place(cell)}`.replace(/(\d) km/, '$1\u00a0km'))
-  const text = port ? airportText(port) : gone ? [element('p', LOST)] : short ? [] : [facts(factsOf(cell, expired))]
+  $('card-title').textContent = port ? `Aeropuerto de ${port.name}` : gone || (short ? title : `${title} ${expired ? 'que estaba ' : ''}${place(cell)}`.replace(/(\d) km/, '$1\u00a0km'))
+  const { text = [], more = [], raw = [] } = port ? airportText(port) : gone ? { text: [element('p', LOST)] } : short ? {} : cellText(cell)
   // Announced only when it changes, not with every image of the playback.
   if ($('card-text').innerHTML !== text.map((part) => part.outerHTML).join('')) $('card-text').replaceChildren(...text)
-  $('card-more').replaceChildren(...(port ? [originals(port)] : short || gone ? [] : [...airportsOf(cell), cellTable(cell)]))
-  $('card-full').hidden = !$('card-more').childElementCount
-  // The card of an airport has nothing to unfold but its original texts; the next card of a cell starts as usual.
-  if (port) $('card-full').open = true
-  else if ($('card-full').classList.contains('plain')) $('card-full').open = !PHONE.matches
-  $('card-full').classList.toggle('plain', Boolean(port))
+  $('card-more').replaceChildren(...more)
+  $('card-raw').replaceChildren(...raw)
+  $('card-full').hidden = !raw.length
   $('card-then').hidden = !short
   $('card-then').textContent = short ? thenOf(cell, data.frames[shown].utc) : ''
   $('card-play').hidden = Boolean(port || gone) || cell.track.length < 2
@@ -384,10 +385,10 @@ function foldSources() {
   credits.open = false
 }
 
-/** The card of something else starts from its top. */
+/** The card of something else starts short, from its top. */
 function openCard() {
   foldSources()
-  $('card-full').open = !PHONE.matches
+  $('card-full').open = $('card-tech').open = false
   drawCard()
   document.querySelector('#card .body').scrollTop = 0
 }

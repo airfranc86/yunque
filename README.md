@@ -111,7 +111,7 @@ Measured on 281 cells of 17 images, from January to December of 2026:
   None of the 26 cells seen over Patagonia in winter had a flash.
 - Among those with flashes, the median was 280 flashes in 10 minutes for the intense ones and 38 for the strong ones.
 - The level is steady: on the night of 2026-12-22 it changed in 63 of 438 steps between images, against 75 before.
-- "Supera la tropopausa" needs a top 5 °C colder than it. The 13 cells that passed that limit all had 40 flashes or more.
+- "Supera el techo habitual de las tormentas" needs a top 5 °C colder than the tropopause. The 13 cells that passed that limit all had 40 flashes or more.
 
 Without the model, a table by latitude and month gives the usual tropopause. Its error was 4 °C on average, which changes
 the level of one storm in four, so it is only a spare part.

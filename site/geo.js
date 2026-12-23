@@ -94,7 +94,7 @@ export function flashesOf({ flashes, flash_trend: trend }, expired = false) {
   if (isQuiet(flashes)) return 'Sin rayos detectados'
   if (flashes == null) return 'Sin datos de rayos'
   if (expired) return `Tenía ${flashCount(flashes)} en 10 min`
-  return `Tormenta eléctrica: ${flashCount(flashes)} en 10 min${FLASH_TRENDS[trend] ?? ''}`
+  return `${flashCount(flashes)} en 10 min${FLASH_TRENDS[trend] ?? ''}`
 }
 
 /** The top is past the ceiling of most storms. A cloud that cold without flashes is not a storm, and stays moderate. */
@@ -103,20 +103,20 @@ export const isPast = (cell) => cell.tropopause_c != null && cell.level === 'int
 /** How high the cloud reaches, to half a kilometre: the estimate of NOAA is not finer. Null when there is nothing to say. */
 export function heightOf(cell, expired = false) {
   const height = cell.height_km != null && `${expired ? 'llegaba' : 'llega'} a unos ${NUMBER.format(Math.round(cell.height_km * 2) / 2)} km de altura`
-  const past = isPast(cell) && `${expired ? 'superaba' : 'supera'} la tropopausa, el techo habitual de las tormentas`
+  const past = isPast(cell) && `${expired ? 'superaba' : 'supera'} el techo habitual de las tormentas`
   return height || past ? `La nube ${[height, past].filter(Boolean).join(': ')}` : null
 }
 
-/** What the card says about a cell, each fact with its icon and where it comes from. */
+/** What the card says about a cell, each fact with its icon. The first two are always in view. */
 export function factsOf(cell, expired = false) {
   const [, movement, trend] = describe(cell, expired)
   const height = heightOf(cell, expired)
   const course = isMoving(cell) ? { icon: 'arrow', turn: cell.bearing_deg } : { icon: 'dot' }
   return [
-    { ...course, tone: 'move', text: movement, source: 'Cálculo de Yunque con el satélite GOES-19 (NOAA)' },
-    { icon: 'bolt', tone: 'flash', text: flashesOf(cell, expired), source: cell.flashes == null ? null : 'Sensor de rayos GLM del satélite GOES-19 (NOAA)' },
-    height && { icon: 'height', tone: 'level', text: height, source: `Estimación de NOAA por la temperatura de la nube (ACHA${isPast(cell) ? ' y modelo GFS' : ''})` },
-    trend && { icon: TREND_ICONS[cell.trend], tone: 'level', text: trend, source: 'Temperatura de la nube en 30 min, GOES-19 (NOAA)' },
+    { ...course, tone: 'move', text: movement },
+    { icon: 'bolt', tone: 'flash', text: flashesOf(cell, expired) },
+    height && { icon: 'height', tone: 'level', text: height },
+    trend && { icon: TREND_ICONS[cell.trend], tone: 'level', text: trend },
   ].filter(Boolean)
 }
 
@@ -228,12 +228,10 @@ export function routeOf(cell, utc) {
   return cell.track.filter(([time]) => Date.parse(time) <= Date.parse(utc)).map(([, lat, lon]) => [lon, lat])
 }
 
-/** What a cell was like in one of its images. */
+/** The flashes of a cell in one of its images. */
 export function thenOf(cell, utc) {
-  const at = `A las ${clock(utc)}: `
   const point = seenAt(cell, utc)
-  if (!point) return `${at}todavía no se había detectado`
-  const [, , , top, , , flashes] = point
-  const seen = flashes == null ? '' : isQuiet(flashes) ? ', sin rayos detectados' : ` y ${flashCount(flashes)} en 10 min`
-  return `${at}${degrees(top)} en lo alto de la nube${seen}`
+  const flashes = point?.[6]
+  const seen = !point ? 'todavía no se había detectado' : flashes == null ? 'sin datos de rayos' : isQuiet(flashes) ? 'sin rayos detectados' : `${flashCount(flashes)} en 10 min`
+  return `A las ${clock(utc)}: ${seen}`
 }

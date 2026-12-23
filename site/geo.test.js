@@ -113,10 +113,10 @@ test('after an hour the estimated positions are already in the past', () => {
 
 test('the flashes of a cell in words', () => {
   const words = (flashes, flash_trend = null, expired = false) => flashesOf({ ...cell, flashes, flash_trend }, expired)
-  assert.equal(words(4597, 'rising'), 'Tormenta eléctrica: 4.597 rayos en 10 min, en aumento')
-  assert.equal(words(532, 'steady'), 'Tormenta eléctrica: 532 rayos en 10 min, estable')
-  assert.equal(words(532, 'falling'), 'Tormenta eléctrica: 532 rayos en 10 min, en baja')
-  assert.equal(words(1), 'Tormenta eléctrica: 1 rayo en 10 min')
+  assert.equal(words(4597, 'rising'), '4.597 rayos en 10 min, en aumento')
+  assert.equal(words(532, 'steady'), '532 rayos en 10 min, estable')
+  assert.equal(words(532, 'falling'), '532 rayos en 10 min, en baja')
+  assert.equal(words(1), '1 rayo en 10 min')
   assert.equal(words(532, 'rising', true), 'Tenía 532 rayos en 10 min')
 })
 
@@ -158,9 +158,9 @@ test('the route goes from the first image of the cell to the one on screen', () 
 })
 
 test('what a cell was like in an earlier image', () => {
-  assert.equal(thenOf(cell, '2026-12-22T22:50:00Z'), 'A las 19:50: −72,4 °C en lo alto de la nube y 532 rayos en 10 min')
-  assert.equal(thenOf(cell, '2026-12-22T22:40:00Z'), 'A las 19:40: −70,0 °C en lo alto de la nube, sin rayos detectados')
-  assert.equal(thenOf({ ...cell, track: [['2026-12-22T22:40:00Z', -31, -64, -70, -31, -64]] }, '2026-12-22T22:40:00Z'), 'A las 19:40: −70,0 °C en lo alto de la nube')
+  assert.equal(thenOf(cell, '2026-12-22T22:50:00Z'), 'A las 19:50: 532 rayos en 10 min')
+  assert.equal(thenOf(cell, '2026-12-22T22:40:00Z'), 'A las 19:40: sin rayos detectados')
+  assert.equal(thenOf({ ...cell, track: [['2026-12-22T22:40:00Z', -31, -64, -70, -31, -64]] }, '2026-12-22T22:40:00Z'), 'A las 19:40: sin datos de rayos')
   assert.equal(thenOf(cell, '2026-12-22T22:30:00Z'), 'A las 19:30: todavía no se había detectado')
 })
 
@@ -217,34 +217,32 @@ test('how high the cloud reaches, to half a kilometre', () => {
   assert.equal(heightOf({}), null) // data of an earlier version
 })
 
-test('a cloud past the tropopause says so, and only with a clear difference in a storm', () => {
+test('a cloud past the tropopause says so in plain words, and only with a clear difference in a storm', () => {
   const past = { level: 'intense', height_km: 17, top_c: -80, tropopause_c: -75, flashes: 40 }
-  const words = 'supera la tropopausa, el techo habitual de las tormentas'
+  const words = 'supera el techo habitual de las tormentas'
   assert.equal(heightOf(past), `La nube llega a unos 17 km de altura: ${words}`)
   assert.equal(heightOf({ ...past, flashes: null }), `La nube llega a unos 17 km de altura: ${words}`)
   assert.equal(heightOf({ ...past, height_km: null }), `La nube ${words}`)
-  assert.equal(heightOf(past, true), 'La nube llegaba a unos 17 km de altura: superaba la tropopausa, el techo habitual de las tormentas')
+  assert.equal(heightOf(past, true), 'La nube llegaba a unos 17 km de altura: superaba el techo habitual de las tormentas')
   for (const usual of [{ top_c: -79.9 }, { level: 'moderate', flashes: null }, { tropopause_c: null }, { tropopause_c: undefined }]) {
     assert.equal(heightOf({ ...past, ...usual }), 'La nube llega a unos 17 km de altura')
   }
 })
 
-test('each fact of a card tells where it comes from', () => {
+test('a card tells its facts in plain words, the course and the flashes first', () => {
   const storm = { ...cell, level: 'intense', speed_kmh: 49, bearing_deg: 90, trend: 'warming', flashes: 12, flash_trend: 'steady', height_km: 16.8 }
   const facts = factsOf(storm)
   assert.deepEqual(facts.map(({ icon }) => icon), ['arrow', 'bolt', 'height', 'down'])
   assert.deepEqual(facts.map(({ text }) => text), [
-    'Va al este a 49 km/h', 'Tormenta eléctrica: 12 rayos en 10 min, estable', 'La nube llega a unos 17 km de altura', 'Puede estar debilitándose: la nube pierde altura',
+    'Va al este a 49 km/h', '12 rayos en 10 min, estable', 'La nube llega a unos 17 km de altura', 'Puede estar debilitándose: la nube pierde altura',
   ])
   assert.equal(facts[0].turn, 90)
-  for (const { source } of facts) assert.match(source, /NOAA/)
+  for (const { text } of facts) assert.doesNotMatch(text, /NOAA|GOES|°C|tropopausa/)
 })
 
 test('a card says nothing about what it does not know', () => {
   const fresh = factsOf({ ...cell, speed_kmh: null, bearing_deg: null, trend: null, flashes: null, height_km: null })
-  assert.deepEqual(fresh.map(({ icon, text, source }) => [icon, text, Boolean(source)]), [
-    ['dot', 'Recién detectada: todavía sin rumbo', true], ['bolt', 'Sin datos de rayos', false],
-  ])
+  assert.deepEqual(fresh.map(({ icon, text }) => [icon, text]), [['dot', 'Recién detectada: todavía sin rumbo'], ['bolt', 'Sin datos de rayos']])
   const old = factsOf({ ...cell, speed_kmh: 49, bearing_deg: 90, trend: 'cooling', flashes: 0, height_km: 12 }, true)
   assert.deepEqual(old.map(({ text }) => text), ['Iba al este a 49 km/h', 'Sin rayos detectados', 'La nube llegaba a unos 12 km de altura'])
 })
