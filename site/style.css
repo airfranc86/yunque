@@ -84,13 +84,20 @@ button:disabled { opacity: 0.55; cursor: default; }
 button svg, :is(footer, #card) summary svg { flex: none; width: 1rem; height: 1rem; }
 .primary { --face: var(--move); border-color: transparent; color: var(--on-move); font-weight: 700; }
 .bare { --face: var(--panel); border-color: transparent; }
-.primary, .actions button, :is(footer, #card) summary { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.9rem; white-space: nowrap; }
+.primary, .actions button, #card-back, :is(footer, #card) summary { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.9rem; white-space: nowrap; }
 :is(footer, #card) summary { list-style: none; }
 :is(footer, #card) summary::-webkit-details-marker { display: none; }
 :is(footer, #card) summary svg { width: 0.8rem; height: 0.8rem; rotate: 90deg; }
 :is(footer, #card) [open] > summary { border-color: var(--move); }
 :is(footer, #card) [open] > summary svg { rotate: -90deg; }
 .left { rotate: 180deg; }
+
+.key { display: grid; gap: 0.5rem; padding: 0; list-style: none; }
+.key li { display: grid; grid-template-columns: 2.5rem 1fr; align-items: center; gap: 0.7rem; }
+.key svg { width: 2.5rem; height: 1.5rem; color: var(--move); }
+.key .east { rotate: 90deg; width: 1.5rem; height: 1.5rem; justify-self: center; }
+.key .hollow { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.key .rings { fill: none; stroke: currentColor; stroke-width: 1.5; }
 
 .rows { display: grid; gap: 0.4rem; padding: 0; list-style: none; }
 .rows button { display: grid; grid-template-columns: 1.25rem 1fr 0.8rem; align-items: center; gap: 0 0.7rem; width: 100%; padding: 0.45rem 0.7rem; text-align: left; }
@@ -126,6 +133,11 @@ h1 > svg { display: block; height: var(--high); }
 .counts { min-height: 1.75rem; align-items: baseline; }
 .counts b, #status b { font-size: 1.5rem; line-height: 1.75rem; letter-spacing: -0.03em; }
 .counts b { margin-right: 0.3rem; }
+/* The sizes of the points on the map. */
+.counts li::before { content: ''; display: inline-block; width: var(--dot); height: var(--dot); margin-right: 0.3rem; border-radius: 50%; background: var(--move); }
+#moderate { --dot: 0.45rem; }
+#strong { --dot: 0.6rem; }
+#intense { --dot: 0.75rem; }
 /* Same colours as RAMP in yunque/render.py; here each level takes a third. */
 .ramp { height: 8px; margin: 0.1rem 0 0.2rem; border-radius: 4px; background: linear-gradient(90deg, #b04430, #f0802c 33.3%, #ffc454 66.6%, #ffecaa 83%, #fff); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
 .limits li:last-child { grid-area: 1 / 3; text-align: right; }
@@ -147,8 +159,9 @@ main { position: relative; flex: 1; min-height: 0; }
 /* FIX: left con safe-area, para que en horizontal el selector no quede bajo el notch. */
 #theme { position: absolute; z-index: 2; top: 10px; left: max(10px, env(safe-area-inset-left)); display: flex; padding: 3px; border: 1px solid var(--line); border-radius: var(--surface); background: var(--panel); }
 #theme legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#theme label { --face: var(--panel); display: grid; place-items: center; padding: 0 0.75rem; border-color: transparent; font-size: var(--small); }
-#theme label:has(:checked) { --face: var(--move); color: var(--on-move); font-weight: 700; }
+#theme label { --face: var(--panel); display: grid; place-items: center; width: 44px; border-color: transparent; }
+#theme label:has(:checked) { --face: var(--move); color: var(--on-move); }
+#theme svg { width: 1.25rem; height: 1.25rem; }
 #theme label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 #theme input { position: absolute; opacity: 0; pointer-events: none; }
 
@@ -165,6 +178,10 @@ main { position: relative; flex: 1; min-height: 0; }
 #card:focus { outline: none; }
 #card:focus-visible { outline: 2px solid var(--move); }
 #card-title { flex: none; padding: 0.75rem 3.25rem 0.5rem 1rem; }
+/* The way back stays on top while the card scrolls. */
+#card-back { flex: none; align-self: flex-start; margin: 0.6rem 3.25rem 0 1rem; }
+#card-back + #card-title { padding-top: 0.5rem; }
+#card-back[hidden] + #card-title { padding-top: 0.75rem; }
 #card .body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 1rem 1rem; }
 #card-text p + p { margin-top: 0.3rem; }
 #card h3 { margin: 1rem 0 0.4rem; }
@@ -175,11 +192,14 @@ main { position: relative; flex: 1; min-height: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
 .actions > * { flex: 1; }
 .actions:not(:has(> :not([hidden]))) { display: none; }
-#card dl { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1rem; margin-top: 0.7rem; font-size: var(--small); font-variant-numeric: tabular-nums; }
+#card dl { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 1rem; margin-top: 0.7rem; font-size: var(--small); font-variant-numeric: tabular-nums; }
 #card dt { color: var(--muted); }
 #card dd { text-align: right; }
 #card-text ul { display: grid; gap: 0.35rem; padding: 0; list-style: none; }
 #card details { margin-top: 0.8rem; }
+#card-full > summary { width: 100%; }
+#card-full.plain { margin-top: 0; }
+#card-full.plain > summary { display: none; }
 #card code { display: block; margin-top: 0.6rem; font: inherit; font-size: var(--small); color: var(--muted); overflow-wrap: anywhere; }
 
 footer {
@@ -225,10 +245,14 @@ nav { display: flex; gap: 0.5rem; }
 .sheet dd + dt { margin-top: 0.6rem; }
 .credits { color: var(--muted); font-size: var(--small); }
 
+/* The hours at both ends of the line of time, for phones. */
+.ends { display: none; }
+
 /* The controls of the map, in the colours of the page. */
 .maplibregl-map { font: inherit; }
-.maplibregl-ctrl-top-left { top: 60px; left: env(safe-area-inset-left); } /* FIX: fuera del notch en horizontal */
-.maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right { right: env(safe-area-inset-right); } /* FIX: ídem a la derecha */
+.maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right { right: env(safe-area-inset-right); } /* FIX: fuera del notch en horizontal */
+/* Opened by hand, the sources are read over the card and the hint. */
+.maplibregl-ctrl-bottom-right { z-index: 4; }
 .maplibregl-ctrl-group { overflow: hidden; border: 1px solid var(--line); border-radius: var(--control); background: var(--panel); }
 .maplibregl-ctrl-group:not(:empty) { box-shadow: none; }
 .maplibregl-ctrl-group button { --face: var(--panel); width: 44px; height: 44px; border: 0; border-radius: 0; background: var(--face); }
@@ -240,7 +264,7 @@ nav { display: flex; gap: 0.5rem; }
 .maplibregl-ctrl.maplibregl-ctrl-attrib { max-width: calc(100vw - 84px); background-color: var(--panel); color: var(--muted); font-size: 0.75rem; }
 .maplibregl-ctrl-attrib a { color: inherit; }
 /* The button of the sources looks 24 px and is touched at 44. */
-.maplibregl-ctrl-attrib-button::after { content: ''; position: absolute; inset: -8px -10px -12px; }
+.maplibregl-ctrl-attrib-button::after { content: ''; position: absolute; inset: -12px -10px -8px; }
 .maplibregl-ctrl-attrib-button, .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button { background-color: transparent; }
 
 .maplibregl-popup-content { padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: var(--control); background: var(--panel); box-shadow: none; font-size: var(--small); }
@@ -272,9 +296,14 @@ nav { display: flex; gap: 0.5rem; }
   #time b { display: block; margin: 0; }
   /* A strip of map stays above an open panel: touching it closes the panel. */
   .sheet { max-height: 56vh; max-height: max(15rem, calc(100dvh - 25rem)); padding: 0 0.8rem 0.9rem; }
+  #hint { bottom: 4.5rem; } /* above the sources while they are open */
   /* The card takes the lower part of the map, so the notice goes to the very top. */
   main:has(#card:not([hidden])) #notice { top: 8px; right: var(--edge); z-index: 4; max-width: none; font-size: var(--small); line-height: 1.35; }
-  #card { right: var(--edge); bottom: 0.75rem; width: auto; max-height: 56%; }
+  /* The sources of the map stay in view under the card. */
+  #card { right: var(--edge); bottom: 2.75rem; width: auto; max-height: min(calc(100% - 3.5rem), max(56%, 13.5rem)); }
+  #card:has(#card-full.plain) { max-height: 70%; }
+  /* Unfolded it takes the whole map, rather than half of the switch. */
+  #card:has(#card-full[open]:not(.plain)) { max-height: calc(100% - 3rem); }
 }
 /* FIX: teléfonos angostos (iPhone SE 1.ª gen, Android con letra grande). A 320 px la marca de 232 px,
    "Cómo leer el mapa" sin cortes y el botón de 13rem desbordaban el ancho. */
@@ -288,6 +317,16 @@ nav { display: flex; gap: 0.5rem; }
   #time { white-space: normal; text-align: right; line-height: 1.2; } /* hora arriba, "la última" abajo */
   nav > * { min-width: 0; }
   :is(footer, #card) summary { gap: 0.3rem; padding: 0.25rem 0.5rem; white-space: normal; text-align: center; line-height: 1.2; }
+}
+/* A small map, on a narrow or sideways phone: smaller words on the card, and the trend waits with the rest of the data. */
+@media (max-width: 380px), (max-height: 480px) {
+  #card { font-size: var(--small); }
+  #card-title { font-size: 1rem; }
+  #card:has(#card-full:not([open])) #card-text p:nth-child(3) { display: none; }
+}
+/* A small and short phone: only where the storm goes, until the card is unfolded. */
+@media (max-width: 380px) and (max-height: 700px) {
+  #card:has(#card-full:not([open])) #card-text p:nth-child(n+2) { display: none; }
 }
 /* A phone on its side: the map comes first. */
 @media (max-height: 480px) {
@@ -309,12 +348,31 @@ nav { display: flex; gap: 0.5rem; }
   footer summary svg { display: none; }
   #play { min-width: 0; }
   .sheet { max-height: 70dvh; }
+  #hint { bottom: 3.5rem; } /* above the sources while they are open */
   /* At one side, so that the storm stays in view. */
-  #card { right: auto; width: min(20rem, 46%); max-height: calc(100% - 1.5rem); }
+  #card { right: auto; bottom: 0.75rem; width: min(20rem, 46%); max-height: calc(100% - 1.5rem); }
 }
 @media (max-height: 480px) and (max-width: 720px) {
   #legend { display: none; }
   #play { font-size: 0; } /* only its icon; the text is still its name */
+}
+/* Phones: a line of time that a thumb can grab, with its hours. */
+@media (max-width: 720px), (max-height: 480px) {
+  .track { flex-wrap: wrap; }
+  #slider:focus-visible { outline-offset: -4px; } /* clear of the hours and of the button */
+  #slider { flex-basis: 100%; }
+  #slider::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; }
+  #slider::-moz-range-track { height: 8px; border-radius: 4px; }
+  #slider::-webkit-slider-thumb { width: 30px; height: 30px; margin-top: -11px; }
+  #slider::-moz-range-thumb { width: 24px; height: 24px; }
+  .track::before { inset: 34px 15px auto; height: 8px; border-right-width: 2px; background-image: linear-gradient(90deg, var(--muted) 2px, transparent 0); }
+  .ends { display: flex; justify-content: space-between; width: 100%; margin-top: -0.1rem; padding: 0 2px; color: var(--muted); font-size: 0.75rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  /* Playing the storm and unfolding its data share a line. */
+  #card .body { display: flex; flex-wrap: wrap; align-content: flex-start; column-gap: 0.5rem; }
+  #card .body > * { flex: 1 0 100%; }
+  #card .body > .actions { flex: 3 1 0; }
+  #card .body > #card-full:not([open], .plain) { flex: 2 1 0; margin-top: 0.7rem; }
+  #card-full > summary { padding: 0 0.5rem; }
 }
 /* The storm grows once, when the page opens: the tower rises and the wind spreads its anvil. */
 @media (prefers-reduced-motion: no-preference) {

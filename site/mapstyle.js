@@ -23,8 +23,8 @@ const HEIGHT_COLOURS = [
 ]
 
 const byLevel = (intense, strong, moderate) => ['match', ['get', 'level'], 'intense', intense, 'strong', strong, moderate]
-/** Cells without flashes stay on the map, but dimmed. */
-const dimmed = (opacity) => ['*', opacity, ['case', ['get', 'quiet'], 0.4, 1]]
+/** The arrows and circles of cells without flashes are dimmed; their point is hollow instead. */
+const dimmed = (opacity) => ['*', opacity, ['case', ['get', 'quiet'], 0.65, 1]]
 const NAME = ['coalesce', ['get', 'name:es'], ['get', 'name:latin'], ['get', 'name']]
 const isClass = (...names) => ['match', ['get', 'class'], names, true, false]
 const isShape = (name) => ['==', ['geometry-type'], name]
@@ -100,7 +100,7 @@ export function mapStyle(theme) {
 
       { id: 'zone', type: 'fill', source: 'zones', paint: { 'fill-color': c.move, 'fill-opacity': dimmed(byLevel(0.14, 0.11, 0.06)) } },
       { id: 'zone-halo', type: 'line', source: 'zones', paint: { 'line-color': c.edge, 'line-width': 3.2, 'line-opacity': dimmed(byLevel(0.6, 0.45, 0.25)) } },
-      { id: 'zone-edge', type: 'line', source: 'zones', paint: { 'line-color': c.move, 'line-width': 1.2, 'line-opacity': dimmed(byLevel(0.8, 0.6, 0.35)) } },
+      { id: 'zone-edge', type: 'line', source: 'zones', paint: { 'line-color': c.move, 'line-width': 1.2, 'line-opacity': dimmed(byLevel(0.85, 0.7, 0.5)) } },
       { id: 'airport', type: 'symbol', source: 'airports', layout: { 'icon-image': 'plane', 'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.7, 6, 1.1], 'icon-allow-overlap': true } },
       // Where the chosen cell came from: dashed, with a point per image. Where it goes is the solid arrow.
       { id: 'route-halo', type: 'line', source: 'route', filter: isShape('LineString'), paint: { 'line-color': c.edge, 'line-width': 5, 'line-opacity': 0.6 } },
@@ -110,7 +110,10 @@ export function mapStyle(theme) {
       { ...arrow, id: 'arrow', paint: { 'line-color': c.move, 'line-width': byLevel(3, 2.5, 1.5), 'line-opacity': dimmed(1) } },
       {
         id: 'cell', type: 'circle', source: 'cells',
-        paint: { 'circle-radius': byLevel(6, 5, 3.5), 'circle-color': c.move, 'circle-stroke-color': c.edge, 'circle-stroke-width': 2, 'circle-opacity': dimmed(1), 'circle-stroke-opacity': dimmed(1) },
+        paint: {
+          'circle-radius': byLevel(7.5, 5.5, 4), 'circle-stroke-width': 2,
+          'circle-color': ['case', ['get', 'quiet'], c.edge, c.move], 'circle-stroke-color': ['case', ['get', 'quiet'], c.move, c.edge],
+        },
       },
       // Around the chosen cell and the one under the mouse.
       { id: 'cell-ring', type: 'circle', source: 'cells', filter: ['==', ['get', 'id'], ''], paint: { 'circle-radius': 14, 'circle-opacity': 0, 'circle-stroke-color': c.chosen, 'circle-stroke-width': 2.5 } },

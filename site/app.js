@@ -18,6 +18,7 @@ const COUNTRY = [[-72, -40], [-54, -22]]
 const SMALL_PX = 480 // the shorter side of the map of a phone, upright or not: with the whole country in view its arrows are too short
 const THEME_KEY = 'yunque-map'
 const HINT_KEY = 'yunque-hint'
+const PHONE = matchMedia('(max-width: 720px), (max-height: 480px)') // the card opens short, to leave the map in view
 
 const $ = (id) => document.getElementById(id)
 
@@ -175,7 +176,7 @@ function paintChosen() {
   const paintOf = (id) => mapStyle(theme).layers.find((layer) => layer.id === id).paint
   map.setFilter('zone-label', chosen)
   map.setPaintProperty('zone', 'fill-opacity', ['case', chosen, 0.32, paintOf('zone')['fill-opacity']])
-  map.setPaintProperty('cell', 'circle-stroke-color', ['case', chosen, THEMES[theme].chosen, THEMES[theme].edge])
+  map.setPaintProperty('cell', 'circle-stroke-color', ['case', chosen, THEMES[theme].chosen, paintOf('cell')['circle-stroke-color']])
   map.setFilter('cell-ring', ['in', ['get', 'id'], ['literal', [selected ?? '', hovered?.cell?.id ?? '']]])
   const cell = data && cellOf(selected)
   const route = cell ? routeOf(cell, data.frames[shown].utc) : []
@@ -224,9 +225,11 @@ function airportsOf(cell) {
 }
 
 function cellTable(cell) {
-  const lines = [['Tope de la nube', degrees(cell.top_c)]]
+  const lines = [['En lo alto de la nube', degrees(cell.top_c)]]
   if (isMoving(cell) && !expired) {
-    for (const min of [30, 60]) lines.push([`Tope a las ${clock(data.image_utc, min)}`, `margen de ${data.margins_km[min]} km`])
+    for (const { min, point: [lon, lat] } of reach(cell, data.margins_km)) {
+      lines.push([`A las ${clock(data.image_utc, min)}`, `${place({ lat, lon })}, margen de ${data.margins_km[min]} km`])
+    }
   }
   const table = element('dl')
   table.append(...lines.flatMap(([term, value]) => [element('dt', term), element('dd', value)]))
@@ -262,11 +265,18 @@ function drawCard() {
   drawHint()
   if ($('card').hidden) return
   const [title, ...lines] = cell ? describe(cell, expired) : []
-  $('card-title').textContent = port ? `${port.name} (${port.code})` : gone || title
-  const text = port ? airportText(port) : gone ? [element('p', LOST)] : short ? [] : [`Su tope ${expired ? 'estaba' : 'está'} ${place(cell)}`, flashesOf(cell, expired), ...lines].map((line) => element('p', line))
+  // Where it is now goes in the title; while an earlier image is on screen it was somewhere else.
+  $('card-title').textContent = port ? `${port.name} (${port.code})` : gone || (short ? title : `${title} ${expired ? 'que estaba ' : ''}${place(cell)}`.replace(/(\d) km/, '$1\u00a0km'))
+  const [movement, ...rest] = lines
+  const text = port ? airportText(port) : gone ? [element('p', LOST)] : short ? [] : [movement, flashesOf(cell, expired), ...rest].map((line) => element('p', line))
   // Announced only when it changes, not with every image of the playback.
   if ($('card-text').textContent !== text.map((part) => part.textContent).join('')) $('card-text').replaceChildren(...text)
   $('card-more').replaceChildren(...(port ? [originals(port)] : short || gone ? [] : [...airportsOf(cell), cellTable(cell)]))
+  $('card-full').hidden = !$('card-more').childElementCount
+  // The card of an airport has nothing to unfold but its original texts; the next card of a cell starts as usual.
+  if (port) $('card-full').open = true
+  else if ($('card-full').classList.contains('plain')) $('card-full').open = !PHONE.matches
+  $('card-full').classList.toggle('plain', Boolean(port))
   $('card-then').hidden = !short
   $('card-then').textContent = short ? thenOf(cell, data.frames[shown].utc) : ''
   $('card-play').hidden = Boolean(port || gone) || cell.track.length < 2
@@ -276,8 +286,18 @@ function drawCard() {
   if (hadFocus && !($('card').contains(document.activeElement) && document.activeElement.offsetParent)) $('card').focus()
 }
 
+/** The credits of the map go back behind their button. */
+function foldSources() {
+  const credits = document.querySelector('.maplibregl-ctrl-attrib')
+  if (!credits) return
+  credits.classList.remove('maplibregl-compact-show')
+  credits.open = false
+}
+
 /** The card of something else starts from its top. */
 function openCard() {
+  foldSources()
+  $('card-full').open = !PHONE.matches
   drawCard()
   document.querySelector('#card .body').scrollTop = 0
 }
@@ -294,10 +314,13 @@ function closeCard() {
 /** Moves the map to some places, in the part of it that the card leaves free. */
 function goTo(points, maxZoom, options = {}) {
   if (!ready) return
-  const { offsetWidth: width, offsetHeight: height, offsetLeft: left } = $('card')
-  const beside = width < map.getContainer().clientWidth / 2
-  const padding = { top: 76, right: beside ? 64 : 110, // the time of the arrow hangs to its side
-    bottom: beside ? 40 : height + 32, left: beside ? left + width + 32 : 32 }
+  const { offsetWidth: width, offsetTop: top, offsetLeft: left } = $('card')
+  const { clientWidth, clientHeight } = map.getContainer()
+  const beside = width < clientWidth / 2
+  const above = clientHeight < 500 ? 12 : 76 // on a short map the card needs the room more than the margin of the top
+  const padding = { top: above, right: beside ? 64 : 110, // the time of the arrow hangs to its side
+    // A tall card never takes all the height: without room left, the map would not move at all.
+    bottom: beside ? 40 : Math.min(clientHeight - top + 8, clientHeight - above - 24), left: beside ? left + width + 32 : 32 }
   const [lons, lats] = [0, 1].map((i) => points.map((point) => point[i]))
   map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom, ...options })
 }
@@ -321,7 +344,8 @@ function showCountry() {
 
 const goToCell = (cell) => goTo([
   ...routeOf(cell, data.image_utc), [cell.lon, cell.lat],
-  ...(isMoving(cell) ? reach(cell, data.margins_km).map(({ point }) => point) : []),
+  // The whole circle of each margin, not only its centre.
+  ...(isMoving(cell) ? reach(cell, data.margins_km).flatMap(({ point: [lon, lat], km }) => circle(lat, lon, km, 8)) : []),
 ], STORM_ZOOM)
 
 /** Leaves the playback and the earlier images: a cell and an airport open with the latest one. */
@@ -454,7 +478,7 @@ async function refresh() {
     const next = await response.json()
     if (data?.image_utc === next.image_utc) return drawStatus()
     const open = data && cellOf(selected)
-    if (open && !airport && !next.cells.some(({ id }) => id === open.id)) lost = describe(open, expired)[0]
+    if (open && !airport && !next.cells.some(({ id }) => id === open.id)) lost = `${describe(open, expired)[0]} ${place(open)}`
     const follow = !data || isLatest()
     const previous = data?.frames[shown].utc
     data = next
@@ -462,6 +486,8 @@ async function refresh() {
     $('slider').max = data.frames.length - 1
     $('slider').parentElement.style.setProperty('--steps', Math.max(1, data.frames.length - 1))
     $('slider').disabled = false
+    $('from').textContent = clock(data.frames[0].utc)
+    $('to').textContent = clock(data.frames.at(-1).utc)
     $('play').disabled = false
     show(follow || same < 0 ? data.frames.length - 1 : same)
     drawStatus()
@@ -614,14 +640,9 @@ function start() {
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
   map.addControl(countryControl, 'top-right')
   map.on('movestart', ({ originalEvent }) => { moved ||= Boolean(originalEvent) })
-  // At the top so that it never covers the card of a cell.
-  map.addControl(new AttributionControl({ compact: true, customAttribution: 'NOAA GOES-19' }), 'top-left')
+  map.addControl(new AttributionControl({ compact: true, customAttribution: 'NOAA GOES-19' }), 'bottom-right')
   // The sources stay behind their button after a moment, so that they do not cover the cities.
-  setTimeout(() => {
-    const credits = document.querySelector('.maplibregl-ctrl-attrib')
-    credits.classList.remove('maplibregl-compact-show')
-    credits.open = false
-  }, CREDITS_MS)
+  setTimeout(foldSources, CREDITS_MS)
   // Without the base map the satellite image and the arrows still work.
   let hasBaseMap = false
   map.on('sourcedata', ({ sourceId, tile }) => {

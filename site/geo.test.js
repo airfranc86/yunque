@@ -30,7 +30,7 @@ test('directions in words', () => {
 })
 
 test('the text of a cell with an arrow', () => {
-  assert.deepEqual(describe(cell), ['Celda intensa', 'Va al este a 45 km/h', 'Está creciendo: su tope se enfría'])
+  assert.deepEqual(describe(cell), ['Celda intensa', 'Va al este a 45 km/h', 'Está creciendo: la nube se hace más alta'])
 })
 
 test('an hour later the movement is told in the past', () => {
@@ -51,9 +51,9 @@ test('the text of a cell seen only once', () => {
 
 test('the text of an almost still cell and of the other trends', () => {
   assert.deepEqual(describe({ ...cell, level: 'strong', speed_kmh: 4, trend: 'warming' }), [
-    'Celda fuerte', 'Casi quieta', 'Puede estar debilitándose: su tope se calienta',
+    'Celda fuerte', 'Casi quieta', 'Puede estar debilitándose: la nube pierde altura',
   ])
-  assert.equal(describe({ ...cell, trend: 'steady' })[2], 'Sin cambios en la temperatura del tope')
+  assert.equal(describe({ ...cell, trend: 'steady' })[2], 'Por ahora se mantiene igual de alta')
 })
 
 test('the age of the image warns after 30 minutes', () => {
@@ -158,9 +158,9 @@ test('the route goes from the first image of the cell to the one on screen', () 
 })
 
 test('what a cell was like in an earlier image', () => {
-  assert.equal(thenOf(cell, '2026-12-22T22:50:00Z'), 'A las 19:50: tope de −72,4 °C y 532 rayos en 10 min')
-  assert.equal(thenOf(cell, '2026-12-22T22:40:00Z'), 'A las 19:40: tope de −70,0 °C, sin rayos detectados')
-  assert.equal(thenOf({ ...cell, track: [['2026-12-22T22:40:00Z', -31, -64, -70, -31, -64]] }, '2026-12-22T22:40:00Z'), 'A las 19:40: tope de −70,0 °C')
+  assert.equal(thenOf(cell, '2026-12-22T22:50:00Z'), 'A las 19:50: −72,4 °C en lo alto de la nube y 532 rayos en 10 min')
+  assert.equal(thenOf(cell, '2026-12-22T22:40:00Z'), 'A las 19:40: −70,0 °C en lo alto de la nube, sin rayos detectados')
+  assert.equal(thenOf({ ...cell, track: [['2026-12-22T22:40:00Z', -31, -64, -70, -31, -64]] }, '2026-12-22T22:40:00Z'), 'A las 19:40: −70,0 °C en lo alto de la nube')
   assert.equal(thenOf(cell, '2026-12-22T22:30:00Z'), 'A las 19:30: todavía no se había detectado')
 })
 

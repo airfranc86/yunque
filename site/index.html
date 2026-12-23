@@ -28,6 +28,8 @@
   <body>
     <!-- Icons: Phosphor. -->
     <svg width="0" height="0" hidden>
+      <symbol id="i-moon" viewBox="0 0 256 256"><path d="M216 156A96 96 0 0 1 100 40a96 96 0 1 0 116 116Z" /></symbol>
+      <symbol id="i-sun" viewBox="0 0 256 256"><circle cx="128" cy="128" r="52" /><path fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" d="M128 20v24M128 212v24M20 128h24M212 128h24M52 52l17 17M187 187l17 17M204 52l-17 17M69 187l-17 17" /></symbol>
       <symbol id="i-play" viewBox="0 0 256 256"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z" /></symbol>
       <symbol id="i-pause" viewBox="0 0 256 256"><path d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z" /></symbol>
       <symbol id="i-close" viewBox="0 0 256 256"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z" /></symbol>
@@ -74,20 +76,20 @@
     </header>
 
     <main>
-      <div id="map"></div>
-
       <fieldset id="theme">
         <legend>Tipo de mapa</legend>
-        <label><input type="radio" name="theme" value="dark" checked />Oscuro</label>
-        <label><input type="radio" name="theme" value="relief" />Claro con relieve</label>
+        <label title="Mapa oscuro"><input type="radio" name="theme" value="dark" checked aria-label="Oscuro" /><svg aria-hidden="true"><use href="#i-moon" /></svg></label>
+        <label title="Mapa claro con relieve"><input type="radio" name="theme" value="relief" aria-label="Claro con relieve" /><svg aria-hidden="true"><use href="#i-sun" /></svg></label>
       </fieldset>
+      <div id="map"></div>
 
       <p id="notice" class="panel" role="alert" hidden></p>
       <noscript><p class="panel notice">Esta página necesita JavaScript para dibujar el mapa.</p></noscript>
 
-      <p id="hint" class="panel" hidden><svg aria-hidden="true"><use href="#i-tap" /></svg>Tocar una celda en el mapa para ver su recorrido</p>
+      <p id="hint" class="panel" hidden><svg aria-hidden="true"><use href="#i-tap" /></svg>Elegir un punto del mapa para ver hacia dónde va esa tormenta</p>
 
       <section id="card" class="panel" aria-labelledby="card-title" tabindex="-1" hidden>
+        <button id="card-back"><svg class="left" aria-hidden="true"><use href="#i-caret" /></svg>Volver a la celda</button>
         <h2 id="card-title"></h2>
         <button id="card-close" class="bare" aria-label="Cerrar" title="Cerrar"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
         <div class="body">
@@ -96,9 +98,11 @@
           <div class="actions">
             <button id="card-play" class="primary"></button>
             <button id="card-latest">Última imagen</button>
-            <button id="card-back"><svg class="left" aria-hidden="true"><use href="#i-caret" /></svg>Volver a la celda</button>
           </div>
-          <div id="card-more"></div>
+          <details id="card-full">
+            <summary>Más datos<svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
+            <div id="card-more"></div>
+          </details>
         </div>
       </section>
     </main>
@@ -106,7 +110,7 @@
     <footer>
       <div class="player">
         <button id="play" class="primary" disabled><svg aria-hidden="true"><use href="#i-play" /></svg><span>Ver las últimas 2 h</span></button>
-        <span class="track"><input id="slider" type="range" min="0" max="0" value="0" aria-label="Hora de la imagen" disabled /></span>
+        <span class="track"><input id="slider" type="range" min="0" max="0" value="0" aria-label="Hora de la imagen" disabled /><span class="ends" aria-hidden="true"><span id="from"></span><span id="to"></span></span></span>
         <output id="time" for="slider" aria-live="off"></output>
       </div>
       <nav aria-label="Más información">
@@ -130,28 +134,33 @@
               <h2>Cómo leer el mapa</h2>
               <button type="button" class="bare sheet-close" aria-label="Cerrar" title="Cerrar"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
             </div>
-            <p>Cada celda es una zona de nube muy fría. Cuanto más frío el tope, más alta la nube: el color va del naranja al blanco. En gris, nubes menos frías.</p>
+            <ul class="key">
+              <li><svg viewBox="0 0 40 24" aria-hidden="true"><circle class="hollow" cx="6" cy="14" r="3.5" /><circle cx="17" cy="13" r="5.5" /><circle cx="31" cy="12" r="7.5" /></svg>La tormenta. Punto más grande, más fuerte. Punto hueco: no se le vieron rayos.</li>
+              <li><svg class="east" aria-hidden="true"><use href="#i-arrow" /></svg>Hacia dónde iría en la próxima hora.</li>
+              <li><svg class="rings" viewBox="0 0 40 24" aria-hidden="true"><circle cx="10" cy="12" r="6" /><circle cx="28" cy="12" r="10" /></svg>Dónde podría estar a los 30 y a los 60 minutos.</li>
+            </ul>
+            <p>Una celda es una tormenta que el satélite ve como una nube muy alta y fría. Cuanto más alta, más clara se pinta: del naranja al blanco. En gris, nubes más bajas.</p>
             <dl>
               <dt>Punto</dt>
-              <dd>El tope más alto y frío de la celda. No es el lugar de la lluvia, que puede caer a un costado.</dd>
+              <dd>La parte más alta y fría de la nube. No es el lugar de la lluvia, que puede caer a un costado.</dd>
               <dt>Flecha</dt>
               <dd>Hacia dónde iría en 60 minutos si la celda sigue como venía. Sin flecha, la celda es nueva o casi no se mueve.</dd>
               <dt>Círculos</dt>
-              <dd>Dónde estaría ese tope a los 30 y a los 60 minutos de la imagen. En una noche de prueba, 8 de cada 10 topes que se pudieron seguir cayeron dentro, pero a los 60 minutos cerca de la mitad ya no se pudo seguir. La celda ocupa más que el círculo.</dd>
+              <dd>Dónde estaría ese punto a los 30 y a los 60 minutos de la imagen. En una noche de prueba, 8 de cada 10 puntos que se pudieron seguir cayeron dentro, pero a los 60 minutos cerca de la mitad ya no se pudo seguir. La celda ocupa más que el círculo.</dd>
               <dt>Rayos</dt>
-              <dd>Los que vio el satélite en los 10 minutos previos a la imagen, toquen tierra o no. Las celdas sin rayos detectados se ven atenuadas.</dd>
+              <dd>Los que vio el satélite en los 10 minutos previos a la imagen, toquen tierra o no. Las celdas sin rayos detectados tienen el punto hueco y la flecha más tenue.</dd>
             </dl>
             <details>
               <summary>Más detalles<svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
               <dl>
                 <dt>Niveles</dt>
-                <dd>Moderada si el tope tiene −52 °C o menos, fuerte desde −60 °C e intensa desde −70 °C.</dd>
+                <dd>Moderada si lo alto de la nube está a −52 °C o menos, fuerte desde −60 °C e intensa desde −70 °C.</dd>
                 <dt>Cambios del punto</dt>
-                <dd>Una tormenta grande puede tener varios topes: el punto sigue al mismo mientras sea de los más fríos, y salta si otro lo supera.</dd>
+                <dd>Una tormenta grande puede tener varias partes muy altas: el punto sigue a la misma mientras sea de las más frías, y salta si otra la supera.</dd>
                 <dt>Espera de la flecha</dt>
                 <dd>Aparece desde la tercera imagen de la celda, unos 20 minutos después de detectarla.</dd>
                 <dt>Recorrido</dt>
-                <dd>Al tocar una celda, o su fila en la lista, la línea de puntos muestra por dónde pasó su tope en las últimas 2 horas, con un punto por imagen.</dd>
+                <dd>Al tocar una celda, o su fila en la lista, la línea de puntos muestra por dónde pasó su punto en las últimas 2 horas, con un punto por imagen.</dd>
                 <dt>Cuenta de los rayos</dt>
                 <dd>Se suman a la celda más cercana hasta 20 km. En aumento o en baja es la comparación con los 10 minutos anteriores.</dd>
                 <dt>Aeropuertos</dt>
@@ -161,7 +170,7 @@
               </dl>
             </details>
             <h3>Límites</h3>
-            <p>Una nube alta y fría sin tormenta puede contar como celda. El satélite no ve todos los rayos, y los rayos no dicen cuánto llueve ni si hay granizo. El tope puede verse corrido entre 10 y 17 km de su lugar real. Las celdas también nacen, se unen y se deshacen, y eso no se anticipa. El mapa se acerca hasta donde alcanza el detalle del satélite, unos 2 km.</p>
+            <p>Una nube alta y fría sin tormenta puede contar como celda. El satélite no ve todos los rayos, y los rayos no dicen cuánto llueve ni si hay granizo. La nube puede verse corrida entre 10 y 17 km de su lugar real. Las celdas también nacen, se unen y se deshacen, y eso no se anticipa. El mapa se acerca hasta donde alcanza el detalle del satélite, unos 2 km.</p>
             <p class="credits">Imágenes y rayos: NOAA GOES-19 (banda 13 y GLM), cada 10 minutos. Aeropuertos: METAR y TAF de aviationweather.gov (NOAA). Análisis: Fran Aucar. Este sitio no pertenece a NOAA ni al SMN.</p>
           </div>
         </details>

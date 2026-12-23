@@ -76,3 +76,11 @@ test('the circles have an edge under them, so that they are not lost over the cl
     assert.ok(Math.max(contrast(halo['line-color'], cloud), contrast(edge['line-color'], cloud)) >= 3)
   }
 })
+
+test('a cell without flashes is a hollow point, in both maps', () => {
+  for (const theme of ['dark', 'relief']) {
+    const { paint } = mapStyle(theme).layers.find((layer) => layer.id === 'cell')
+    assert.deepEqual(paint['circle-color'], ['case', ['get', 'quiet'], THEMES[theme].edge, THEMES[theme].move])
+    assert.deepEqual(paint['circle-stroke-color'], ['case', ['get', 'quiet'], THEMES[theme].move, THEMES[theme].edge])
+  }
+})

@@ -13,9 +13,9 @@ const COUNTRIES = { BO: 'Bolivia', BR: 'Brasil', CL: 'Chile', PE: 'Perú', PY: '
 
 export const LEVELS = { intense: 'intensa', strong: 'fuerte', moderate: 'moderada' }
 const TRENDS = {
-  cooling: 'Está creciendo: su tope se enfría',
-  warming: 'Puede estar debilitándose: su tope se calienta',
-  steady: 'Sin cambios en la temperatura del tope',
+  cooling: 'Está creciendo: la nube se hace más alta',
+  warming: 'Puede estar debilitándose: la nube pierde altura',
+  steady: 'Por ahora se mantiene igual de alta',
 }
 const FLASH_TRENDS = { rising: ', en aumento', steady: ', estable', falling: ', en baja' }
 const NUMBER = new Intl.NumberFormat('es-AR')
@@ -188,5 +188,5 @@ export function thenOf(cell, utc) {
   if (!point) return `${at}todavía no se había detectado`
   const [, , , top, , , flashes] = point
   const seen = flashes == null ? '' : isQuiet(flashes) ? ', sin rayos detectados' : ` y ${flashCount(flashes)} en 10 min`
-  return `${at}tope de ${degrees(top)}${seen}`
+  return `${at}${degrees(top)} en lo alto de la nube${seen}`
 }
