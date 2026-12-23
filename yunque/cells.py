@@ -6,13 +6,15 @@ import contourpy
 import numpy as np
 from scipy import ndimage
 
-from yunque import glm, goes
+from yunque import coast, glm, goes, tropopause
 
 # Provisional thresholds in degrees Celsius: there is no universal value, adjust them with real storms.
-# RAMP in render.py, the scale in site/style.css and the texts of site/index.html repeat them, and CORE_C.
+# RAMP in render.py and the texts of site/index.html repeat CELL_C, and the texts the other two and CORE_C.
 CELL_C = -52.0
-STRONG_C = -60.0
-INTENSE_C = -70.0
+# How much warmer than the tropopause of its place the top can be. The first one leaves room for the error of
+# the model. See "Levels" in the README: 281 cells of 17 images, summer and winter.
+INTENSE_FROM_C = 3.0
+STRONG_FROM_C = 15.0
 SMOOTH_PIXELS = 2  # the single coldest pixel flickers; this looks at the coldest few kilometres
 SAME_TOP_C = 3.0  # a storm can have several tops: these are as cold as the coldest, for practical purposes
 FLASH_KM = 20.0  # the cloud top looks shifted 10 to 17 km, so a flash can fall outside its own cell
@@ -41,12 +43,16 @@ class Cell:
     airports: tuple[str, ...] = ()  # codes of those near it
     area: tuple[tuple[float, float], ...] = ()  # points that cover its cloud, so that the page can be touched
     height_km: float | None = None  # of its highest top above the sea; None without that data
+    tropopause_c: float | None = None  # over its highest top
+    at_sea: bool = False  # it is not published
 
 
-def _level(top_c: float) -> str:
-    if top_c <= INTENSE_C:
-        return "intense"
-    return "strong" if top_c <= STRONG_C else "moderate"
+def _level(top_c: float, tropopause_c: float, flashes: int | None) -> str:
+    """Without any flash it is never more than moderate: in Patagonia, and in winter, high clouds that are not
+    storms reach the tropopause every day. None means that there is no lightning data."""
+    if flashes == 0 or top_c > tropopause_c + STRONG_FROM_C:
+        return "moderate"
+    return "intense" if top_c <= tropopause_c + INTENSE_FROM_C else "strong"
 
 
 def _pixel_area_km2(image: goes.Image) -> np.ndarray:
@@ -126,6 +132,8 @@ def active_cores(image: goes.Image, flashes: np.ndarray) -> list[list[tuple[floa
             continue
         cols, rows = np.concatenate([line[:-1:3], line[:1]]).T  # a third of the points draws the same line
         lat, lon = _to_latlon(image, rows, cols)
+        if coast.at_sea(lat, lon).all():
+            continue
         found.append([(round(float(x), 2), round(float(y), 2)) for x, y in zip(lon, lat, strict=True)])
     return found
 
@@ -175,11 +183,13 @@ def detect(
     flashes: np.ndarray | None = None,
     places: dict[str, tuple[float, float]] | None = None,
     heights: np.ndarray | None = None,
+    tropopause_c: np.ndarray | None = None,
 ) -> list[Cell]:
-    """Cells of one image, largest first.
+    """Cells of one image, largest first. Those at sea are only marked: their flashes are not loose ones.
 
     `flashes` has the latitude and longitude of each one, and `places` those of each airport by its code.
-    `heights` are the metres above the sea of the cloud at each pixel of the image.
+    `heights` are the metres above the sea of the cloud at each pixel of the image, and `tropopause_c` the
+    field of `tropopause.read`; without it, the usual tropopause of the month sets the levels.
     """
     cold = image.top_c < CELL_C  # NaN compares as False
     labels, count = ndimage.label(cold)
@@ -191,30 +201,35 @@ def detect(
     if not ids:
         return []
     pixel_km2 = _pixel_area_km2(image)
-    labels, ids, centre = _split(image, labels, ids, pixel_km2)
+    labels, ids, inner = _split(image, labels, ids, pixel_km2)
     areas = ndimage.sum(pixel_km2, labels, ids)
     tops = ndimage.minimum(image.top_c, labels, ids)
-    rows, cols = zip(*ndimage.center_of_mass(centre, labels, ids), strict=True)
+    rows, cols = zip(*ndimage.center_of_mass(inner, labels, ids), strict=True)
     lats, lons = _to_latlon(image, rows, cols)
     peaks = _peaks(image, labels)
     near = _airports(image, labels, ids, places or {})
     points = _areas(image, labels)
     counts = None if flashes is None else _count_flashes(image, labels, ids, flashes)
     highest = np.zeros(len(ids)) if heights is None else ndimage.maximum(np.nan_to_num(heights), labels, ids)
-    found = [
-        Cell(
-            _level(float(top)),
-            round(float(lat), 3),
-            round(float(lon), 3),
+    found = []
+    for i, top, lat, lon, area, metres in zip(ids, tops, lats, lons, areas, highest, strict=True):
+        centre, top = (round(float(lat), 3), round(float(lon), 3)), round(float(top), 1)
+        places_of = [*peaks.get(i, ()), centre]
+        ceiling = tropopause.at(*places_of[0], image.utc, tropopause_c)
+        count = None if counts is None else int(counts[i])
+        cell = Cell(
+            _level(top, ceiling, count),
+            *centre,
             round(float(area)),
-            round(float(top), 1),
+            top,
             peaks.get(i, ()),
-            None if counts is None else _flashes_of(int(counts[i]), float(lat)),
+            None if count is None else _flashes_of(count, float(lat)),
             tuple(near.get(i, ())),
             tuple(points.get(i, ())) or ((round(float(lat), 2), round(float(lon), 2)),),
             round(float(metres) / 1000, 1) or None,
+            round(ceiling, 1),
+            bool(coast.at_sea(*zip(*places_of, strict=True)).all()),
         )
-        for i, top, lat, lon, area, metres in zip(ids, tops, lats, lons, areas, highest, strict=True)
-    ]
+        found.append(cell)
     found = [c for c in found if goes.SOUTH <= c.lat <= goes.NORTH and goes.WEST <= c.lon <= goes.EAST]
     return sorted(found, key=lambda c: -c.area_km2)

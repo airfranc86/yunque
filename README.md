@@ -15,12 +15,16 @@ These are estimates, not alerts. Official alerts for Argentina come from the
 | `yunque/goes.py` | Finds and downloads the images, crops Argentina, converts to °C, satellite grid to latitude and longitude |
 | `yunque/glm.py` | Reads the flashes seen by the satellite in the 10 minutes before each image |
 | `yunque/height.py` | Reads the height of the cloud tops worked out by NOAA (ACHA) |
+| `yunque/gfs.py` | Reads single fields of the GFS weather model of NOAA, a few tens of KB of files of 40 MB |
+| `yunque/tropopause.py` | How cold the tropopause of the day is at each place, and the usual one of each month if it is missing |
+| `yunque/coast.py` | Tells the open sea from the land, with `yunque/land.png` |
 | `yunque/cells.py` | Finds the cells and counts the flashes of each one. The thresholds start here; its comment says where they are repeated |
 | `yunque/tracks.py` | Matches cells between images: speed, bearing, trend |
 | `yunque/render.py` | Draws each image as a WebP aligned with the map |
 | `yunque/run.py` | One complete run. It continues from the last published `data/cells.json` and catches up on missed images |
 | `site/` | The page: MapLibre (vendored) over two maps drawn in `site/mapstyle.js`, grey and light with relief |
 | `scripts/cities.py` | Writes `site/cities.json`, the names of the cities |
+| `scripts/land.py` | Writes `yunque/land.png` from the land mask of GFS |
 
 ## Run it
 
@@ -48,8 +52,8 @@ uv run python -m scripts.backtest --from 2026-12-22T21:00Z --to 2026-12-23T04:50
 
 | Ahead | Compared | Lost | Median error | 80% of errors under | Same, if cells stood still |
 |---|---|---|---|---|---|
-| 30 min | 287 | 195 | 14.4 km | 29.5 km | 47.0 km |
-| 60 min | 198 | 271 | 28.1 km | 50.1 km | 74.2 km |
+| 30 min | 285 | 191 | 14.5 km | 29.7 km | 47.2 km |
+| 60 min | 198 | 265 | 28.1 km | 50.1 km | 74.2 km |
 
 The circles on the page are 33 and 53 km, the 80% column before large clouds were divided, which is on the safe side. Read these numbers with care:
 
@@ -60,13 +64,46 @@ The circles on the page are 33 and 53 km, the 80% column before large clouds wer
 - Trend: of the cells whose top was cooling and could be followed, 72 of 82 were larger 30 minutes later. A warming top
   says less: 33 of 94 still grew, so the page only says that the cell "may be" weakening.
 
+## Levels
+
+A cell starts at −52 °C. Its level is not a temperature: the ceiling of the storms, the tropopause, is much higher and
+colder in Salta than in Neuquén, and in January than in July. So the top is compared with the tropopause that GFS expects
+that day at that place:
+
+| Level | The top is |
+|---|---|
+| Intense | at most 3 °C warmer than the tropopause, or colder |
+| Strong | at most 15 °C warmer |
+| Moderate | warmer than that, or any cloud without flashes |
+
+Measured on 281 cells of 17 images, from January to December of 2026:
+
+- For Córdoba in summer the limits are about the same as before (−60 and −70 °C). The others change: a storm in Entre Ríos
+  on 28 July, with its top at −65 °C and 924 flashes, was only strong; it was 10 °C past the tropopause of that day.
+- The rule about flashes is needed. In Patagonia, and in winter, high clouds that are not storms reach the tropopause all
+  the time: of the 42 cells within 3 °C of it and with fewer than 10 flashes, 40 had none.
+  None of the 26 cells seen over Patagonia in winter had a flash.
+- Among those with flashes, the median was 280 flashes in 10 minutes for the intense ones and 38 for the strong ones.
+- The level is steady: on the night of 2026-12-22 it changed in 63 of 438 steps between images, against 75 before.
+- "Supera la tropopausa" needs a top 5 °C colder than it. The 13 cells that passed that limit all had 40 flashes or more.
+
+Without the model, a table by latitude and month gives the usual tropopause. Its error was 4 °C on average, which changes
+the level of one storm in four, so it is only a spare part.
+
+## The sea
+
+A storm is not measured when its centre and all its highest tops are at sea: no point, no arrow, no outline and no count.
+The cloud stays in the picture. Lakes, the Río de la Plata up to the line between Punta Rasa and Punta del Este, and some
+25 km from the coast count as land, because the satellite sees the cloud tops 10 to 17 km towards the sea. A storm that
+comes in from the sea starts as a new cell, so its arrow takes 20 minutes.
+
 ## Lightning
 
 Each cell carries the flashes of the 10 minutes before its image. A flash goes to the nearest cell up to 20 km away,
 because the cloud top looks shifted; the rest are counted apart. Measured on 2026-12-22 22:40 to 2026-12-23 01:00 UTC:
 
 - 82% of the flashes belong to a cell.
-- Without any flash in 10 minutes: 80% of the moderate cells, 22% of the strong ones and 2% of the intense ones.
+- About half of the cells have no flash in 10 minutes. They stay moderate (see Levels).
 - "En aumento" and "en baja" need a change of 25% and 10 flashes. With that limit, 12% of the changes turned back in the
   next image; with 10%, it was 23%.
 
@@ -104,7 +141,7 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 - A large cloud can hold several storms. Each area of it at −65 °C or colder and at least 1,000 km² is a cell of its
   own, with the part of the cloud nearest to it. Before this, a strong storm next to a huge one had no point and no arrow
   (2026-12-23, between Córdoba and Rosario). Warmer or smaller cores stay inside their cloud. Dividing them lost the
-  track of a few more cells at 60 minutes: 271 against 241 on the night above.
+  track of a few more cells at 60 minutes: 265 against 241 on the night above.
 - The point is the highest top of the cell, not the place of the rain. A large storm can have several tops: the point
   stays on the same one while it is among the coldest (3 °C), and jumps when another one wins.
 - The speed comes from the centre of the cell, which is steadier than its top: the centre of its cold core (−65 °C, at
@@ -130,6 +167,7 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 ## Credits
 
 Images: NOAA GOES-19, from the [NOAA Open Data Dissemination bucket](https://registry.opendata.aws/noaa-goes/).
+Tropopause and coast: [GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) (NOAA).
 Base map: OpenFreeMap, OpenMapTiles, OpenStreetMap. Relief: [Mapterhorn](https://mapterhorn.com/attribution).
 Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0; filtered and rounded). Map library: MapLibre GL JS (BSD-3-Clause). Typeface: B612 (OFL-1.1). Icons: Phosphor (MIT). Licences in `site/vendor/`.
 

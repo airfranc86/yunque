@@ -9,6 +9,7 @@ const TOUCH_KM = 30 // the points of an area are about 35 km apart
 const KNOWN_PEOPLE = 5000 // a town that people of other towns know
 const KNOWN_KM = 60 // a known town this close is told instead of a nearer hamlet
 const FAR_KM = 150
+const PAST_C = 5 // this much colder than the tropopause, the top has most probably gone through it
 const COUNTRIES = { BO: 'Bolivia', BR: 'Brasil', CL: 'Chile', PE: 'Perú', PY: 'Paraguay', UY: 'Uruguay' }
 
 export const LEVELS = { intense: 'intensa', strong: 'fuerte', moderate: 'moderada' }
@@ -86,9 +87,14 @@ export function flashesOf({ flashes, flash_trend: trend }, expired = false) {
   return `Tormenta eléctrica: ${flashCount(flashes)} en 10 min${FLASH_TRENDS[trend] ?? ''}`
 }
 
-/** How high the cloud reaches, to half a kilometre: the estimate of NOAA is not finer. Null without it. */
-export function heightOf({ height_km: km }, expired = false) {
-  return km == null ? null : `La nube ${expired ? 'llegaba' : 'llega'} a unos ${NUMBER.format(Math.round(km * 2) / 2)} km de altura`
+/** The top is past the ceiling of most storms. A cloud that cold without flashes is not a storm, and stays moderate. */
+export const isPast = (cell) => cell.tropopause_c != null && cell.level === 'intense' && cell.top_c <= cell.tropopause_c - PAST_C
+
+/** How high the cloud reaches, to half a kilometre: the estimate of NOAA is not finer. Null when there is nothing to say. */
+export function heightOf(cell, expired = false) {
+  const height = cell.height_km != null && `${expired ? 'llegaba' : 'llega'} a unos ${NUMBER.format(Math.round(cell.height_km * 2) / 2)} km de altura`
+  const past = isPast(cell) && `${expired ? 'superaba' : 'supera'} la tropopausa, el techo habitual de las tormentas`
+  return height || past ? `La nube ${[height, past].filter(Boolean).join(': ')}` : null
 }
 
 /** What the card says about a cell, each fact with its icon and where it comes from. */
@@ -99,7 +105,7 @@ export function factsOf(cell, expired = false) {
   return [
     { ...course, tone: 'move', text: movement, source: 'Cálculo de Yunque con el satélite GOES-19 (NOAA)' },
     { icon: 'bolt', tone: 'flash', text: flashesOf(cell, expired), source: cell.flashes == null ? null : 'Sensor de rayos GLM del satélite GOES-19 (NOAA)' },
-    height && { icon: 'height', tone: 'level', text: height, source: 'Estimación de NOAA por la temperatura de la nube (ACHA)' },
+    height && { icon: 'height', tone: 'level', text: height, source: `Estimación de NOAA por la temperatura de la nube (ACHA${isPast(cell) ? ' y modelo GFS' : ''})` },
     trend && { icon: TREND_ICONS[cell.trend], tone: 'level', text: trend, source: 'Temperatura de la nube en 30 min, GOES-19 (NOAA)' },
   ].filter(Boolean)
 }

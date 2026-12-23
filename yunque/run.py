@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from yunque import cells, glm, goes, height, metar, render, tracks
+from yunque import cells, glm, goes, height, metar, render, tracks, tropopause
 
 log = logging.getLogger("yunque")
 
@@ -24,7 +24,7 @@ FRAMES = 12
 KEEP_TURNS = 5000  # about 1 MB; the page never reads this file
 LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publishes late
 
-# 80th percentile of the error in scripts/backtest.py (see README): 29.5 and 50.1 km, rounded up with slack.
+# 80th percentile of the error in scripts/backtest.py (see README): 29.7 and 50.1 km, rounded up with slack.
 MARGINS_KM = {"30": 33, "60": 53}
 
 SITE = Path(__file__).parent.parent / "site"
@@ -70,6 +70,15 @@ def _heights(image: goes.Image, read: Callable[[goes.Image], np.ndarray]) -> np.
         return None
 
 
+def _tropopause(now: datetime, read: Callable[[datetime], np.ndarray]) -> np.ndarray | None:
+    """Without the one of the day, the usual one of the month sets the levels."""
+    try:
+        return read(now)
+    except goes.SatelliteError as error:
+        log.warning("no tropopause of the day: %s", error)
+        return None
+
+
 def _turns(path: Path, airports: list[dict], state: tracks.State) -> list[dict]:
     """The wind turns seen so far and how each cell was moving. Kept to be studied: no arrow uses them."""
     try:
@@ -103,6 +112,7 @@ def run(
     flashes: Callable[[datetime], np.ndarray] = glm.flashes,
     airports: Callable[[datetime], list[dict] | None] = metar.airports,
     heights: Callable[[goes.Image], np.ndarray] = height.heights,
+    ceiling: Callable[[datetime], np.ndarray] = tropopause.read,
 ) -> int:
     """Processes every image that is not published yet. Returns how many were added."""
     data_dir = out / "data"
@@ -118,6 +128,7 @@ def run(
 
     reports = airports(now)
     places = {a["code"]: (a["lat"], a["lon"]) for a in reports or ()}
+    tropopause_c = _tropopause(now, ceiling)
     drawn: dict[str, bytes] = {}
     outside = None  # flashes far from every cell in the latest image
     for key in new:
@@ -127,7 +138,7 @@ def run(
             log.warning("skipping one image: %s", error)
             continue
         seen = _flashes(image.utc, flashes)
-        found = cells.detect(image, seen, places, _heights(image, heights))
+        found = cells.detect(image, seen, places, _heights(image, heights), tropopause_c)
         outside = None if seen is None else len(seen) - sum(c.flashes or 0 for c in found)
         state = tracks.update(state, found, image.utc)
         url = f"frames/{image.utc:%Y%m%dT%H%MZ}.webp"

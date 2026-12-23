@@ -157,3 +157,11 @@ def test_the_flashes_of_every_image_are_kept_and_published():
     assert (published["flashes"], published["flash_trend"]) == (200, "rising")
     assert [p[6] for p in published["track"]] == [100, 200]
     assert tracks.from_json(data).tracks[0].points == state.tracks[0].points
+
+
+def test_a_storm_that_goes_to_sea_takes_its_name_with_it():
+    def at(lon, at_sea=False):
+        return Cell("strong", -37.5, lon, 1000, -65.0, at_sea=at_sea)
+
+    state = follow((0, [at(-57.85)]), (10, [at(-57.70, at_sea=True), at(-58.08)]))
+    assert [(t.id, t.cell.lon) for t in state.tracks] == [("c0002", -58.08)]

@@ -157,7 +157,10 @@ def _continue(track: Track, cell: Cell, utc: datetime) -> Track:
 
 
 def update(state: State, found: list[Cell], utc: datetime) -> State:
-    """State after a new image. An image that is not newer than the last one changes nothing."""
+    """State after a new image. An image that is not newer than the last one changes nothing.
+
+    A cell at sea is matched and then left out: if not, a neighbour on land could take its name and its path.
+    """
     if state.utc is not None and utc <= state.utc:
         return state
     gap = utc - state.utc if state.utc else timedelta(0)
@@ -165,6 +168,8 @@ def update(state: State, found: list[Cell], utc: datetime) -> State:
     matches = _match(state.tracks, found, gate_km) if gap <= MAX_GAP else {}
     next_id, tracks = state.next_id, []
     for i, cell in enumerate(found):
+        if cell.at_sea:
+            continue
         if i in matches:
             tracks.append(_continue(matches[i], cell, utc))
         else:
@@ -190,6 +195,7 @@ def to_json(state: State) -> dict:
                 "area_km2": t.cell.area_km2,
                 "top_c": t.cell.top_c,
                 "height_km": t.cell.height_km,
+                "tropopause_c": t.cell.tropopause_c,
                 "trend": t.trend,
                 "flashes": t.cell.flashes,
                 "flash_trend": t.flash_trend,

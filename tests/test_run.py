@@ -58,8 +58,13 @@ def high(image):
     return np.full(image.top_c.shape, 14000.0)
 
 
-def execute(out, now, bucket, flashes=lightning, heights=high):
-    return run.run(out, now, bucket.keys, bucket.download, flashes, lambda _: [], heights)
+def ceiling(utc):
+    """A tropopause at -66 degrees Celsius over the whole world."""
+    return np.full((181, 360), -66.0)
+
+
+def execute(out, now, bucket, flashes=lightning, heights=high, tropopause=ceiling):
+    return run.run(out, now, bucket.keys, bucket.download, flashes, lambda _: [], heights, tropopause)
 
 
 def read(out):
@@ -131,6 +136,7 @@ def test_after_a_long_outage_the_old_pictures_are_not_shown_as_the_last_two_hour
         flashes=lightning,
         airports=lambda _: [],
         heights=high,
+        ceiling=ceiling,
     )
     times = [f["utc"] for f in read(tmp_path)["frames"]]
     assert times == ["2026-12-23T00:30:00Z", "2026-12-23T00:40:00Z", "2026-12-23T00:50:00Z"]
@@ -213,7 +219,7 @@ TURN = {"from_deg": 140, "to_deg": 270, "from_utc": "2026-12-22T21:00:00Z", "to_
 
 def with_airports(out, now, airports):
     bucket = Bucket()
-    return run.run(out, now, bucket.keys, bucket.download, lightning, lambda _: airports, high)
+    return run.run(out, now, bucket.keys, bucket.download, lightning, lambda _: airports, high, ceiling)
 
 
 def test_only_the_airports_near_a_cell_are_published(tmp_path):
@@ -300,3 +306,30 @@ def test_without_lightning_data_the_cores_are_unknown(tmp_path):
 
     execute(tmp_path, NOON, Bucket(), flashes=broken)
     assert read(tmp_path)["frames"][-1]["cores"] is None
+
+
+def test_the_tropopause_is_published_and_the_map_goes_on_without_it(tmp_path):
+    def broken(utc):
+        raise goes.SatelliteError("no run of the model")
+
+    execute(tmp_path, NOON, Bucket())
+    (cell,) = read(tmp_path)["cells"]
+    assert (cell["level"], cell["tropopause_c"]) == ("intense", -66.0)
+    execute(tmp_path, NOON + timedelta(minutes=10), Bucket(), tropopause=broken)
+    (cell,) = read(tmp_path)["cells"]
+    assert cell["level"] == "strong" and cell["tropopause_c"] < -68  # the usual one of December
+
+
+def test_a_storm_at_sea_is_not_published_and_its_flashes_are_not_counted_apart(tmp_path):
+    class Coast(Bucket):
+        def download(self, key):
+            centre = (-38.0, -57.5)
+            return image([(-38.5, -55.5, 10, -65), (-37.5, -59.0, 10, -65)], centre=centre)
+
+    def flashes(end):
+        return np.array([(-38.5, -55.5)] * 7 + [(-37.5, -59.0)] * 2)
+
+    execute(tmp_path, NOON, Coast(), flashes)
+    data = read(tmp_path)
+    assert [(c["lon"] < -57, c["flashes"]) for c in data["cells"]] == [(True, 2)]
+    assert data["flashes_outside"] == 0

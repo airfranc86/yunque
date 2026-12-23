@@ -10,14 +10,49 @@ from tests.helpers import image
 from yunque import cells, goes
 
 
+def ceiling(celsius):
+    """The same tropopause over the whole world."""
+    return np.full((181, 360), float(celsius))
+
+
 @pytest.mark.parametrize(
-    ("top", "level"),
-    [(-52.5, "moderate"), (-59.9, "moderate"), (-60, "strong"), (-69.9, "strong"), (-70, "intense")],
+    ("top", "tropopause_c", "level"),
+    [
+        (-59.9, -75, "moderate"),
+        (-60, -75, "strong"),
+        (-71.9, -75, "strong"),
+        (-72, -75, "intense"),
+        (-60, -57, "intense"),  # modest under a high ceiling, extreme under a low one
+        (-60, -80, "moderate"),
+    ],
 )
-def test_level_follows_the_coldest_top(top, level):
-    (cell,) = cells.detect(image([(-31.4, -64.2, 8, top)]))
-    assert cell.level == level
+def test_the_level_tells_how_close_the_top_is_to_the_tropopause(top, tropopause_c, level):
+    (cell,) = cells.detect(image([(-31.4, -64.2, 8, top)]), tropopause_c=ceiling(tropopause_c))
+    assert (cell.level, cell.tropopause_c) == (level, tropopause_c)
     assert cell.top_c == pytest.approx(top, abs=0.05)
+
+
+def test_without_the_tropopause_of_the_day_the_usual_one_is_used():
+    (cell,) = cells.detect(image([(-31.4, -64.2, 8, -60)]))
+    assert cell.level == "strong" and -75 < cell.tropopause_c < -65
+
+
+@pytest.mark.parametrize("lat", [-31.4, -53.0])  # farther south no flash is seen, and none is claimed
+def test_a_cold_cloud_without_flashes_is_never_more_than_moderate(lat):
+    img, field = image([(lat, -68, 8, -70)], centre=(lat, -68)), ceiling(-60)
+    (quiet,) = cells.detect(img, np.empty((0, 2)), tropopause_c=field)
+    (active,) = cells.detect(img, np.array([(lat, -68.0)]), tropopause_c=field)
+    (unknown,) = cells.detect(img, None, tropopause_c=field)
+    assert (quiet.level, active.level, unknown.level) == ("moderate", "intense", "intense")
+
+
+def test_a_storm_is_at_sea_when_its_centre_and_its_tops_are():
+    coast = (-38.0, -57.5)  # Mar del Plata
+    img = image([(-38.5, -55.5, 10, -65), (-37.5, -59.0, 10, -65)], centre=coast)
+    assert {c.lon > -57: c.at_sea for c in cells.detect(img)} == {True: True, False: False}
+    # The cloud goes far into the sea, but its highest top is still over the land.
+    (wide,) = cells.detect(image([(-38.6, -56.0, 75, -60), (-37.6, -57.8, 5, -75)], centre=coast))
+    assert not wide.at_sea
 
 
 def test_a_top_that_is_not_cold_enough_is_not_a_cell():
@@ -115,7 +150,7 @@ def test_each_cold_core_of_a_large_cloud_is_a_cell_of_its_own():
     cloud = (-31.4, -64.2, 90, -55)
     img = image([cloud, (-31.0, -64.8, 14, -75), (-31.8, -63.6, 14, -68)])
     at = np.array([(-31.0, -64.8), (-31.8, -63.6), (-31.85, -63.6)])
-    found = cells.detect(img, at)
+    found = cells.detect(img, at, tropopause_c=ceiling(-75))
     assert sorted((c.level, c.flashes) for c in found) == [("intense", 1), ("strong", 2)]
     west = next(c for c in found if c.level == "intense")
     assert (west.lat, west.lon) == pytest.approx((-31.0, -64.8), abs=0.03)
@@ -166,3 +201,9 @@ def test_two_cores_of_the_same_cloud_get_an_outline_each():
 def test_scattered_flashes_have_no_core():
     assert cells.active_cores(image([]), crowd(-31.5, -64.0, spread=1.0)) == []
     assert cells.active_cores(image([]), np.empty((0, 2))) == []
+
+
+def test_a_core_at_sea_has_no_outline():
+    img = image([], centre=(-38.0, -57.5))
+    lines = cells.active_cores(img, np.concatenate([crowd(-38.5, -55.5), crowd(-37.5, -59.0)]))
+    assert [round(np.array(line)[:, 0].mean()) for line in lines] == [-59]

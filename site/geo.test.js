@@ -217,6 +217,18 @@ test('how high the cloud reaches, to half a kilometre', () => {
   assert.equal(heightOf({}), null) // data of an earlier version
 })
 
+test('a cloud past the tropopause says so, and only with a clear difference in a storm', () => {
+  const past = { level: 'intense', height_km: 17, top_c: -80, tropopause_c: -75, flashes: 40 }
+  const words = 'supera la tropopausa, el techo habitual de las tormentas'
+  assert.equal(heightOf(past), `La nube llega a unos 17 km de altura: ${words}`)
+  assert.equal(heightOf({ ...past, flashes: null }), `La nube llega a unos 17 km de altura: ${words}`)
+  assert.equal(heightOf({ ...past, height_km: null }), `La nube ${words}`)
+  assert.equal(heightOf(past, true), 'La nube llegaba a unos 17 km de altura: superaba la tropopausa, el techo habitual de las tormentas')
+  for (const usual of [{ top_c: -79.9 }, { level: 'moderate', flashes: null }, { tropopause_c: null }, { tropopause_c: undefined }]) {
+    assert.equal(heightOf({ ...past, ...usual }), 'La nube llega a unos 17 km de altura')
+  }
+})
+
 test('each fact of a card tells where it comes from', () => {
   const storm = { ...cell, level: 'intense', speed_kmh: 49, bearing_deg: 90, trend: 'warming', flashes: 12, flash_trend: 'steady', height_km: 16.8 }
   const facts = factsOf(storm)

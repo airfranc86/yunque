@@ -120,3 +120,23 @@ def test_a_download_larger_than_the_limit_is_rejected(monkeypatch):
         goes.fetch("https://example.test/image")
     monkeypatch.setattr(goes.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"x" * 10))
     assert goes.fetch("https://example.test/image") == b"x" * 10
+
+
+def test_a_part_of_a_file_is_never_taken_from_an_answer_with_the_whole_file(monkeypatch):
+    asked = []
+
+    def answer(status):
+        def urlopen(request, timeout):
+            asked.append(request.get_header("Range"))
+            body = io.BytesIO(b"part")
+            body.status = status
+            return body
+
+        return urlopen
+
+    monkeypatch.setattr(goes.urllib.request, "urlopen", answer(206))
+    assert goes.fetch("https://example.test/x", span="5-8") == b"part"
+    assert asked == ["bytes=5-8"]
+    monkeypatch.setattr(goes.urllib.request, "urlopen", answer(200))
+    with pytest.raises(goes.SatelliteError):
+        goes.fetch("https://example.test/x", span="5-8")

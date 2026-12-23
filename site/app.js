@@ -4,7 +4,7 @@ import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countB
 import { mapStyle, THEMES, unlisted } from './mapstyle.js'
 
 const DATA = 'data/'
-const LOST = 'Esta celda ya no se distingue: pudo unirse a otra, dividirse o deshacerse.'
+const LOST = 'Esta celda ya no se distingue: pudo unirse a otra, dividirse, deshacerse o irse al mar.'
 const NO_AIRPORTS = 'No se pudieron leer los reportes de los aeropuertos.'
 const REFRESH_MS = 2 * 60 * 1000
 const FRAME_MS = 450
@@ -259,6 +259,7 @@ function airportsOf(cell) {
 
 function cellTable(cell) {
   const lines = [['En lo alto de la nube', degrees(cell.top_c)]]
+  if (cell.tropopause_c != null) lines.push(['Tropopausa en ese lugar', degrees(cell.tropopause_c)])
   if (isMoving(cell) && !expired) {
     for (const { min, point: [lon, lat] } of reach(cell, data.margins_km)) {
       lines.push([`A las ${clock(data.image_utc, min)}`, `${place({ lat, lon })}, margen de ${data.margins_km[min]} km`])
