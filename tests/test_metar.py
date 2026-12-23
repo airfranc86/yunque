@@ -152,7 +152,7 @@ def test_wind_without_direction_and_without_wind():
     assert one(report("03:35", None, None))["wind"] is None
 
 
-def test_the_forecast_keeps_only_the_changes_of_the_next_six_hours():
+def test_the_forecast_keeps_only_the_changes_of_the_next_twelve_hours():
     airport = one(
         report("03:35"),
         forecasts=taf(
@@ -160,7 +160,7 @@ def test_the_forecast_keeps_only_the_changes_of_the_next_six_hours():
             period(3, 8, "TEMPO", wdir=200, kt=15, wx="TSRA"),
             period(8, 9, "BECMG", becomes=9, wdir=140, kt=10, wx="DZ RA"),
             period(9, 20, "BECMG", becomes=10, wdir=70, kt=10, wx="NSW"),
-            period(12, 14, "PROB", percent=30, wx="TSRA"),
+            period(16, 18, "PROB", percent=30, wx="TSRA"),
         ),
     )
     changes = airport["taf"]["changes"]
@@ -175,6 +175,20 @@ def test_the_forecast_keeps_only_the_changes_of_the_next_six_hours():
         "wind": {"deg": 70, "kmh": 19, "gust_kmh": None},
         "sky": {"storm": None, "rain": None, "hail": False},
     }
+
+
+@pytest.mark.parametrize(
+    ("periods", "storm"),
+    [
+        ([period(3, 9, wx="TSRA")], True),  # already in the first part, which is not a change
+        ([period(3, 23, wx="RA"), period(14, 18, "TEMPO", wx="+TSRA")], True),
+        ([period(3, 23, wx="RA"), period(16, 18, "TEMPO", wx="+TSRA")], False),  # more than 12 hours ahead
+        ([period(1, 3, wx="TSRA"), period(3, 23, "FM", wx="RA")], False),  # it is over
+        ([period(3, 23, wx="VCTS")], True),
+    ],
+)
+def test_a_storm_expected_in_the_next_twelve_hours(periods, storm):
+    assert one(report("03:35"), forecasts=taf(*periods))["taf"]["storm"] is storm
 
 
 def test_a_change_at_a_time_and_a_possible_one():

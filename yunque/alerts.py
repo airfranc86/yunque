@@ -1,0 +1,164 @@
+"""The storm alerts of the SMN, the weather service of Argentina, from its open feed (CAP 1.2, CC BY 4.0)."""
+
+import json
+import logging
+import re
+import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+from pathlib import Path
+
+from yunque import goes
+from yunque.tracks import iso
+
+log = logging.getLogger(__name__)
+
+INDEX = "https://ssl.smn.gob.ar/CAP/AR.php"
+# Issued with the radar when a storm is about to hit, for 1 to 3 hours.
+SHORT_INDEX = "https://ssl.smn.gob.ar/feeds/CAP/avisocortoplazo/rss_acpCAP.xml"
+DOCUMENT = re.compile(
+    r"https://ssl\.smn\.gob\.ar/feeds/CAP/(?:xml_generados|avisocortoplazo)/\w+\.xml", re.ASCII
+)
+SHORT = "/avisocortoplazo/"
+CAP = "{urn:oasis:names:tc:emergency:cap:1.2}"
+# The feed has no colour for storms. Its heat alerts name theirs, and it goes with the severity.
+LEVELS = {"Moderate": "yellow", "Severe": "orange", "Extreme": "red"}
+
+# The site allows 200 requests every 10 minutes and a batch has about 100 storms: each one is read once.
+MOST_NEW = 150
+MOST_FAILED = 5  # after these the site is down or has had enough: the rest waits for the next run
+MAX_BYTES = 2_000_000
+UNREADABLE = (ET.ParseError, ValueError, LookupError, OverflowError, TypeError, AttributeError)
+
+
+def _tree(content: bytes) -> ET.Element:
+    # Definitions can grow without end, and a zero byte means an encoding where they would not be seen.
+    if len(content) > MAX_BYTES or b"\0" in content or b"<!" in content.replace(b"<![CDATA[", b""):
+        raise ValueError("too large, or with definitions of its own")
+    return ET.fromstring(content)
+
+
+def _links(content: bytes) -> list[str]:
+    """The documents about storms of an index."""
+    root = _tree(content)
+    if root.tag != "rss":
+        raise ValueError(f"expected a feed, got {root.tag}")
+    links = [
+        (item.findtext("title") or "", (item.findtext("link") or "").strip()) for item in root.iter("item")
+    ]
+    return [
+        link
+        for title, link in links
+        if DOCUMENT.fullmatch(link) and (SHORT in link or title.strip().startswith("Tormenta"))
+    ]
+
+
+def _utc(text: str) -> str:
+    return iso(datetime.fromisoformat(text).astimezone(UTC))
+
+
+def _area(text: str) -> list[list[float]]:
+    points = [[float(n) for n in point.split(",")] for point in text.split()]
+    if len(points) < 4 or not all(-90 <= lat <= 90 and -180 <= lon <= 180 for lat, lon in points):
+        raise ValueError("impossible area")
+    return [[lon, lat] for lat, lon in points]
+
+
+def _alert(content: bytes, link: str) -> dict | None:
+    """What a document warns about, or None when it is not a storm alert in force."""
+    root = _tree(content)
+    info = root.find(f"{CAP}info")
+    if root.findtext(f"{CAP}status") != "Actual" or root.findtext(f"{CAP}msgType") == "Cancel":
+        return None
+    level = LEVELS.get(info.findtext(f"{CAP}severity"))
+    if level is None or "TORMENTA" not in info.findtext(f"{CAP}event").upper():
+        return None
+    short, told = SHORT in link, info.findtext(f"{CAP}description") or ""
+    if short:  # the title of these ones names the dangers
+        told = f"{info.findtext(f'{CAP}event')}. {told}"
+    return {
+        "short": short,
+        "level": level,
+        "from_utc": _utc(info.findtext(f"{CAP}onset") or root.findtext(f"{CAP}sent")),
+        "to_utc": _utc(info.findtext(f"{CAP}expires")),
+        "text": " ".join(told.split()),
+        "areas": [_area(polygon.text) for polygon in info.iter(f"{CAP}polygon")],
+    }
+
+
+def read(previous: dict | None, now: datetime, fetch: Callable[..., bytes] = goes.fetch) -> dict:
+    """The alerts in force or to come. Only what the indexes list, and only what is new is downloaded."""
+    links, pending = _links(fetch(INDEX, tries=2, timeout=30)), 0
+    known: dict[str, dict | None] = {}
+    if previous:
+        known = dict.fromkeys(previous["silent"])
+        for alert in previous["alerts"]:
+            known |= dict.fromkeys(alert["sources"], {k: v for k, v in alert.items() if k != "sources"})
+    try:
+        links += _links(fetch(SHORT_INDEX, tries=2, timeout=30))
+    except (goes.SatelliteError, *UNREADABLE) as error:
+        log.warning("no new very short term notices: %s", error)
+        links += [link for link in known if SHORT in link]
+        pending += 1
+    links = list(dict.fromkeys(links))
+    new = [link for link in links if link not in known]
+    pending += max(0, len(new) - MOST_NEW)
+    failed: list[str] = []
+
+    def one(link: str) -> None:
+        if len(failed) < MOST_FAILED:
+            try:
+                content = fetch(link, tries=1, timeout=20)
+            except goes.SatelliteError as error:
+                log.warning("%s", error)
+            else:
+                try:
+                    known[link] = _alert(content, link)
+                except UNREADABLE as error:
+                    log.warning("alert not understood, %s: %r", link, error)
+                    known[link] = None
+                return
+        failed.append(link)
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(one, new[:MOST_NEW]))
+
+    told: dict[str, dict] = {}  # the same alert comes in the lists of several regions
+    silent = []
+    for link in links:
+        alert = known.get(link)
+        if alert and alert["to_utc"] > iso(now):
+            told.setdefault(json.dumps(alert, sort_keys=True), {**alert, "sources": []})["sources"].append(
+                link
+            )
+        elif link in known:
+            silent.append(link)
+    return {
+        "checked_utc": iso(now),
+        "pending": pending + len(failed),
+        "alerts": list(told.values()),
+        "silent": silent,
+    }
+
+
+def update(path: Path, now: datetime, fetch: Callable[..., bytes] = goes.fetch) -> None:
+    """Writes the alerts for the page. Without the feed the last ones stay, with the time they were read."""
+    previous = None
+    if path.exists():
+        try:
+            previous = json.loads(path.read_text("utf-8"))
+            read(previous, now, lambda *_, **__: b"<rss/>")  # it has all that is needed from it
+            for alert in previous["alerts"]:
+                datetime.fromisoformat(alert["to_utc"])
+        except Exception as error:
+            log.warning("the kept alerts are damaged, starting again: %r", error)
+            previous = None
+    try:
+        found = read(previous, now, fetch)
+    except Exception as error:  # whatever happens with the alerts, the map of the storms is published
+        log.warning("no alerts of the SMN: %s", error)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(found, separators=(",", ":"), ensure_ascii=False), "utf-8", newline="\n")
+    log.info("%d storm alerts of the SMN, %d documents not read", len(found["alerts"]), found["pending"])

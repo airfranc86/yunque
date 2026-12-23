@@ -20,7 +20,7 @@ HISTORY_HOURS = 3  # enough for the report before the last one, also where there
 TURN_DEG = 60
 TURN_KT = 8  # 15 km/h
 TURN_RECENT = timedelta(hours=1)
-AHEAD = timedelta(hours=6)  # of the forecast
+AHEAD = timedelta(hours=12)  # of the forecast: an evening tells the storms of its night
 
 LOW_M = 5000  # with less than this a report tells mist, and pilots cannot fly by sight
 MILE_M = 1609.34
@@ -178,6 +178,17 @@ def _changes(periods: list[dict], now: datetime) -> list[dict]:
     return changes
 
 
+def _expects_storm(periods: list[dict], now: datetime) -> bool:
+    return any(
+        _sky(p.get("wxString"))["storm"] and _utc(p["timeFrom"]) <= now + AHEAD and _utc(p["timeTo"]) > now
+        for p in periods
+    )
+
+
+def _forecast(text: str, periods: list[dict], now: datetime) -> dict:
+    return {"raw": text, "changes": _changes(periods, now), "storm": _expects_storm(periods, now)}
+
+
 def _each(name: str, groups: dict[str, list[dict]], read: Callable[[list[dict]], dict]) -> dict[str, dict]:
     """What each airport says. One that cannot be read is left out, and the rest go on."""
     found = {}
@@ -203,9 +214,7 @@ def _forecasts(now: datetime, fetch: Callable[[str], bytes]) -> dict[str, dict]:
     except (goes.SatelliteError, ValueError, KeyError, TypeError) as error:
         log.warning("no airport forecasts: %s", error)
         return {}
-    return _each(
-        "forecast", groups, lambda f: {"raw": f[-1]["rawTAF"], "changes": _changes(f[-1]["fcsts"], now)}
-    )
+    return _each("forecast", groups, lambda f: _forecast(f[-1]["rawTAF"], f[-1]["fcsts"], now))
 
 
 def _airport(reports: list[dict], now: datetime) -> dict:

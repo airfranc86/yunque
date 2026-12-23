@@ -219,8 +219,8 @@ def test_without_lightning_data_the_map_goes_on_and_says_there_is_none(tmp_path)
     assert data["flashes_outside"] is None
 
 
-def airport(code, lat, lon, turn=None, view=None):
-    return {"code": code, "name": code, "lat": lat, "lon": lon, "turn": turn, "view": view}
+def airport(code, lat, lon, turn=None, view=None, taf=None):
+    return {"code": code, "name": code, "lat": lat, "lon": lon, "turn": turn, "view": view, "taf": taf}
 
 
 TURN = {"from_deg": 140, "to_deg": 270, "from_utc": "2026-12-22T21:00:00Z", "to_utc": "2026-12-22T21:35:00Z"}
@@ -247,6 +247,14 @@ def test_an_airport_with_low_visibility_is_published_far_from_the_cells_too(tmp_
     assert data["cells"][0]["airports"] == ["SACO"]
 
 
+def test_an_airport_that_expects_a_storm_is_published_before_there_is_any_cell(tmp_path):
+    expected, calm = ({"raw": "TAF", "changes": [], "storm": storm} for storm in (True, False))
+    with_airports(
+        tmp_path, NOON, [airport("SAWH", -54.8, -68.3, taf=expected), airport("SAWE", -53.8, -67.7, taf=calm)]
+    )
+    assert [a["code"] for a in read(tmp_path)["airports"]] == ["SAWH"]
+
+
 def test_without_airport_data_the_map_goes_on_and_says_so(tmp_path):
     with_airports(tmp_path, NOON, None)
     assert read(tmp_path)["airports"] is None
@@ -262,6 +270,13 @@ def test_turns_are_kept_once_with_the_movement_of_the_cell_and_do_not_move_the_a
     with_airports(tmp_path / "calm", NOON + timedelta(minutes=10), [])
     calm = read(tmp_path / "calm")["cells"][0]
     assert calm["bearing_deg"] == pytest.approx(cell["bearing_deg"], abs=1)
+
+
+def test_restore_brings_back_the_alerts(tmp_path):
+    execute(tmp_path / "site", NOON, Bucket())
+    (tmp_path / "site" / "data" / "alerts.json").write_text('{"alerts":[]}', "utf-8")
+    run.restore((tmp_path / "site").as_uri(), tmp_path / "new")
+    assert snapshot(tmp_path / "new") == snapshot(tmp_path / "site")
 
 
 def test_restore_brings_back_the_turns(tmp_path):

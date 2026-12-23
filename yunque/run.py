@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from yunque import cells, glm, goes, height, metar, render, tracks, tropopause
+from yunque import alerts, cells, glm, goes, height, metar, render, tracks, tropopause
 
 log = logging.getLogger("yunque")
 
@@ -161,6 +161,10 @@ def run(
     for url in keep & drawn.keys():
         (data_dir / url).write_bytes(drawn[url])
     near = {code for t in state.tracks for code in t.cell.airports}
+
+    def matters(a: dict) -> bool:
+        return a["code"] in near or bool(a["view"]) or bool(a["taf"] and a["taf"]["storm"])
+
     payload = {
         "method": METHOD,
         "generated_utc": tracks.iso(now),
@@ -168,7 +172,7 @@ def run(
         "frames": frames,
         "margins_km": MARGINS_KM,
         "flashes_outside": outside,
-        "airports": None if reports is None else [a for a in reports if a["code"] in near or a["view"]],
+        "airports": None if reports is None else [a for a in reports if matters(a)],
         **tracks.to_json(state),
     }
     json_path.write_text(json.dumps(payload, separators=(",", ":")), "utf-8", newline="\n")
@@ -196,10 +200,11 @@ def restore(site_url: str, out: Path) -> None:
     for url, content in pictures.items():
         (out / "data" / url).write_bytes(content)
     (out / "data" / "cells.json").write_bytes(raw)
-    try:
-        (out / "data" / "turns.json").write_bytes(goes.fetch(f"{base}/turns.json", tries=2))
-    except goes.SatelliteError as error:
-        log.warning("no wind turns to continue from: %s", error)
+    for name in ("turns.json", "alerts.json"):
+        try:
+            (out / "data" / name).write_bytes(goes.fetch(f"{base}/{name}", tries=2))
+        except goes.SatelliteError as error:
+            log.warning("no %s to continue from: %s", name, error)
 
 
 def publish_site(out: Path, site: Path = SITE) -> None:
@@ -230,6 +235,7 @@ def main() -> int:
     except goes.SatelliteError as error:
         log.error("%s", error)
         return 1
+    alerts.update(args.out / "data" / "alerts.json", datetime.now(UTC))
     publish_site(args.out)
     log.info("%d new images", added)
     return 0
