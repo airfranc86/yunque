@@ -34,7 +34,7 @@ const ALERTS = 'https://www.smn.gob.ar/alertas'
 const OLD_ALERTS_MS = 3 * 3600 * 1000 // the page reads them every 10 minutes: something is wrong
 const QUIET_MS = 3600 * 1000 // a closed alarm waits this, unless it gets worse: then a storm that is still there is worth another call
 const RING_MS = 110 * 1000 // an alarm that nobody closes rings again with each reading of the data
-const PHONE = matchMedia('(max-width: 720px), (max-height: 480px)')
+const PHONE = matchMedia('(max-width: 45em), (max-height: 480px)')
 
 const $ = (id) => document.getElementById(id)
 

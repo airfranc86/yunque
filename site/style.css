@@ -440,7 +440,8 @@ nav { display: flex; gap: 0.5rem; }
 .maplibregl-popup { pointer-events: none; }
 .maplibregl-popup-tip { display: none; }
 
-@media (max-width: 1180px) {
+/* The widths are in em: with larger letters in the browser there is less room, and the narrower layout comes sooner. */
+@media (max-width: 73.75em) {
   header { grid-template: 'brand state' minmax(var(--high), auto) 'legend legend' auto / auto auto; } /* FIX: fila que crece */
   /* In one line, so that a tablet keeps its map. */
   #legend { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 0 1.25rem; margin: 0 0 0.5rem var(--edge); }
@@ -451,8 +452,8 @@ nav { display: flex; gap: 0.5rem; }
   .ramp, #legend .limits { grid-column: 3; }
   #cores { grid-column: 4; }
 }
-@media (max-width: 900px) { .limits li:is(:nth-child(2), :nth-child(3)) { display: none; } } /* only the ends fit */
-@media (max-width: 720px) {
+@media (max-width: 56.25em) { .limits li:is(:nth-child(2), :nth-child(3)) { display: none; } } /* only the ends fit */
+@media (max-width: 45em) {
   :root { --edge: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right)); }
   #status { font-size: 0.75rem; }
   /* A strip of map stays above an open panel: touching it closes the panel. */
@@ -470,8 +471,8 @@ nav { display: flex; gap: 0.5rem; }
   #card:has(#card-full[open]) { max-height: calc(100% - 3rem); }
 }
 /* Two lines beside the mark: the hour, and under the name that these are no alerts. */
-@media (max-width: 720px) and (min-height: 481px) {
-  header { --high: 2.875rem; grid-template: 'brand state' minmax(var(--high), auto) / auto auto; gap: 0 0.5rem; padding-bottom: 0.35rem; }
+@media (max-width: 45em) and (min-height: 481px) {
+  header { --high: min(2.875rem, 14.5vw); grid-template: 'brand state' minmax(var(--high), auto) / auto auto; gap: 0 0.5rem; padding-bottom: 0.35rem; }
   h1 { min-width: 0; }
   .by, .trial span { display: none; }
   .state { display: contents; }
@@ -482,24 +483,24 @@ nav { display: flex; gap: 0.5rem; }
   .trial a::after { content: ''; position: absolute; inset: -1rem -0.5rem -0.7rem; } /* room for the finger */
   /* Old or missing data need more words: they take a line of their own. */
   header:has(.stale) { grid-template: 'brand state' minmax(var(--high), auto) 'trial trial' auto / auto auto; }
-  #status.stale { flex-direction: column; align-items: end; max-width: min(11rem, calc(100vw - 11.6rem)); text-align: right; white-space: normal; }
-  header:has(.stale) .trial { grid-area: trial; margin: 0.25rem 0 0 var(--edge); }
+  #status.stale { flex-direction: column; align-items: end; max-width: min(11rem, calc(100vw - 3.6 * var(--high) - var(--edge) - 0.5rem)); text-align: right; white-space: normal; }
+  header:has(.stale) .trial { grid-area: trial; margin: 0.25rem 0 0 var(--edge); white-space: normal; }
 }
 /* The narrowest phones, as a folded one: the hour over its age, and the sources of the map take four lines. */
-@media (max-width: 319px) and (min-height: 481px) {
+@media (max-width: 19.95em) and (min-height: 481px) {
   header { grid-template: 'brand state' minmax(var(--high), auto) 'trial trial' auto / auto auto; }
   #status { flex-direction: column; align-items: end; }
-  .trial { grid-area: trial; margin: 0.25rem 0 0 var(--edge); }
+  .trial { grid-area: trial; margin: 0.25rem 0 0 var(--edge); white-space: normal; }
   #hint { bottom: 5.75rem; }
 }
 /* FIX: teléfonos angostos (iPhone SE 1.ª gen, Android con letra grande). A 320 px la marca de 232 px,
    "Cómo leer el mapa" sin cortes y el botón de 13rem desbordaban el ancho. */
-@media (max-width: 380px) {
+@media (max-width: 23.75em) {
   #status b { font-size: 1.25rem; line-height: 1.5rem; }
   #town summary { gap: 0.3rem; padding: 0.25rem 0.5rem; white-space: normal; text-align: center; line-height: 1.2; }
 }
 /* A small map, on a narrow or sideways phone: smaller words on the card. */
-@media (max-width: 380px), (max-height: 480px) {
+@media (max-width: 23.75em), (max-height: 480px) {
   #card { font-size: var(--small); }
   #card-title { font-size: 1rem; }
 }
@@ -519,7 +520,7 @@ nav { display: flex; gap: 0.5rem; }
   #card { right: auto; bottom: 0.75rem; width: min(20rem, 46%); max-height: calc(100% - 1.5rem); }
 }
 /* Phones: one line of controls under the map, each with its name under its icon. */
-@media (max-width: 720px), (max-height: 480px) {
+@media (max-width: 45em), (max-height: 480px) {
   /* The map comes first: how many cells there are is on the button of the list, and their colours in the help. */
   #legend, #status span { display: none; }
   footer, .player { gap: 0.6rem; }
@@ -534,7 +535,7 @@ nav { display: flex; gap: 0.5rem; }
   #total:not(:empty) { margin-left: 0.25rem; }
 }
 /* Both still fit in one line at 320 px. */
-@media (max-width: 380px) {
+@media (max-width: 23.75em) {
   #card-play, #card-full > summary { gap: 0.3rem; padding: 0 0.35rem; }
 }
 /* The storm grows once, when the page opens: the tower rises and the wind spreads its anvil. */
