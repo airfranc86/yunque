@@ -190,10 +190,10 @@ function drawNotice() {
   document.documentElement.classList.toggle('shrunk', shrunk)
   if (noMap) text = 'Este navegador no puede mostrar el mapa (falta WebGL). La lista está en "Celdas".'
   else if (expired) text = `Datos atrasados, de las ${clock(data.image_utc)}. Las flechas vuelven con la próxima imagen.`
+  else if (noAlerts) text = 'No se pudieron leer las alertas del SMN: pueden faltar en el mapa.'
   else if (shrunk) text = 'El navegador muestra esta página como en una computadora, y todo queda muy chico. Para agrandarla: menú ⋮, "Sitio para computadoras", y destildarlo.'
   else if (noSky) text = 'No se pudo cargar la imagen del satélite. Las celdas y sus flechas se muestran igual.'
   else if (noBaseMap) text = 'No se pudo cargar el mapa de fondo. Las celdas y sus flechas se muestran igual.'
-  else if (noAlerts) text = 'No se pudieron leer las alertas del SMN: pueden faltar en el mapa.'
   if ($('notice').textContent !== text) $('notice').textContent = text
   $('notice').hidden = !text
 }
