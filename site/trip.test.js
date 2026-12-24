@@ -14,7 +14,7 @@ const road = Array.from({ length: 41 }, (_, i) => place(i * 10)).map(({ lat, lon
 const route = { geometry: { coordinates: road }, duration: 4 * 3600, distance: 400000, legs: [{ annotation: { duration: Array(40).fill(360) } }] }
 const ring = ({ lat, lon }, km = 4) => [0, 60, 120, 180, 240, 300, 360].map((b) => destination(lat, lon, b, km))
 const cell = (where, more = {}) => ({ id: 'c1', ...where, area: [[where.lat, where.lon]], speed_kmh: null, bearing_deg: null, level: 'strong', flashes: 90, track: [[IMAGE, where.lat, where.lon, -65, where.lat, where.lon, 90]], ...more })
-const sky = (cells, cores = cells.map((c) => ring(c))) => ({ image_utc: IMAGE, cells, frames: [{ utc: IMAGE, cores }] })
+const sky = (cells, cores = cells.map((c) => ring(c)), motions = cells) => ({ image_utc: IMAGE, cells, cores: motions, frames: [{ utc: IMAGE, cores }] })
 const points = pointsOf(route, NOW)
 
 test('the car is where the road and the time say', () => {
@@ -45,6 +45,9 @@ test('a storm that will have left the road is not met, and one that is on its wa
   const [lon, lat] = destination(place(50).lat, place(50).lon, 0, 45) // 45 km north of the kilometre 50
   assert.equal(stormsOnWay(sky([cell({ lat, lon }, { speed_kmh: 60, bearing_deg: 180 })]), points, NOW).kind, 'meet')
   assert.equal(stormsOnWay(sky([cell({ lat, lon }, { speed_kmh: 60, bearing_deg: 0 })]), points, NOW).kind, 'clear')
+  // It is the course of the core that counts, and not that of its cell.
+  const away = cell({ lat, lon }, { speed_kmh: 60, bearing_deg: 0 })
+  assert.equal(stormsOnWay(sky([away], [ring(away)], [{ speed_kmh: 60, bearing_deg: 180 }]), points, NOW).kind, 'meet')
 })
 
 test('it looks only until an hour after the image, and never behind the car', () => {

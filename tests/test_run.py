@@ -324,6 +324,20 @@ def test_each_frame_has_the_outline_of_its_own_cores(tmp_path):
     assert frames[0]["cores"] != frames[-1]["cores"]  # the cell moves
 
 
+def test_each_core_of_the_last_image_has_its_motion_also_after_another_run(tmp_path):
+    def crowded(end):
+        return np.repeat(lightning(end), 100, axis=0)
+
+    execute(tmp_path, NOON, Bucket(), flashes=crowded)
+    (core,) = read(tmp_path)["cores"]
+    assert core["bearing_deg"] == pytest.approx(90, abs=5)
+    assert core["speed_kmh"] == pytest.approx(28.5, abs=3)
+    execute(tmp_path, NOON + timedelta(minutes=10), Bucket(), flashes=crowded)
+    data = read(tmp_path)
+    assert len(data["cores"]) == len(data["frames"][-1]["cores"]) == 1
+    assert len(data["cores"][0]["path"]) == 7  # an hour of it, most of it from the run before
+
+
 def test_without_lightning_data_the_cores_are_unknown(tmp_path):
     def broken(_):
         raise goes.SatelliteError("no lightning")

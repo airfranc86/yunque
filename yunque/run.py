@@ -16,12 +16,12 @@ from pathlib import Path
 
 import numpy as np
 
-from yunque import alerts, cells, glm, goes, height, metar, render, tracks, tropopause
+from yunque import alerts, cells, cores, glm, goes, height, metar, render, tracks, tropopause
 
 log = logging.getLogger("yunque")
 
 # Raise it when a change moves the cells or the lines: the last 2 hours are then worked out again.
-METHOD = 3
+METHOD = 4
 FRAMES = 12
 KEEP_TURNS = 5000  # about 1 MB; the page never reads this file
 LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publishes late
@@ -33,28 +33,29 @@ SITE = Path(__file__).parent.parent / "site"
 FRAME_URL = re.compile(r"frames/\d{8}T\d{4}Z\.webp")
 
 
-def _load_previous(path: Path, now: datetime) -> tuple[tracks.State, list[dict]]:
+def _load_previous(path: Path, now: datetime) -> tuple[tracks.State, tuple[cores.Core, ...], list[dict]]:
     """Last published state; from zero when there is none or it is damaged."""
     # An open page follows its chosen cell by id, so a new start must not repeat the old ones.
     zero = tracks.State(utc=None, next_id=int(now.timestamp()), tracks=())
     if not path.exists():
-        return zero, []
+        return zero, (), []
     try:
         data = json.loads(path.read_text("utf-8"))
         if data.get("method") != METHOD:
             log.info("previous data was worked out in another way, starting from zero")
-            return zero, []
+            return zero, (), []
         state, frames = tracks.from_json(data), list(data["frames"])
+        active = cores.from_json(data["cores"])
         if state.utc is None or state.utc > now:  # also fails without a time zone
             raise ValueError(f"impossible image time: {state.utc}")
         if not isinstance(state.next_id, int):
             raise ValueError("next_id is not a number")
         if not all(FRAME_URL.fullmatch(f["url"]) for f in frames):
             raise ValueError("unexpected frame name")
-        return state, frames
+        return state, active, frames
     except (ValueError, KeyError, TypeError) as error:
         log.warning("previous data is damaged, starting from zero: %s", error)
-        return zero, []
+        return zero, (), []
 
 
 def _flashes(start: datetime, read: Callable[[datetime], np.ndarray]) -> np.ndarray | None:
@@ -122,7 +123,7 @@ def run(
     """Processes every image that is not published yet. Returns how many were added."""
     data_dir = out / "data"
     json_path = data_dir / "cells.json"
-    state, frames = _load_previous(json_path, now)
+    state, active, frames = _load_previous(json_path, now)
     keys = list_keys(now - LOOKBACK, now)[-FRAMES:]
     new = [k for k in keys if state.utc is None or goes.scan_start(k) > state.utc]
     if not new and state.utc is None:
@@ -148,8 +149,9 @@ def run(
         state = tracks.update(state, found, image.utc)
         url = f"frames/{image.utc:%Y%m%dT%H%MZ}.webp"
         drawn[url] = render.frame(image)
-        cores = None if seen is None else cells.active_cores(image, seen)
-        frames = [*frames, {"utc": tracks.iso(image.utc), "url": url, "cores": cores}]
+        lines = None if seen is None else cells.active_cores(image, seen)
+        active = cores.update(active, lines or [], state)
+        frames = [*frames, {"utc": tracks.iso(image.utc), "url": url, "cores": lines}]
         log.info("%s: %d cells", tracks.iso(image.utc), len(state.tracks))
     if not drawn:
         raise goes.SatelliteError(f"none of the {len(new)} new images could be read")
@@ -173,6 +175,8 @@ def run(
         "margins_km": MARGINS_KM,
         "flashes_outside": outside,
         "airports": None if reports is None else [a for a in reports if matters(a)],
+        # In the order of the lines of the last frame; after them, those that may have a line again.
+        "cores": cores.to_json(active),
         **tracks.to_json(state),
     }
     json_path.write_text(json.dumps(payload, separators=(",", ":")), "utf-8", newline="\n")

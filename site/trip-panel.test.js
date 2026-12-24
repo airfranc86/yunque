@@ -21,7 +21,7 @@ function stormAt(km, speed) {
   const cell = { id: `c${km}`, lat, lon, area: [[lat, lon]], speed_kmh: speed, bearing_deg: 90, level: 'strong', flashes: 90, track: [[IMAGE, lat, lon, -65, lat, lon, 90]] }
   return { cell, core: [0, 60, 120, 180, 240, 300, 360].map((b) => destination(lat, lon, b, 4)) }
 }
-const weather = (...storms) => ({ image_utc: IMAGE, cells: storms.flatMap(({ cell }) => cell ?? []), frames: [{ utc: IMAGE, cores: storms.map(({ core }) => core) }] })
+const weather = (...storms) => ({ image_utc: IMAGE, cells: storms.flatMap(({ cell }) => cell ?? []), cores: storms.map(({ cell }) => cell ?? { speed_kmh: null, bearing_deg: null }), frames: [{ utc: IMAGE, cores: storms.map(({ core }) => core) }] })
 /** Lightning that belongs to no storm of the image, as happens under a warmer cloud. */
 const lightningAt = (km) => ({ core: stormAt(km, 0).core })
 // Behind a car that drives, on the way to one that stands at km 50.

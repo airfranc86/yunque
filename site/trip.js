@@ -1,8 +1,8 @@
 /** A trip by road: where the car is at each time and what it could meet there. No DOM here. */
 
-import { ageOf, cellAt, clock, distance, isInside } from './geo.js'
+import { ageOf, clock, distance, isInside } from './geo.js'
 import { alarmOf, alertsAt, hazardsOf, isOneStorm, SURE, toCome } from './risk.js'
-import { middle, oddsOf, outlookOf, reaches, SOUTH } from './town.js'
+import { coresNow, middle, oddsOf, outlookOf, reaches, SOUTH } from './town.js'
 
 const MIN = 60 * 1000
 const DAY = 24 * 60 * MIN
@@ -85,24 +85,20 @@ function stretchesOf(points) {
 }
 
 /** The storms with lightning that the car could meet, as far as the latest image lets see. `off` are the km from a car that is followed to the road. */
-export function stormsOnWay({ image_utc: utc, cells, frames }, points, now, off = 0) {
+export function stormsOnWay(data, points, now, off = 0) {
+  const { image_utc: utc, frames } = data
   const image = Date.parse(utc)
   const until = image + HORIZON * MIN
-  const { cores } = frames.at(-1)
   const ahead = points.filter(({ at }) => at >= now - EVERY)
   const seen = ahead.filter(({ at }) => at <= until)
   const say = (kind, stretches = []) => ({ kind, stretches, until, utc, off, arrives: points.at(-1).at })
   if (off > LOST_KM) return say('lost')
   if (!ahead.length) return say('over')
   if (ageOf(utc, now).expired) return say('late')
-  if (!cores) return say('blind')
+  if (!frames.at(-1).cores) return say('blind')
   if (!seen.length) return say('later')
   if (seen.every(({ lat }) => lat < SOUTH)) return say('south')
-  const storms = cores.map((line) => {
-    const [x, y] = middle(line)
-    const cell = cellAt(cells, y, x)
-    return { line, cell, who: whoOf(cell, [x, y]) }
-  })
+  const storms = coresNow(data).map((core) => ({ ...core, who: whoOf(core.cell, middle(core.line)) }))
   const met = seen.flatMap((point) => {
     const storm = storms.find((one) => reaches(one, point, Math.max(0, (point.at - image) / MIN)))
     return storm ? [{ ...point, cell: storm.cell, storm: storm.who }] : []

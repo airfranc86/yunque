@@ -20,6 +20,7 @@ These are estimates, not alerts. Official alerts for Argentina come from the
 | `yunque/coast.py` | Tells the open sea from the land, with `yunque/land.png` |
 | `yunque/cells.py` | Finds the cells and counts the flashes of each one. The thresholds start here; its comment says where they are repeated |
 | `yunque/tracks.py` | Matches cells between images: speed, bearing, trend |
+| `yunque/cores.py` | Follows each active core between images, to tell where its lightning is going |
 | `yunque/render.py` | Draws each image as a WebP aligned with the map |
 | `yunque/metar.py` | Reads the reports and forecasts of the airports |
 | `yunque/alerts.py` | Reads the storm alerts of the SMN |
@@ -156,14 +157,29 @@ Over 17 images of the night of 2026-12-22, 62% of the flashes fell on cold cloud
 are mostly at the western edge, where the storms grow and their new towers are not that cold yet. A line ends where the
 cloud does (between −35 and −25 °C).
 
-Each image has its own lines, so they move when the last 2 hours are played. They are not followed from one image to the
-next, so they have no name and no arrow. Without lightning data there are no lines.
+Each image has its own lines, so they move when the last 2 hours are played. Without lightning data there are no lines.
+
+Each core of the latest image has a motion (`yunque/cores.py`), which the map does not draw: only the town search and the
+trip use it. It is halfway between that of the core, the median of its steps of the last hour once it is in three images,
+and that of its cell. With only one of the two, it is that one. Before, every core moved with the arrow of its cell, so all
+those of a large cloud went the same way, and the 42% without a cell or without an arrow did not move. Towns, as in the
+next section, on the five nights that were used to choose the rule and on five others of October and November of 2026,
+taken by their lightning before looking at the result:
+
+| Core moved with | Arrivals called, 5 nights | Came true | Arrivals called, other 5 | Came true |
+|---|---|---|---|---|
+| The arrow of its cell (before) | 22% | 73% | 20% | 72% |
+| Halfway between the two (now) | 33% | 73% | 26% | 73% |
+
+- Some 4 of every 10 cores are not found again 30 minutes later, because their lines join and part.
+- How strong a storm will be is not told: the best sign, the top near the core getting colder, was followed by more
+  lightning only one time in three.
 
 ## Does it come to my town?
 
 The search takes one of the 1,187 Argentine towns of `site/cities.json` and answers with the active cores of the latest
-image (`site/town.js`). Each core moves with the arrow of its cell for 60 minutes. If it passes within 15 km of the town,
-plus 0.2 km per minute ahead, the storm is coming. The town is kept in the browser and is never sent.
+image (`site/town.js`). Each core goes on with its motion (see "Active cores") for 60 minutes. If it passes within 15 km of
+the town, plus 0.2 km per minute ahead, the storm is coming. The town is kept in the browser and is never sent.
 
 Measured on 214 images of five nights of December 2026 (1, 8, 13, 18 and 22), over 650 towns at least 25 km apart.
 "Lightning" is one flash or more within 15 km of the town from 10 to 60 minutes after the start of the image:
@@ -171,19 +187,19 @@ Measured on 214 images of five nights of December 2026 (1, 8, 13, 18 and 22), ov
 | Answer | Times | Followed by lightning |
 |---|---|---|
 | Here: a core within 15 km | 4,350 | 94% |
-| Coming, up to 20 minutes after the image | 1,088 | 91% |
-| Coming, from 21 to 40 | 1,035 | 77% |
-| Coming, from 41 to 60 | 1,057 | 52% |
-| Coming, all of them | 3,180 | 73% |
-| Near: a core within 60 km, not coming | 4,733 | 32% |
-| Under the cloud of a storm, with its cores elsewhere | 14,737 | 32% |
-| None | 112,100 | 2% |
+| Coming, up to 20 minutes after the image | 1,508 | 92% |
+| Coming, from 21 to 40 | 1,476 | 76% |
+| Coming, from 41 to 60 | 1,565 | 51% |
+| Coming, all of them | 4,549 | 73% |
+| Near: a core within 60 km, not coming | 4,212 | 28% |
+| Under the cloud of a storm, with its cores elsewhere | 14,102 | 30% |
+| None | 111,887 | 2% |
 
 - It depends on the night: "coming" went from 60 to 81%. The distances were chosen with the night of the 22nd; without it,
   67%.
 - The hours on the page go from 30 minutes before the time of the arrow to 20 after it: 88% of the storms that came did so
   in them.
-- Only 22% of the 7,236 arrivals had been called "coming": many storms are born or grow near the town. That is why the page
+- Only 33% of the 7,236 arrivals had been called "coming": many storms are born or grow near the town. That is why the page
   never says that there is no risk, and gives the hour until which it looks.
 - Moving the whole cloud instead of its cores was tried first: only 33 to 37% of its warnings came true.
 - South of 52° S the satellite sees almost no lightning, so the page gives no answer there.
@@ -195,21 +211,21 @@ the server of [FOSSGIS](https://fossgis.de/arbeitsgruppen/osm-server/nutzungsbed
 OpenStreetMap: one question each time that the person asks for a route, never by itself. It gets the two towns. The place
 of the device is not sent: the page only proposes the nearest town.
 
-The car is placed on the road every two minutes. A core is met if, with the arrow of its cell, it would be within 15 km of
+The car is placed on the road every two minutes. A core is met if, with its motion, it would be within 15 km of
 the car at that time, plus 0.2 km per minute since the image. It looks until 60 minutes after the image, which leaves some
 40 for the person. The alerts of the SMN count only where they are in force when the car goes through.
 
-Measured with 25,080 invented trips (209 images of the same five nights, 60 to 600 km in a straight line, 75 km/h, leaving
-17 minutes after the image). "Lightning" is one flash or more within 15 km of the car:
+Measured again with the motion of each core on 25,080 invented trips (209 images of the same five nights, 60 to 600 km
+in a straight line, 75 km/h, leaving 17 minutes after the image). "Lightning" is one flash or more within 15 km of the car:
 
 | Answer | Times | With lightning |
 |---|---|---|
-| A storm where the car already is | 1,013 | 96% |
-| A storm further on | 891 | 73% |
-| None | 23,176 | 8% |
+| A storm where the car already is | 1,077 | 97% |
+| A storm further on | 1,004 | 75% |
+| None | 22,999 | 8% |
 
-- Only 35% of the 1,801 meetings that had not begun when leaving had been announced. The page never says that the way is
-  free, and tells until when it looks.
+- Only 41% of the 1,905 meetings that had not begun when leaving had been announced, and 38% with the arrow of the cell. On
+  the other five nights, 35 and 33%. The page never says that the way is free, and tells until when it looks.
 - Letting the storm or the car be 10 or 20 minutes early or late announced a few more (39 and 42%), and was wrong more
   often (67 and 61% instead of 71, with the point still on the highest top). So the hours are the ones of the arrow.
 - The trips were straight lines, not roads, and all of them on nights with storms.
@@ -317,8 +333,8 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 - The height of 12 km is the same for every cloud: a storm of 17 km is still 5 km off, and a low cloud up to 10 km.
 - A storm whose cold core is cut by the edge of the area (longitude −76 to −52, latitude −56 to −20) gets no point and no
   arrow. Until 2026-12-23 it was enough that its cloud touched the edge, which in the north-east is common: on the five
-  nights above, the active cores with an arrow went from 41 to 58%. The tables of "Where the point is" and "The trip"
-  were measured before that.
+  nights above, the active cores with an arrow went from 41 to 58%. The tables of "Where the point is" and
+  "Following it" were measured before that.
 - GitHub starts schedules hours late or not at all. Each run starts the next one instead, after the wait timer of the
   environment `next-update` (7 minutes, free on public repositories). The schedule only revives a broken chain, and
   GitHub may stop it after 60 days without activity. To stop the updates, disable the workflow.

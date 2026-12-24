@@ -49,9 +49,9 @@ const kmWest = (km) => { const [lon, lat] = destination(home.lat, home.lon, 270,
 function storm(km, bearing, speed) {
   const { lat, lon } = kmWest(km)
   const cell = { id: `c${km}`, level: 'strong', lat, lon, bearing_deg: bearing, speed_kmh: speed, flashes: 90, area: [[lat, lon]], track: [[utc, lat, lon, -65, lat, lon, 90]] }
-  return { cell, core: circle(lat, lon, 5) }
+  return { cell, core: circle(lat, lon, 5), motion: { speed_kmh: speed, bearing_deg: bearing } }
 }
-const dataOf = (...storms) => ({ image_utc: utc, cells: storms.map((s) => s.cell), frames: [{ utc, cores: storms.map((s) => s.core) }] })
+const dataOf = (...storms) => ({ image_utc: utc, cells: storms.map((s) => s.cell), cores: storms.map((s) => s.motion), frames: [{ utc, cores: storms.map((s) => s.core) }] })
 const outlook = (data, at = now) => outlookOf(data, home, at)
 const say = (data, at = now) => wordsOf(outlook(data, at), 'Achiras', data.image_utc, at).join(' ')
 
@@ -88,12 +88,23 @@ test('a storm that goes elsewhere, is still or has no course yet is only near', 
     assert.deepEqual([kind, Math.round(km)], ['near', 45])
     assert.match(say(data), /a 45 km al oeste de Achiras/)
   }
-  assert.match(say(dataOf(storm(50, 0, 60))), /Su flecha no pasa por ahí/)
+  assert.match(say(dataOf(storm(50, 0, 60))), /Su rumbo no pasa por ahí/)
   assert.match(say(dataOf(storm(50, 90, 2))), /Casi no se mueve/)
   assert.match(say(dataOf(storm(50, null, null))), /Todavía no se sabe hacia dónde va/)
-  const doubtful = storm(50, 90, 138)
-  doubtful.cell.flashes = 0
-  assert.match(say(dataOf(doubtful)), /Su rumbo es poco confiable/)
+})
+
+test('a core goes its own way, not that of the arrow of its cell', () => {
+  const [coming, leaving] = [storm(60, 0, 60), storm(60, 90, 60)]
+  const own = (one, bearing) => dataOf({ ...one, motion: { speed_kmh: 60, bearing_deg: bearing } })
+  assert.deepEqual([outlook(own(coming, 90)).kind, outlook(own(coming, 90)).cell.id], ['coming', 'c60'])
+  assert.equal(outlook(own(leaving, 0)).kind, 'near')
+})
+
+test('data of before the motions of the cores is read with the arrow of their cell', () => {
+  const { cores, ...old } = dataOf(storm(60, 0, 60))
+  const { cores: _, ...lonely } = dataOf(storm(60, 90, 60))
+  assert.equal(outlook(old).kind, outlook({ ...old, cores }).kind)
+  assert.match(say({ ...lonely, cells: [] }), /Todavía no se sabe hacia dónde va/)
 })
 
 test('under the cloud of a storm whose lightning is elsewhere, it says so', () => {
