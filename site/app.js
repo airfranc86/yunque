@@ -456,6 +456,7 @@ const goToCell = (cell, also = []) => goTo([
 /** Leaves the playback and the earlier images: a cell and an airport open with the latest one. */
 function toLatest() {
   stop()
+  openRisk(null) // what opens next takes its place
   if (!isLatest()) show(data.frames.length - 1)
 }
 
@@ -652,6 +653,7 @@ function drawRisks() {
 
 /** What the SMN says about an area, over its triangle. */
 function openRisk(next, at) {
+  if (!risk && !next) return
   risk = next
   const last = sheet
   sheet = null // before it closes, or its closing would also forget the new one
@@ -838,7 +840,10 @@ function forgetHint() {
 
 function show(index) {
   shown = index
-  if (!isLatest()) airport = null
+  if (!isLatest()) {
+    airport = null
+    openRisk(null) // it talks about now
+  }
   drawFrame()
   drawCard()
 }
@@ -1172,7 +1177,7 @@ function listenToCells() {
     const panel = document.querySelector('nav > details[open], #town[open]')
     if (panel) panel.open = false
     if (panel && !hit) return // a tap that only puts the panel away keeps the card
-    if (risk && !hit?.risk) openRisk(null)
+    if (!hit?.risk) openRisk(null)
     if (hit?.risk) openRisk(hit.risk, hit.at)
     else if (hit?.airport) openAirport(hit.airport)
     else if (hit) openCell(hit.cell)
@@ -1259,6 +1264,10 @@ $('card-close').addEventListener('click', closeCard)
 document.addEventListener('keydown', ({ key }) => {
   if (key !== 'Escape') return
   const open = document.querySelector('footer details[open], #town[open]')
+  if (!open && risk) {
+    openRisk(null)
+    return map.getCanvas().focus()
+  }
   if (!open) return $('card').hidden || closeCard()
   open.open = false
   open.querySelector('summary').focus()
