@@ -890,7 +890,7 @@ async function loadAlerts() {
   noAlerts = !alerts || areOld()
   drawNotice()
   drawRisks()
-  drawCard()
+  if (data) drawCard() // the alerts may come before the image
   drawTown()
   trip.draw()
 }
