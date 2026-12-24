@@ -33,13 +33,15 @@ export function whenOf({ from_utc: from, to_utc: to }, now) {
   const today = Date.parse(DAY.format(now))
   const daysTo = (time) => (Date.parse(DAY.format(time)) - today) / 86400000
   const hour = (time) => clock(new Date(time).toISOString())
+  // At 23:50, "las 00:55 de mañana" reads as a day later: from noon on, the small hours that come are of this night.
+  const isTonight = (time) => daysTo(time) === 1 && hour(time) < '06:00' && hour(now) >= '12:00'
   const at = (time) => {
-    if (daysTo(time) === 1 && hour(time) === '00:00') return 'la medianoche' // "las 00:00 de mañana" reads as a day later
-    return `las ${hour(time)}${['', ' de mañana', ' de pasado mañana'][daysTo(time)] ?? ''}`
+    if (daysTo(time) === 1 && hour(time) === '00:00') return 'la medianoche'
+    return `las ${hour(time)}${isTonight(time) ? '' : ['', ' de mañana', ' de pasado mañana'][daysTo(time)] ?? ''}`
   }
   const [start, end] = [Date.parse(from), Math.ceil(Date.parse(to) / 60000) * 60000]
   if (start <= now) return `Vigente hasta ${at(end)}`
-  if (daysTo(start) === 1 && daysTo(end) === 1) return `Mañana, de ${hour(start)} a ${hour(end)}`
+  if (daysTo(start) === 1 && daysTo(end) === 1) return `${isTonight(start) && hour(end) <= '06:00' ? 'Esta noche' : 'Mañana'}, de ${hour(start)} a ${hour(end)}`
   return `Desde ${at(start)} hasta ${at(end)}`
 }
 

@@ -521,6 +521,12 @@ nav { display: flex; gap: 0.5rem; }
 }
 @media (max-height: 480px) {
   .sheet { max-height: 70dvh; }
+  /* There is no room for it and for the text of an alert that was touched. */
+  main:has(.risk-text) #notice { visibility: hidden; }
+}
+/* Upright, a long name goes in two lines on the button, rather than cut. */
+@media (max-width: 480px) {
+  #town-name { display: -webkit-box; white-space: normal; text-align: left; text-wrap: balance; line-height: 1.15; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }
 /* With larger letters a phone is as short as one on its side, but there is no side for the card. */
 @media (min-width: 26em) and (max-height: 480px) {

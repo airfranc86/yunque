@@ -653,8 +653,9 @@ function drawRisks() {
 /** What the SMN says about an area, over its triangle. */
 function openRisk(next, at) {
   risk = next
-  sheet?.remove()
-  sheet = null
+  const last = sheet
+  sheet = null // before it closes, or its closing would also forget the new one
+  last?.remove()
   drawRisks()
   if (!risk) return
   if (!$('card').hidden) closeCard()
@@ -664,9 +665,11 @@ function openRisk(next, at) {
   const opened = new Popup({ offset: 16, maxWidth: '19rem', locale: { 'Popup.Close': 'Cerrar' } }).setLngLat(at).setDOMContent(text).addTo(map)
   sheet = opened
   const { clientWidth, clientHeight } = map.getContainer()
-  const { hidden, offsetTop, offsetHeight } = $('notice')
-  const down = hidden ? 0 : Math.max(0, offsetTop + offsetHeight + opened.getElement().offsetHeight + 24 - clientHeight / 2) // under the notice
-  if (clientWidth < 640) map.panTo(at, { offset: [0, down] }) // beside the edge of a phone it does not fit
+  const { offsetTop, offsetHeight } = $('notice') // nothing while it is hidden
+  const isShort = innerHeight <= 480 // a phone on its side: there the notice gives its place, see style.css
+  const under = isShort ? 0 : offsetTop + offsetHeight
+  const down = Math.max(0, under + opened.getElement().offsetHeight + 24 - clientHeight / 2)
+  if (clientWidth < 640 || isShort) map.panTo(at, { offset: [0, down] }) // beside the edge of a phone it does not fit
   opened.on('close', () => sheet === opened && openRisk(null))
 }
 
