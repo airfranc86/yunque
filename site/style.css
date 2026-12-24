@@ -265,6 +265,8 @@ main { position: relative; flex: 1; min-height: 0; }
 #town .when label { flex: 1; display: grid; place-items: center; min-height: var(--button); border: 1px solid var(--line); border-radius: var(--control); background: var(--raised); font-size: 0.875rem; cursor: pointer; }
 #town .when label:has(:checked) { border-color: var(--move); box-shadow: inset 0 0 0 1px var(--move); font-weight: 700; }
 #town .when label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.speed { align-items: center; }
+.speed span { color: var(--muted); font-size: 0.875rem; white-space: nowrap; }
 
 /* The answer of a trip. */
 .head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 0.5rem 0.75rem; }

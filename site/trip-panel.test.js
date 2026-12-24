@@ -44,9 +44,9 @@ function fake(name, textContent = '') {
   return node
 }
 
-/** A panel with the answer about a trip of 400 km. `alerts` are the ones of the SMN. */
-async function asked(seen = data, list = towns, { alerts = null, note = null } = {}) {
-  const nodes = {}
+/** A panel with the answer about a trip of 400 km. `alerts` are the ones of the SMN, and `speed` the one chosen for the road, if any. */
+async function asked(seen = data, list = towns, { alerts = null, note = null, speed = '' } = {}) {
+  const nodes = { 'trip-ask': Object.assign(fake('form'), { elements: { speed: { value: speed } } }) }
   let watched = null
   const gone = []
   document.getElementById = (id) => (nodes[id] ??= fake('div'))
@@ -69,8 +69,8 @@ async function asked(seen = data, list = towns, { alerts = null, note = null } =
 }
 
 /** The same, with the car followed from km 50, and how to move it and the clock. */
-async function followedAt50(seen, list) {
-  const { panel, answer, send, told } = await asked(seen, list)
+async function followedAt50(seen, list, more) {
+  const { panel, answer, send, told } = await asked(seen, list, more)
   answer.find('Seguir con GPS').on.click()
   const at = (km) => {
     const [longitude, latitude] = place(km)
@@ -220,6 +220,26 @@ test('the hours of what is left follow the pace of the car, and not only its pla
   assert.ok(slow >= 210 && slow <= 230, `${slow}`)
 })
 
+test('the chosen speed tells the hours before leaving, and the car itself once it is followed', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { told: untouched } = await asked(weather()) // without choosing, the hours of OSRM
+  assert.match(untouched(), /<b>21:17<\/b><span>Destino/)
+  assert.ok(untouched().includes('400 km, unas 4 h sin paradas'))
+  for (const [speed, arrives, length] of [['80', '22:1[67]', 'unas 5 h'], ['110', '20:55', 'unas 3 h 40 min']]) {
+    const { told } = await asked(weather(), towns, { speed })
+    assert.match(told(), new RegExp(`<b>${arrives}</b><span>Destino`)) // 5 h and 3 h 38 min after 17:17
+    assert.ok(told().includes(`400 km a ${speed} km/h en ruta, ${length} sin paradas`))
+  }
+  mock.timers.setTime(NOW)
+  const car = await followedAt50(weather(), towns, { speed: '80' })
+  for (let km = 51; km <= 130; km++) car.after(0.5, km) // at 120 km/h
+  assert.ok(!car.told().includes('km/h en ruta'))
+  const [, h, m] = car.told().match(/Faltan \d+ km, unas (\d) h (?:(\d+) min )?sin paradas/)
+  const left = h * 60 + Number(m ?? 0) // 270 km: 135 minutes at 120 km/h, and 202 at 80
+  assert.ok(left >= 130 && left <= 150, `${left}`)
+})
+
 test('a trip that leaves Argentina does not say that there are no alerts', async (t) => {
   mock.timers.enable({ apis: ['Date'], now: NOW })
   t.after(() => mock.timers.reset())
@@ -252,6 +272,15 @@ test('the line of the trip says until when it can be seen, and nothing more when
   t.after(() => mock.timers.reset())
   assert.ok(inView((await asked(weather())).answer).includes('se ve hasta 18:00'))
   assert.ok(!(await asked(null)).told().includes('se ve hasta'))
+})
+
+test('where the estimate ends does not sound like a storm', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { answer } = await asked(weather())
+  answer.find('Más datos').on.click()
+  assert.match(inView(answer), /<b>18:00<\/b><span>Hasta acá llega la estimación<\/span><small>Después, solo las alertas del SMN\./)
+  assert.ok(!inView(answer).includes('se ven las tormentas'))
 })
 
 test('the worst alert is in view with its hours, and the others in "Más datos"', async (t) => {

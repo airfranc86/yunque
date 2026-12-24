@@ -17,7 +17,7 @@ const STILL_KM = 0.5 // a car that does not leave a circle of this size
 const STILL_MS = 3 * MIN // for this long is standing; neither of the two is measured
 const PACE_MS = 30 * MIN // how much of the road the pace of a car remembers, see "Following it" in the README
 const TRUST_MS = 5 * MIN // and how much the pace of the road weighs when it begins to be followed; this and the next three are not measured
-const OPEN_KMH = 60 // on slower roads, those of a city, the traffic says nothing about the road that follows
+const OPEN_KMH = 60 // slower roads are those of a city: they keep their time, and their traffic says nothing about the road that follows
 export const SILENT_MS = 5 * MIN // after this long without a place nobody knows if the car stopped
 const SHARP_KM = 0.1 // the error of a place that can measure a kilometre
 
@@ -29,10 +29,21 @@ export function departureOf(hour, now) {
   return [today - DAY, today, today + DAY].find((time) => time >= now - 6 * 60 * MIN)
 }
 
+/** The km of each piece of a line of [lon, lat]. */
+const piecesOf = (line) => line.slice(1).map(([lon, lat], i) => distance(line[i][1], line[i][0], lat, lon))
+
+/** A route of OSRM with this speed on the open road. */
+// ponytail: a road with many bends gets it too, until the GPS shows the pace of the car; use what OSRM says of each road if it ever matters more.
+export function atSpeed(route, kmh) {
+  const seconds = route.legs[0].annotation.duration
+  const chosen = piecesOf(route.geometry.coordinates).map((km, i) => (km * 3600 >= OPEN_KMH * seconds[i] ? (km * 3600) / kmh : seconds[i]))
+  return { ...route, kmh, duration: route.duration + totals(chosen).at(-1) - totals(seconds).at(-1), legs: [{ annotation: { duration: chosen } }] }
+}
+
 /** Where the car is every two minutes, from a route of OSRM: { lat, lon, km, at }, and `i`, the point of the road behind it. */
 export function pointsOf({ geometry: { coordinates: line }, duration, distance: metres, legs: [{ annotation }] }, departs) {
   const seconds = totals(annotation.duration)
-  const kms = totals(line.slice(1).map(([lon, lat], i) => distance(line[i][1], line[i][0], lat, lon)))
+  const kms = totals(piecesOf(line))
   const pace = (duration * 1000) / (seconds.at(-1) || 1) // the turns and the lights are only in the total
   const scale = metres / 1000 / (kms.at(-1) || 1)
   const points = []
@@ -234,11 +245,11 @@ export function tripAlarmsOf({ stretches, utc }, onWay, now, km) {
   }).sort((a, b) => b.rank - a.rank)
 }
 
-/** `404 km, unas 4 h 10 min sin paradas`. */
-export function lengthOf({ duration, distance: metres }) {
+/** `404 km a 90 km/h en ruta, unas 4 h 10 min sin paradas`. `kmh` is the chosen speed: what is left of a followed trip has none. */
+export function lengthOf({ duration, distance: metres, kmh }) {
   const minutes = Math.max(5, Math.round(duration / 300) * 5)
   const [h, m] = [Math.floor(minutes / 60), minutes % 60]
-  return `${Math.round(metres / 1000).toLocaleString('es-AR')} km, ${h ? 'unas' : 'unos'} ${[h && `${h} h`, (m || !h) && `${m} min`].filter(Boolean).join(' ')} sin paradas`
+  return `${Math.round(metres / 1000).toLocaleString('es-AR')} km${kmh ? ` a ${kmh} km/h en ruta` : ''}, ${h ? 'unas' : 'unos'} ${[h && `${h} h`, (m || !h) && `${m} min`].filter(Boolean).join(' ')} sin paradas`
 }
 
 // Measured with 25,080 invented trips over five nights, see "The trip" in the README.

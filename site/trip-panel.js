@@ -4,7 +4,7 @@ import { capital, distance, placeOf } from './geo.js'
 import { hazardsOf, noAlertsOf, titleOf } from './risk.js'
 import { RISK } from './mapstyle.js'
 import { findTowns, labelOf } from './town.js'
-import { alertsOnWay, atPace, canSee, departureOf, hasArrived, hourOf, lengthOf, lineOfTime, offOf, paceOf, placeOn, pointsOf, roadBetween, SILENT_MS, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, waitAlarmOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, atPace, atSpeed, canSee, departureOf, hasArrived, hourOf, lengthOf, lineOfTime, offOf, paceOf, placeOn, pointsOf, roadBetween, SILENT_MS, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, waitAlarmOf, wordsOfTrip } from './trip.js'
 import { follow, setAwake } from './watch.js'
 
 // Free, for small sites that are not a business, one question per second at most. It gets the two towns and nothing else.
@@ -44,11 +44,11 @@ async function askRoute(from, to) {
 export function tripPanel(page) {
   const { element, icon, row } = page
   const chosen = { from: null, to: null }
-  let trip = null // { from, to, route, points }
+  let trip = null // { from, to, route, points }, the route at the chosen speed, if any
   let onWay = [] // the alerts of the SMN on it
   let level = '' // the colour of the worst thing on it
   let storms = null
-  let car = null // the last place of the car that is followed: { lat, lon, error, at, off, elapsed, stay, pace }, `elapsed` at the pace of the road
+  let car = null // the last place of the car that is followed: { lat, lon, error, at, off, elapsed, stay, pace }, `elapsed` at the pace of the route
   let stop = null // ends the following
   let signal = '' // what to say while there is no place yet
   let unfolded = false // "Más datos"
@@ -113,9 +113,11 @@ export function tripPanel(page) {
     $('trip-go').disabled = true
     $('trip-help').textContent = 'Calculando el recorrido…'
     try {
-      const route = await askRoute(from, to)
-      if (!route) $('trip-help').textContent = 'No se encontró un camino en auto entre esas dos localidades.'
+      const found = await askRoute(from, to)
+      if (!found) $('trip-help').textContent = 'No se encontró un camino en auto entre esas dos localidades.'
       else {
+        const kmh = Number($('trip-ask').elements.speed.value)
+        const route = kmh ? atSpeed(found, kmh) : found
         trip = { from, to, route, points: pointsOf(route, departureOf(hour, Date.now())) }
         draw()
         page.go(route.geometry.coordinates)
@@ -285,7 +287,7 @@ export function tripPanel(page) {
         item.append(buttonOf('Ver', () => page.go(roadBetween(route, stretch.from, stretch.to)), { ariaLabel: `Ver en el mapa la tormenta de ${hoursOf(stretch)}` }))
         return { at: stretch.from.at, item }
       }),
-      canSee(storms) && points.at(-1).at > storms.until && { at: storms.until, item: event('limit', hourOf(storms.until), 'Hasta acá se ven las tormentas', 'Después, solo las alertas del SMN.') },
+      canSee(storms) && points.at(-1).at > storms.until && { at: storms.until, item: event('limit', hourOf(storms.until), 'Hasta acá llega la estimación', 'Después, solo las alertas del SMN.') },
       ...onWay.map((one) => {
         const named = hazardsOf(one.alert.text)
         const item = event('alert', hoursOf(one), titleOf(one.alert).replace(' por tormentas', ''), [capital(stretchOf(one, one.from.at)[1]), near(one.from)].filter(Boolean).join(', ') + (named ? `. ${capital(named)}.` : '.'), 'warning')

@@ -213,6 +213,10 @@ the server of [FOSSGIS](https://fossgis.de/arbeitsgruppen/osm-server/nutzungsbed
 OpenStreetMap: one question each time that the person asks for a route, never by itself. It gets the two towns. The place
 of the device is not sent: the page only proposes the nearest town.
 
+The person may choose the speed on the road, 80, 90 or 110 km/h (`atSpeed`). The pieces that OSRM drives at 60 km/h or more take
+it, and the rest, mostly streets, keep the time of OSRM. None is chosen beforehand: OSRM drives the open part of the three roads
+below at some 86 km/h, but the motorway from Córdoba to Rosario at 104, and 90 there would arrive 35 minutes later than OSRM.
+
 The car is placed on the road every two minutes. A core is met if, with its motion, it would be within 15 km of
 the car at that time, plus 0.2 km per minute since the image. It looks until 60 minutes after the image, which leaves some
 40 for the person. The alerts of the SMN count only where they are in force when the car goes through.
@@ -246,21 +250,24 @@ stretch and until 40 minutes after the image, orange later. A very short term no
 A place with an error of more than 5 km is not used, and the trip only ends with one that is known well.
 The page has to be open on the screen, which it keeps on.
 
-The hours of what is left follow the pace of the car (`paceOf`): what it took for the last half hour of road against what
-OSRM says, which is some 80 km/h on most roads. Only open road counts, 60 km/h or more for OSRM: a stop, a city, 5 minutes
-without a place or an error of more than 100 m change nothing. Before the trip is followed the hours are those of OSRM.
+The hours of what is left follow the pace of the car (`paceOf`): what it took for the last half hour of road against the time
+of OSRM, or the one of the chosen speed. Only open road counts: a stop, a city, 5 minutes without a place or an error of more than 100 m change
+nothing. A stop of less than half a minute counts as slow driving: 1 km of error 40 minutes later, 5 if the car has just begun
+to be followed. Before that the hours are those of OSRM or of the chosen speed.
 
 Tried with invented drivers on three real roads (Córdoba to La Rioja, Córdoba to Paraná, Bahía Blanca to Neuquén; 1,388 km).
 Mean error, in km, of where the car will be 40 minutes later:
 
-| Driver | Pace of OSRM | Pace of the car |
-|---|---|---|
-| 110 km/h on the open road, the cities as OSRM | 13.9 | 4.1 |
-| A truck at 70 km/h, the cities 1.5 times as slow | 10.4 | 2.4 |
-| 100 km/h, the cities twice as slow | 5.2 | 5.2 |
-| As OSRM | 0.4 | 0.9 |
+| Driver | Chosen speed | Without the pace of the car | With it |
+|---|---|---|---|
+| 110 km/h on the open road, the cities as OSRM | none | 13.9 | 4.1 |
+| The same | 110 | 0.5 | 1.7 |
+| A truck at 70 km/h, the cities 1.5 times as slow | none | 10.4 | 2.4 |
+| The same | 80 | 7.1 | 1.4 |
+| 100 km/h, the cities twice as slow | none | 5.2 | 5.2 |
+| As OSRM | none | 0.4 | 0.9 |
 
-Nobody has measured it with a real car, nor how it changes the alarms: the trips below go exactly at the pace of the road.
+Nobody has measured it with a real car, nor how it changes the alarms: the trips below go exactly at the pace of OSRM.
 
 The answer of the road counts that the car drives away from what comes from behind. So a car that has not left a circle
 of 500 m for 3 minutes (wider if its place is imprecise), or that sends no more places, is also told what "Mi ciudad"

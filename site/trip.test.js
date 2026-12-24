@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { destination } from './geo.js'
-import { alertsOnWay, atPace, departureOf, hasArrived, lengthOf, lineOfTime, offOf, paceOf, placeOn, pointsOf, roadBetween, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, atPace, atSpeed, departureOf, hasArrived, lengthOf, lineOfTime, offOf, paceOf, placeOn, pointsOf, roadBetween, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
 
 const IMAGE = '2026-12-23T20:00:00Z'
 const NOW = Date.parse('2026-12-23T20:15:00Z') // 17:15 in Argentina
@@ -127,6 +127,24 @@ test('the part of the road between two places follows every bend', () => {
   const part = roadBetween(bends, all[1], all.at(-2))
   assert.equal(part.length, 41) // the 39 bends of the middle and the two ends
   assert.deepEqual(part[1], bends.geometry.coordinates[1])
+})
+
+test('the chosen speed is for the open road, and a city takes what it takes', () => {
+  // 10 km of streets at 30 km/h, 390 of road at 100, and a minute of lights and turns, which is only in the total.
+  const seconds = [1200, ...Array(39).fill(360)]
+  const mixed = { ...route, duration: 1200 + 39 * 360 + 60, legs: [{ annotation: { duration: seconds } }] }
+  for (const kmh of [80, 90, 110]) {
+    const chosen = atSpeed(mixed, kmh)
+    near(chosen.duration, 1200 + (390 / kmh) * 3600 + 60, 5)
+    near(pointsOf(chosen, NOW).find(({ at }) => at === NOW + 20 * MIN).km, 10, 0.2)
+  }
+  assert.equal(mixed.legs[0].annotation.duration, seconds)
+  assert.equal(mixed.duration, 1200 + 39 * 360 + 60)
+})
+
+test('the length tells the chosen speed, if there is one', () => {
+  assert.equal(lengthOf(atSpeed(route, 80)), '400 km a 80 km/h en ruta, unas 5 h sin paradas')
+  assert.equal(lengthOf(route), '400 km, unas 4 h sin paradas')
 })
 
 test('a danger tells its hours and its kilometres, and the trip its length', () => {
