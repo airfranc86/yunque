@@ -128,6 +128,10 @@ test('the card of a storm says which alert its cloud touches, and that none does
   assert.deepEqual(told(found(alert({ ...now, areas: [square(-64.2, -31.2, 0.1)] })), storm(-31.5, -64.5)), active) // a small area under the cloud, between its points
   assert.deepEqual(told(found(alert(now)), storm(-31.9, -64, [[-32.4, -64]])), active) // a small cloud has one point, which is not its middle
   assert.deepEqual(told(found(alert({ ...now, areas: [square(-64.05, -31.85, 0.1)] })), storm(-32, -64, [[-32, -64]])), active) // 17 km from its only point, still under the cloud
+  // The long side of a big area over the cloud: none of its corners is there, and it holds no point of the cloud.
+  const beside = (lon) => alert({ ...now, areas: [square(lon, -41, 20)] })
+  assert.deepEqual(told(found(beside(-63.8)), storm(-31, -64, [[-31, -64]])), active) // 19 km away, under the cloud
+  assert.equal(told(found(beside(-63.6)), storm(-31, -64, [[-31, -64]])).risk, undefined) // 38 km away
   const bay = steps.flatMap((y) => steps.filter((x) => Math.abs(y) > 0.5 || x < 0).map((x) => [-31 + y, -64 + x])) // a cloud with a hollow in the east
   assert.equal(told(found(alert({ ...now, areas: [square(-63.2, -31.05, 0.1)] })), storm(-31, -64.5, bay)).risk, undefined) // in the hollow, not under the cloud
   assert.equal(told(found(alert(now)), { ...storm(-27, -65.5), area: undefined }).risk, undefined) // data of an earlier version

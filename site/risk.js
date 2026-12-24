@@ -1,6 +1,6 @@
 /** What the SMN warns about, and when a storm deserves an alarm where the person is. No DOM here. */
 
-import { cellAt, clock, distance, isInside } from './geo.js'
+import { clock, distance, isInside, passesOver } from './geo.js'
 import { wordsOf } from './town.js'
 
 const AHEAD_MS = 24 * 3600 * 1000
@@ -50,7 +50,7 @@ export function alertFactOf(found, cell, now, { unread = null, abroad = false } 
   const [north, east] = [0, 1].map((i) => Math.max(...cloud.map((place) => place[i])) + ROOM)
   // Most areas are far away, and looking at each one point by point would hold a phone.
   const isFar = (ring) => [([, lat]) => lat < south, ([, lat]) => lat > north, ([lon]) => lon < west, ([lon]) => lon > east].some((out) => ring.every(out))
-  const touches = (ring) => !isFar(ring) && (cloud.some(([lat, lon]) => isInside(ring, lat, lon)) || ring.some(([lon, lat]) => cellAt([cell], lat, lon)))
+  const touches = (ring) => !isFar(ring) && (cloud.some(([lat, lon]) => isInside(ring, lat, lon)) || (cell.area ?? []).some(([lat, lon]) => passesOver(ring, lat, lon)))
   const alert = toCome(found, now).find(({ areas }) => areas.some(touches))
   if (!alert) {
     const none = abroad ? 'El SMN solo emite alertas para Argentina.' : 'Sin alertas del SMN por tormentas en esta zona en las próximas 24 horas.'

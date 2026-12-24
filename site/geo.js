@@ -235,6 +235,17 @@ export function cellAt(cells, lat, lon, utc = null) {
   return best.cell
 }
 
+/** If a closed line of [lon, lat] passes over what a point of an area covers: by a side of it, even with no corner there. */
+export function passesOver(line, lat, lon) {
+  const flat = Math.cos(lat * RAD)
+  return line.some(([x, y], i) => {
+    const [px, py] = line.at(i - 1)
+    const [dx, dy] = [(px - x) * flat, py - y]
+    const part = Math.min(1, Math.max(0, ((lon - x) * flat * dx + (lat - y) * dy) / (dx * dx + dy * dy || 1)))
+    return distance(lat, lon, y + (py - y) * part, x + (px - x) * part) < TOUCH_KM
+  })
+}
+
 /**
  * The active cores of the latest image in the cloud of a cell that are not the one of its point: they have no arrow of
  * their own, and may go another way. Null if there is none.
