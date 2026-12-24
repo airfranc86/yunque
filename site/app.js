@@ -450,6 +450,7 @@ function openOnStorms() {
 }
 
 function showCountry() {
+  moved = true // the storms that load later do not take the map away
   selected = airport = lost = null
   drawCard()
   paintChosen()
@@ -1050,7 +1051,7 @@ function paintMap() {
   paintChosen()
 }
 
-/** Goes from the storms to the clouds and back, with the same place and the same hour in view. */
+/** Goes from the storms to the clouds of the whole country and back, at the same hour. The way back does not move the map. */
 function showClouds(on) {
   if (!ready || on === cloudy) return
   stop()
@@ -1065,6 +1066,7 @@ function showClouds(on) {
   if (data) drawFrame()
   drawCard()
   drawNotice()
+  if (on) showCountry()
 }
 
 /** What the page remembers from the last visit; private windows may refuse to keep it. */
