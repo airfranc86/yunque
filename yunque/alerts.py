@@ -30,6 +30,7 @@ LEVELS = {"Moderate": "yellow", "Severe": "orange", "Extreme": "red"}
 MOST_NEW = 150
 MOST_FAILED = 5  # after these the site is down or has had enough: the rest waits for the next run
 MAX_BYTES = 2_000_000
+READING = 2  # how documents are read: what was kept from another way is read again, once
 UNREADABLE = (ET.ParseError, ValueError, LookupError, OverflowError, TypeError, AttributeError)
 
 
@@ -105,7 +106,7 @@ def read(previous: dict | None, now: datetime, fetch: Callable[..., bytes] = goe
     """The alerts in force or to come. Only what the indexes list, and only what is new is downloaded."""
     links, pending = _links(fetch(INDEX, tries=2, timeout=30)), 0
     known: dict[str, dict | None] = {}
-    if previous:
+    if previous and previous.get("reading") == READING:
         known = dict.fromkeys(previous["silent"])
         for alert in previous["alerts"]:
             known |= dict.fromkeys(alert["sources"], {k: v for k, v in alert.items() if k != "sources"})
@@ -116,7 +117,8 @@ def read(previous: dict | None, now: datetime, fetch: Callable[..., bytes] = goe
         links += [link for link in known if SHORT in link]
         pending += 1
     links = list(dict.fromkeys(links))
-    new = [link for link in links if link not in known]
+    # The very short term notices first: they are the most urgent if not all fit in one run.
+    new = sorted((link for link in links if link not in known), key=lambda link: SHORT not in link)
     pending += max(0, len(new) - MOST_NEW)
     failed: list[str] = []
 
@@ -149,6 +151,7 @@ def read(previous: dict | None, now: datetime, fetch: Callable[..., bytes] = goe
         elif link in known:
             silent.append(link)
     return {
+        "reading": READING,
         "checked_utc": iso(now),
         "pending": pending + len(failed),
         "alerts": list(told.values()),

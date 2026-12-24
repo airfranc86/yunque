@@ -108,6 +108,25 @@ def test_a_document_is_downloaded_only_once_even_if_it_says_nothing():
     assert again["alerts"] == first["alerts"]
 
 
+def test_what_was_kept_from_another_way_of_reading_is_read_again():
+    site = smn(a=cap(), over=cap(expires="2026-12-23T14:59:59-03:00"))
+    kept = alerts.read(None, NOW, site)
+    del kept["reading"]  # as the file of before says
+    site.asked.clear()
+    again = alerts.read(kept, NOW, site)
+    assert sorted(site.asked[2:]) == [storm("a")[1], storm("over")[1]]
+    assert again["reading"] == alerts.READING
+
+
+def test_the_very_short_term_notices_are_read_first(monkeypatch):
+    monkeypatch.setattr(alerts, "MOST_NEW", 1)
+    link = f"{DOCS}avisocortoplazo/x.xml"
+    site = smn(rss(("Aviso", link)), a=cap())
+    site.pages[link] = cap(severity="Severe", expires="2026-12-23T18:00:00-03:00")
+    (alert,) = alerts.read(None, NOW, site)["alerts"]
+    assert alert["short"]
+
+
 def test_an_alert_that_leaves_the_index_is_forgotten():
     first = alerts.read(None, NOW, smn(a=cap(), b=cap(severity="Severe")))
     assert [a["level"] for a in alerts.read(first, NOW, smn(b=cap(severity="Severe")))["alerts"]] == [
