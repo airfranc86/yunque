@@ -701,8 +701,9 @@ function risksOfTown() {
 }
 
 const trip = tripPanel({
-  element, icon, row, riskBox, alertsNote,
-  towns: () => towns, data: () => data, alerts: () => alerts,
+  element, icon, row, riskBox,
+  towns: () => towns, data: () => data, noData: () => noData, alerts: () => alerts,
+  alertsNote: () => (alerts || noAlerts ? alertsNote() : ''),
   credits(odds) {
     const text = element('p', ['Es una estimación, no una alerta.', odds, 'Conviene que la mire quien acompaña, no quien maneja. Recorrido de OSRM, en el servidor de FOSSGIS, con datos de OpenStreetMap: '].filter(Boolean).join(' '))
     text.className = 'credits'
@@ -935,6 +936,7 @@ async function refresh() {
       noData = true
       drawNotice()
       drawTown()
+      trip.draw()
     }
   }
 }

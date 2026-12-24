@@ -52,7 +52,7 @@ async function followedAt50(seen = data) {
   const panel = tripPanel({
     element: fake, icon: () => fake('svg'), row: ({ title, open }) => Object.assign(fake('li', title), { open }),
     riskBox: () => fake('div'), credits: (text) => text && fake('p', text), loudButton: () => fake('button'),
-    towns: () => towns, data: () => seen, alerts: () => null, alertsNote: () => null,
+    towns: () => towns, data: () => seen, noData: () => true, alerts: () => null, alertsNote: () => null,
     draw: () => {}, mark: () => {}, go: () => {}, lead: () => {}, changed: () => {},
   })
   panel.propose(towns[0])
@@ -171,6 +171,16 @@ test('two storms close to each other call once', async (t) => {
   t.after(() => mock.timers.reset())
   const car = await followedAt50(weather(stormAt(70, 0), stormAt(90, 0)))
   assert.equal(car.alarms().length, 1)
+})
+
+test('without data the panel says that nobody knows, and the car can still be followed', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const car = await followedAt50(null)
+  for (const km of [50, 50, 50]) car.after(1, km)
+  assert.ok(car.told().includes('<h2>Sin datos: no se sabe si hay tormentas en el camino</h2>'))
+  assert.ok(car.told().includes('Cambiar') && car.told().includes('Dejar de seguir'))
+  assert.deepEqual(car.titles(), [])
 })
 
 test('a car that keeps driving is not warned of what it leaves behind', async (t) => {

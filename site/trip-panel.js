@@ -17,6 +17,7 @@ const COARSE_KM = 5 // a place with a larger error, from the network and not fro
 const SILENT_MS = 5 * MINUTE_MS
 const PRIVATE = 'El origen y el destino se envían a un servicio de OpenStreetMap que calcula el recorrido. Yunque no los recibe ni los guarda.'
 const WORST = Object.keys(RISK)
+const NO_DATA = { image_utc: new Date(0).toISOString(), cells: [], frames: [{}] } // counts as very old data
 
 const $ = (id) => document.getElementById(id)
 const collection = (features) => ({ type: 'FeatureCollection', features })
@@ -33,7 +34,8 @@ async function askRoute(from, to) {
 }
 
 /**
- * `page` has: element, icon, row, riskBox, credits, loudButton, towns(), data(), alerts(), alertsNote(), draw(features),
+ * `page` has: element, icon, row, riskBox, credits, loudButton, towns(), data(), noData(), which says that it could not be
+ * read and is not only on its way, alerts(), alertsNote(), empty while they load, draw(features),
  * mark(place), which puts the car on the map or takes it away, go(points), lead(points), which moves the map only while
  * the person does not, and changed(), which is called when the answer changes.
  */
@@ -177,7 +179,10 @@ export function tripPanel(page) {
   }
 
   function alertBoxes(now) {
-    if (!onWay.length) return [element('p', page.alertsNote() ?? 'Sin alertas del SMN por tormentas en el camino, a la hora de pasar.')]
+    if (!onWay.length) {
+      const note = page.alertsNote() ?? 'Sin alertas del SMN por tormentas en el camino, a la hora de pasar.'
+      return [note && element('p', note)]
+    }
     const worst = onWay.toSorted((a, b) => WORST.indexOf(b.alert.level) - WORST.indexOf(a.alert.level) || a.from.at - b.from.at)
     const boxes = worst.slice(0, MOST_ALERTS).map((one) => page.riskBox(one.alert, `${stretchOf(one, now, kmOf()).join(', ')}.`))
     const more = onWay.length - boxes.length
@@ -185,10 +190,10 @@ export function tripPanel(page) {
   }
 
   function draw() {
-    const data = page.data()
+    const data = page.data() ?? NO_DATA
     $('trip-answer').hidden = !trip
     $('trip-ask').hidden = Boolean(trip)
-    if (!trip || !data) {
+    if (!trip) {
       onWay = []
       storms = null
       level = ''
@@ -219,7 +224,9 @@ export function tripPanel(page) {
     where.append(change)
     // The storm that comes to a standing car heads the panel, unless it is less urgent than what the road says.
     const head = storms.kind === 'meet' && wait?.level === 'orange' ? null : wait
-    const [title, text] = head ? [head.title, head.text] : wordsOfTrip(storms, points, now)
+    const [title, text] = head ? [head.title, head.text]
+      : data === NO_DATA && storms.kind === 'late' ? [page.noData() ? 'Sin datos: no se sabe si hay tormentas en el camino' : 'Cargando la última imagen…']
+        : wordsOfTrip(storms, points, now)
     const list = element('ul')
     list.className = 'rows'
     list.append(...storms.stretches.map((stretch) => {
@@ -233,7 +240,7 @@ export function tripPanel(page) {
     const left = car && { duration: route.duration - car.elapsed / 1000, distance: (points.at(-1).km - kmOf()) * 1000 }
     const length = element('p', `${left ? 'Faltan ' : ''}${lengthOf(left ?? route)}. ${end < now ? 'Llegada' : 'Llegada cerca de'} las ${hourOf(end)}.`)
     const answer = [
-      where, element('h2', title), storms.stretches.length ? list : null, element('p', text), ...followed(now), see,
+      where, element('h2', title), storms.stretches.length ? list : null, text && element('p', text), ...followed(now), see,
       far && element('p', `Lo que sigue después de las ${hourOf(storms.until)} todavía no se puede ver: es la parte punteada.`),
       ...(lost ? [] : [length, ...alertBoxes(now)]), page.credits(head ? head.odds : tripOddsOf(storms, now)),
     ].filter(Boolean)
@@ -247,7 +254,7 @@ export function tripPanel(page) {
   const nameOf = () => (trip ? `${trip.from.properties.name} a ${trip.to.properties.name}` : null)
 
   /** The alarm of a followed car that stands, or null. At the kilometre where it was last seen: closed, it stays closed. */
-  const waiting = (now) => (car ? waitAlarmOf(page.data(), page.alerts(), car, kmOf(car.at), now) : null)
+  const waiting = (now) => (car ? waitAlarmOf(page.data() ?? NO_DATA, page.alerts(), car, kmOf(car.at), now) : null)
 
   for (const side of ['from', 'to']) {
     $(`trip-${side}`).addEventListener('input', () => {
