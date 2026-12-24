@@ -4,7 +4,7 @@ import { capital, distance, placeOf } from './geo.js'
 import { hazardsOf, noAlertsOf, titleOf } from './risk.js'
 import { RISK } from './mapstyle.js'
 import { findTowns, labelOf } from './town.js'
-import { alertsOnWay, canSee, departureOf, hasArrived, hourOf, lengthOf, lineOfTime, offOf, placeOn, pointsOf, roadBetween, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, waitAlarmOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, atPace, canSee, departureOf, hasArrived, hourOf, lengthOf, lineOfTime, offOf, paceOf, placeOn, pointsOf, roadBetween, SILENT_MS, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, waitAlarmOf, wordsOfTrip } from './trip.js'
 import { follow, setAwake } from './watch.js'
 
 // Free, for small sites that are not a business, one question per second at most. It gets the two towns and nothing else.
@@ -15,7 +15,6 @@ const MOST_FOUND = 4 // with the keyboard of a phone open, more do not fit
 const MOVED_KM = 1 // the answer is told again when the car moves this much, or after a minute
 const MINUTE_MS = 60 * 1000
 const COARSE_KM = 5 // a place with a larger error, from the network and not from the GPS, says little of the road
-const SILENT_MS = 5 * MINUTE_MS
 const NO_TOWNS = 'La lista de localidades todavía no cargó.'
 const REFUSED = 'El navegador no tiene permiso para usar la ubicación.'
 const PRIVATE = 'El origen y el destino se envían a un servicio de OpenStreetMap que calcula el recorrido. Yunque no los recibe ni los guarda.'
@@ -49,7 +48,7 @@ export function tripPanel(page) {
   let onWay = [] // the alerts of the SMN on it
   let level = '' // the colour of the worst thing on it
   let storms = null
-  let car = null // the last place of the car that is followed: { lat, lon, at, off, elapsed, stay }
+  let car = null // the last place of the car that is followed: { lat, lon, error, at, off, elapsed, stay, pace }, `elapsed` at the pace of the road
   let stop = null // ends the following
   let signal = '' // what to say while there is no place yet
   let unfolded = false // "Más datos"
@@ -136,7 +135,7 @@ export function tripPanel(page) {
     signal = 'Buscando la posición…'
     setAwake(true)
     stop = follow(onPlace, (refused) => {
-      if (car && !refused) return // a tunnel: the hours go on with the pace of the road
+      if (car && !refused) return // a tunnel: the hours go on with the last pace of the car
       if (refused) finish(REFUSED)
       else {
         signal = 'Todavía no hay señal de GPS. Yunque la sigue buscando.'
@@ -158,8 +157,10 @@ export function tripPanel(page) {
     if (car && at - car.at < MINUTE_MS && distance(lat, lon, car.lat, car.lon) < MOVED_KM) return
     const { route, to } = trip
     const { off, elapsed } = placeOn(route, { lat, lon })
-    car = { lat, lon, at, elapsed, off: Math.max(0, off - error), stay: stayOf(car?.stay, { lat, lon, error }, at) }
-    trip = { ...trip, points: pointsOf(route, at - elapsed) }
+    const next = { lat, lon, error, at, elapsed, off: Math.max(0, off - error), stay: stayOf(car?.stay, { lat, lon, error }, at) }
+    car = { ...next, pace: paceOf(car, next) }
+    const driven = atPace(route, car.pace)
+    trip = { ...trip, points: pointsOf(driven, at - (elapsed * driven.duration) / route.duration) }
     if (hasArrived(route, { elapsed, off }, error)) return finish(`El viaje llegó a ${to.properties.name}.`)
     draw()
     page.lead(ahead())
@@ -276,7 +277,7 @@ export function tripPanel(page) {
       item.append(sign ? icon(sign) : element('i'), words)
       return item
     }
-    const left = car && { duration: route.duration - car.elapsed / 1000, distance: (points.at(-1).km - kmOf()) * 1000 }
+    const left = car && { duration: (points.at(-1).at - car.at) / 1000, distance: (points.at(-1).km - kmOf()) * 1000 }
     const between = [
       ...storms.stretches.map((stretch) => {
         const [, kms] = stretchOf(stretch, stretch.from.at)

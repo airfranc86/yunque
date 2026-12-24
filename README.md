@@ -241,10 +241,26 @@ in a straight line, 75 km/h, leaving 17 minutes after the image). "Lightning" is
 
 With the GPS (`placeOn` in `site/trip.js`), the car is put on the closest place of the road and the trip is told again from
 there, each kilometre or each minute. Its place is not sent or stored; the servers of the map only see which part of it is
-looked at. If it gets lost the car goes on with the pace of the road. The alarm is the one of the location: red in the
+looked at. If it gets lost the car goes on with its last pace. The alarm is the one of the location: red in the
 stretch and until 40 minutes after the image, orange later. A very short term notice of the SMN on the way is red too.
 A place with an error of more than 5 km is not used, and the trip only ends with one that is known well.
 The page has to be open on the screen, which it keeps on.
+
+The hours of what is left follow the pace of the car (`paceOf`): what it took for the last half hour of road against what
+OSRM says, which is some 80 km/h on most roads. Only open road counts, 60 km/h or more for OSRM: a stop, a city, 5 minutes
+without a place or an error of more than 100 m change nothing. Before the trip is followed the hours are those of OSRM.
+
+Tried with invented drivers on three real roads (Córdoba to La Rioja, Córdoba to Paraná, Bahía Blanca to Neuquén; 1,388 km).
+Mean error, in km, of where the car will be 40 minutes later:
+
+| Driver | Pace of OSRM | Pace of the car |
+|---|---|---|
+| 110 km/h on the open road, the cities as OSRM | 13.9 | 4.1 |
+| A truck at 70 km/h, the cities 1.5 times as slow | 10.4 | 2.4 |
+| 100 km/h, the cities twice as slow | 5.2 | 5.2 |
+| As OSRM | 0.4 | 0.9 |
+
+Nobody has measured it with a real car, nor how it changes the alarms: the trips below go exactly at the pace of the road.
 
 The answer of the road counts that the car drives away from what comes from behind. So a car that has not left a circle
 of 500 m for 3 minutes (wider if its place is imprecise), or that sends no more places, is also told what "Mi ciudad"

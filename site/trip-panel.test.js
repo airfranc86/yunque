@@ -202,6 +202,24 @@ test('a car that keeps driving is not warned of what it leaves behind', async (t
   assert.ok(car.told().includes('No se ven tormentas'))
 })
 
+test('the hours of what is left follow the pace of the car, and not only its place', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  /** The minutes that are left after 40 at this speed. */
+  const after40 = async (kmh) => {
+    mock.timers.setTime(NOW)
+    const car = await followedAt50()
+    for (let km = 51; km <= 50 + (kmh * 2) / 3; km++) car.after(60 / kmh, km)
+    const [, h, m] = car.told().match(/Faltan \d+ km, unas (\d) h (?:(\d+) min )?sin paradas/)
+    return h * 60 + Number(m ?? 0)
+  }
+  assert.equal(await after40(100), 170)
+  // At the pace of the road they would be 160 and 180.
+  const [fast, slow] = [await after40(125), await after40(80)]
+  assert.ok(fast >= 125 && fast <= 140, `${fast}`)
+  assert.ok(slow >= 210 && slow <= 230, `${slow}`)
+})
+
 test('a trip that leaves Argentina does not say that there are no alerts', async (t) => {
   mock.timers.enable({ apis: ['Date'], now: NOW })
   t.after(() => mock.timers.reset())

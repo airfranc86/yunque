@@ -15,6 +15,11 @@ const OFF_KM = 2 // from here on the car is not on the road
 const LOST_KM = 20 // and from here on what happens on the road says nothing about it
 const STILL_KM = 0.5 // a car that does not leave a circle of this size
 const STILL_MS = 3 * MIN // for this long is standing; neither of the two is measured
+const PACE_MS = 30 * MIN // how much of the road the pace of a car remembers, see "Following it" in the README
+const TRUST_MS = 5 * MIN // and how much the pace of the road weighs when it begins to be followed; this and the next three are not measured
+const OPEN_KMH = 60 // on slower roads, those of a city, the traffic says nothing about the road that follows
+export const SILENT_MS = 5 * MIN // after this long without a place nobody knows if the car stopped
+const SHARP_KM = 0.1 // the error of a place that can measure a kilometre
 
 /** The next or the last time that the clock of Argentina shows this hour, whichever makes sense: up to 6 hours ago. */
 export function departureOf(hour, now) {
@@ -58,6 +63,24 @@ export function placeOn({ geometry: { coordinates: line }, duration, legs: [{ an
   const at = seconds[best.i] + (seconds[best.i + 1] - seconds[best.i]) * best.part
   return { off: best.off * DEGREE_KM, elapsed: (at / (seconds.at(-1) || 1)) * duration * 1000 }
 }
+
+/**
+ * How a followed car drives against the road: { own, road }, the ms that each takes for the same last kilometres. `before`
+ * and `now` are two places of it, with what placeOn says of them. A stop, a city, a silence or an unclear place change nothing.
+ */
+export function paceOf(before, now) {
+  const pace = before?.pace ?? { own: TRUST_MS, road: TRUST_MS }
+  if (!before || Math.max(before.error, now.error) > SHARP_KM || Math.max(before.off, now.off) > OFF_KM) return pace
+  const [own, road] = [now.at - before.at, now.elapsed - before.elapsed]
+  const isOpen = distance(before.lat, before.lon, now.lat, now.lon) >= (OPEN_KMH * road) / (60 * MIN)
+  if (!isOpen || own > SILENT_MS || own > road * 2 || own < road / 3) return pace
+  const kept = Math.min(1, (PACE_MS - road) / pace.road)
+  return { own: pace.own * kept + own, road: pace.road * kept + road }
+}
+
+/** The road as this car drives it. */
+// ponytail: the cities ahead get the pace of the open road too; tell them apart if the hours of arrival ever matter more.
+export const atPace = (route, { own, road }) => ({ ...route, duration: (route.duration * own) / road })
 
 /** What has been added up before each value of a list, and at the end. */
 function totals(values) {

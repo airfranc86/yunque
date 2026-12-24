@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { destination } from './geo.js'
-import { alertsOnWay, departureOf, hasArrived, lengthOf, lineOfTime, offOf, placeOn, pointsOf, roadBetween, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, atPace, departureOf, hasArrived, lengthOf, lineOfTime, offOf, paceOf, placeOn, pointsOf, roadBetween, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
 
 const IMAGE = '2026-12-23T20:00:00Z'
 const NOW = Date.parse('2026-12-23T20:15:00Z') // 17:15 in Argentina
@@ -224,4 +224,50 @@ test('a car stands until it leaves its circle, which an imprecise place widens',
   assert.equal(stayOf(stay, { ...place(50.4), error: 0.02 }, NOW + MIN), stay)
   assert.equal(stayOf(stay, { ...place(50.6), error: 0.02 }, NOW + MIN).since, NOW + MIN)
   assert.equal(stayOf(stay, { ...place(52), error: 3 }, NOW + MIN), stay)
+})
+
+/** A car on the road of 100 km/h, told each km from km 50: { car, pace }, how long it takes against the road. `more` changes each place. */
+function driven(kmh, kms, { more = () => ({}) } = {}) {
+  const car = Array.from({ length: kms + 1 }, (_, i) => i).reduce((before, i) => {
+    const where = place(50 + i)
+    const next = { ...where, at: NOW + (i / kmh) * 60 * MIN, error: 0.02, off: 0, elapsed: placeOn(route, where).elapsed, ...more(i) }
+    return { ...next, pace: paceOf(before, next) }
+  }, null)
+  return { car, pace: car.pace.own / car.pace.road }
+}
+const near = (value, expected, by = 0.03) => assert.ok(Math.abs(value - expected) < by, `${value} is not ${expected}`)
+
+test('what is left of the road is told at the pace that the car shows', () => {
+  near(driven(100, 60).pace, 1, 0.001)
+  near(driven(125, 60).pace, 0.8)
+  near(driven(80, 60).pace, 1.25)
+  // At 125 km/h, 40 minutes are 83 km and not 67.
+  const { car } = driven(125, 60)
+  const ahead = pointsOf(atPace(route, car.pace), car.at).find(({ at }) => at === car.at + 40 * MIN)
+  near(ahead.km, 83, 3)
+  assert.equal(route.duration, 4 * 3600)
+})
+
+test('the first kilometres change the pace little, and an old pace is left behind', () => {
+  assert.ok(driven(125, 1).pace > 0.97)
+  // At 160 km/h for 30 km and then at 80.
+  const calmer = driven(80, 90, { more: (i) => ({ at: NOW + (i < 30 ? i / 160 : 30 / 160 + (i - 30) / 80) * 60 * MIN }) })
+  assert.ok(calmer.pace > 1.05, `${calmer.pace}`)
+})
+
+test('what says nothing about the road ahead does not change the pace', () => {
+  const start = { ...place(50), at: NOW, error: 0.02, off: 0, elapsed: 30 * MIN, pace: { own: 8 * MIN, road: 10 * MIN } }
+  const next = { ...place(51), at: NOW + 0.7 * MIN, error: 0.02, off: 0, elapsed: 30.6 * MIN }
+  assert.notDeepEqual(paceOf(start, next), start.pace)
+  const same = (from, to) => assert.deepEqual(paceOf({ ...start, ...from }, { ...next, ...to }), start.pace)
+  same({}, { ...place(50), elapsed: 30 * MIN, at: NOW + MIN }) // it stands
+  same({}, { at: NOW + 3 * MIN }) // it stood for a while
+  same({}, { ...place(60), elapsed: 36 * MIN, at: NOW + 10 * MIN }) // nobody knows if it stopped
+  same({}, { elapsed: 32 * MIN, at: NOW + 3 * MIN }) // a street, with traffic
+  same({}, { elapsed: 29 * MIN }) // it goes back
+  same({}, { ...place(140), elapsed: 84 * MIN }) // no car does that
+  same({}, { error: 0.5 })
+  same({ error: 0.5 }, {})
+  same({}, { off: 3 })
+  assert.equal(paceOf(null, next).own, paceOf(null, next).road)
 })
