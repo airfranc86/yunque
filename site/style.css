@@ -475,7 +475,7 @@ nav { display: flex; gap: 0.5rem; }
   body:has(nav > details[open]) #card { visibility: hidden; }
 }
 /* Two lines beside the mark: the hour, and under the name that these are no alerts. */
-@media (max-width: 45em) and (min-height: 481px) {
+@media (max-width: 37em), (max-width: 45em) and (min-height: 481px) {
   header { --high: min(2.875rem, 14.5vw); grid-template: 'brand state' minmax(var(--high), auto) / auto auto; gap: 0 0.5rem; padding-bottom: 0.35rem; }
   h1 { min-width: 0; }
   .by, .trial span { display: none; }
@@ -491,7 +491,7 @@ nav { display: flex; gap: 0.5rem; }
   header:has(.stale) .trial { grid-area: trial; margin: 0.25rem 0 0 var(--edge); white-space: normal; }
 }
 /* The narrowest phones, as a folded one: the hour over its age, and the sources of the map take four lines. */
-@media (max-width: 19.95em) and (min-height: 481px) {
+@media (max-width: 19.95em) {
   header { grid-template: 'brand state' minmax(var(--high), auto) 'trial trial' auto / auto auto; }
   #status { flex-direction: column; align-items: end; }
   .trial { grid-area: trial; margin: 0.25rem 0 0 var(--edge); white-space: normal; }
@@ -508,8 +508,8 @@ nav { display: flex; gap: 0.5rem; }
   #card { font-size: var(--small); }
   #card-title { font-size: 1rem; }
 }
-/* A phone on its side: the map comes first. */
-@media (max-height: 480px) {
+/* A phone on its side: the map comes first. In a window that is also narrow, the header is the one of a phone. */
+@media (min-width: 37.01em) and (max-height: 480px) {
   header { --high: 2.75rem; grid-template: 'brand state' var(--high) / auto auto; column-gap: 1rem; }
   h1 { min-width: max-content; }
   .by { display: none; }
@@ -517,6 +517,8 @@ nav { display: flex; gap: 0.5rem; }
   #status { max-width: none; line-height: 1.25; text-align: left; }
   #status b { display: inline; margin-right: 0.2rem; font-size: 1.125rem; line-height: 1.25; }
   .trial { margin: 0; font-size: 0.75rem; line-height: 1.25; }
+}
+@media (max-height: 480px) {
   .sheet { max-height: 70dvh; }
   #hint { bottom: 3.5rem; max-width: calc(100% - 2 * (var(--button) + 26px)); } /* clear of the controls of the map */
   #notice { top: 10px; left: auto; right: calc(var(--button) + 26px); max-width: calc(54% - 7rem); } /* the card takes the other side */
