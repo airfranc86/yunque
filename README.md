@@ -219,7 +219,8 @@ below at some 86 km/h, but the motorway from Córdoba to Rosario at 104, and 90 
 
 The car is placed on the road every two minutes. A core is met if, with its motion, it would be within 15 km of
 the car at that time, plus 0.2 km per minute since the image. It looks until 60 minutes after the image, which leaves some
-40 for the person. The alerts of the SMN count only where they are in force when the car goes through.
+40 for the person. A stretch that reaches that limit is told without an end (`open`): the storm may well go on. The alerts of
+the SMN count only where they are in force when the car goes through, and are told with their own hours, not those of the car.
 
 The answer is also drawn as a line of time (`lineOfTime`), with the signs of the line on the map: solid as far as the page can
 see, dashed from there on, red where a storm is met, and a bar under it for each alert. On a phone it goes at the foot, so that
@@ -402,7 +403,7 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 Images: NOAA GOES-19, from the [NOAA Open Data Dissemination bucket](https://registry.opendata.aws/noaa-goes/).
 Tropopause and coast: [GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) (NOAA).
 Base map: OpenFreeMap, OpenMapTiles, OpenStreetMap. Relief: [Mapterhorn](https://mapterhorn.com/attribution).
-Alerts: [Servicio Meteorológico Nacional](https://www.smn.gob.ar/) (CC BY 4.0; only those of storms, summarised). Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0; filtered and rounded). Map library: MapLibre GL JS (BSD-3-Clause). Typeface: B612 (OFL-1.1). Icons: Phosphor (MIT). Licences in `site/vendor/`.
+Alerts: [Servicio Meteorológico Nacional](https://www.smn.gob.ar/) (CC BY 4.0; only those of storms, summarised). Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0; filtered and rounded). Map library: MapLibre GL JS (BSD-3-Clause). Typeface: B612 (OFL-1.1). Icons: Phosphor (MIT), and the car of Lucide (ISC). Licences in `site/vendor/`.
 
 ## Contact
 

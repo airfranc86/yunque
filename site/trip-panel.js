@@ -1,10 +1,10 @@
 /** "Mi ruta": the two towns and the hour of a trip, its answer, its line on the map and the car that is followed. The rest of the page comes in `page`. */
 
 import { capital, distance, placeOf } from './geo.js'
-import { hazardsOf, noAlertsOf, titleOf } from './risk.js'
+import { hazardsOf, noAlertsOf, titleOf, whenOf } from './risk.js'
 import { RISK } from './mapstyle.js'
 import { findTowns, labelOf } from './town.js'
-import { alertsOnWay, atPace, atSpeed, canSee, departureOf, hasArrived, hourOf, lengthOf, lineOfTime, offOf, paceOf, placeOn, pointsOf, roadBetween, SILENT_MS, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, waitAlarmOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, atPace, atSpeed, canFollow, canSee, departureOf, hasArrived, hourOf, lengthOf, lineOfTime, offOf, paceOf, placeOn, pointsOf, roadBetween, SILENT_MS, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, waitAlarmOf, wordsOfTrip } from './trip.js'
 import { follow, setAwake } from './watch.js'
 
 // Free, for small sites that are not a business, one question per second at most. It gets the two towns and nothing else.
@@ -54,13 +54,21 @@ export function tripPanel(page) {
   let unfolded = false // "Más datos"
   const way = Object.assign(element('div'), { className: 'way' }) // always the same one: moving its marks is not a new answer to read aloud
 
+  /** The line under the form. An error does not look like the small print, and marks its field if it is of one. */
+  function say(text, wrong = false, field = null) {
+    $('trip-help').textContent = text
+    $('trip-help').className = wrong ? 'wrong' : ''
+    for (const id of ['trip-from', 'trip-to', 'trip-time']) $(id).ariaInvalid = id === field ? 'true' : null
+    if (field) $(field).focus()
+  }
+
   function drawFound(side) {
     const text = $(`trip-${side}`).value.trim()
     const found = page.towns() && !chosen[side] ? findTowns(page.towns(), text) : []
     $(`trip-${side}-found`).replaceChildren(...found.slice(0, MOST_FOUND).map((town) => row({ sign: icon('pin'), title: labelOf(town, page.towns()), aside: '', lines: [], open: () => pick(side, town) })))
-    $('trip-help').textContent = !page.towns() ? NO_TOWNS
+    say(!page.towns() ? NO_TOWNS
       : found.length > MOST_FOUND ? 'Si no aparece, agregar la provincia.'
-        : text.length > 1 && !chosen[side] && !found.length ? 'No está en la lista. Probar con la localidad más cercana.' : PRIVATE
+        : text.length > 1 && !chosen[side] && !found.length ? 'No está en la lista. Probar con la localidad más cercana.' : PRIVATE)
   }
 
   function pick(side, town) {
@@ -80,41 +88,33 @@ export function tripPanel(page) {
 
   /** Leaves from the town closest to the device, whose place is not sent to anyone. */
   function leaveFromHere() {
-    const say = (text) => { $('trip-help').textContent = text }
-    if (!page.towns()) return say(NO_TOWNS)
+    if (!page.towns()) return say(NO_TOWNS, true)
     const before = $('trip-from').value
     say('Buscando la posición…')
     let end = null
     end = follow((place) => {
       end?.()
       if ($('trip-from').value !== before) return // the person wrote meanwhile
-      if (place.error > COARSE_KM) say('La posición es muy imprecisa. Buscar la localidad.')
+      if (place.error > COARSE_KM) say('La posición es muy imprecisa. Buscar la localidad.', true)
       else pick('from', page.nearest(place))
     }, (refused) => {
       end?.()
-      say(refused ? REFUSED : 'No se pudo saber la posición. Buscar la localidad.')
+      say(refused ? REFUSED : 'No se pudo saber la posición. Buscar la localidad.', true)
     })
   }
 
   async function calculate() {
     const missing = ['from', 'to'].find((side) => !chosen[side])
-    if (missing || chosen.from === chosen.to) {
-      $('trip-help').textContent = missing ? 'Elegir las dos localidades de la lista.' : 'El origen y el destino son el mismo.'
-      $(`trip-${missing ?? 'to'}`).focus()
-      return
-    }
+    if (missing) return say(`Elegir el ${missing === 'from' ? 'origen' : 'destino'} de la lista.`, true, `trip-${missing}`)
+    if (chosen.from === chosen.to) return say('El origen y el destino son el mismo.', true, 'trip-to')
     const hour = $('trip-later').checked ? $('trip-time').value : ''
-    if ($('trip-later').checked && !hour) {
-      $('trip-help').textContent = 'Elegir la hora de salida.'
-      $('trip-time').focus()
-      return
-    }
+    if ($('trip-later').checked && !hour) return say('Elegir la hora de salida.', true, 'trip-time')
     const { from, to } = chosen
     $('trip-go').disabled = true
-    $('trip-help').textContent = 'Calculando el recorrido…'
+    say('Calculando el recorrido…')
     try {
       const found = await askRoute(from, to)
-      if (!found) $('trip-help').textContent = 'No se encontró un camino en auto entre esas dos localidades.'
+      if (!found) say('No se encontró un camino en auto entre esas dos localidades.', true)
       else {
         const kmh = Number($('trip-ask').elements.speed.value)
         const route = kmh ? atSpeed(found, kmh) : found
@@ -125,7 +125,7 @@ export function tripPanel(page) {
       }
     } catch (error) {
       console.warn('Route unavailable', error)
-      $('trip-help').textContent = 'No se pudo calcular el recorrido. Probar de nuevo en unos minutos.'
+      say('No se pudo calcular el recorrido. Probar de nuevo en unos minutos.', true)
     } finally {
       $('trip-go').disabled = false
     }
@@ -226,7 +226,7 @@ export function tripPanel(page) {
     const line = Object.assign(element('p'), { className: 'worst' })
     if (worst) {
       line.dataset.risk = worst.alert.level
-      line.append(icon('warning'), element('span', `${titleOf(worst.alert).replace(' por tormentas', '')}, de ${hoursOf(worst)}${more > 0 ? `, y ${more === 1 ? 'otra' : `otras ${more}`} más` : ''}`))
+      line.append(icon('warning'), element('span', `${titleOf(worst.alert).replace(' por tormentas', '')} en el camino${more > 0 ? `, y ${more === 1 ? 'otra' : `otras ${more}`} más` : ''}`))
     }
     const unknown = [page.alertsNote(), isAbroad() && noAlertsOf(true)].filter(Boolean).join(' ')
     return [worst && line, unknown && element('p', unknown)]
@@ -244,7 +244,7 @@ export function tripPanel(page) {
     bar.append(mark('past', [0, here]), mark('seen', [here, seen]), mark('later', [seen, 1]), ...met.map((part) => mark('storm', part)))
     if (cut) {
       const limit = mark(seen > 0.5 ? 'limit back' : 'limit', [seen, seen])
-      limit.append(element('small', `se ve hasta ${hourOf(storms.until)}`))
+      limit.append(element('small', `desde ${hourOf(storms.until)} no se sabe`))
       bar.append(limit)
     }
     if (car) {
@@ -269,7 +269,7 @@ export function tripPanel(page) {
   }
 
   /** The trip hour by hour: each danger of the way in its place. */
-  function eventsOf() {
+  function eventsOf(now) {
     const { from, to, route, points } = trip
     const near = ({ lat, lon }) => placeOf(page.towns(), lat, lon)
     const event = (kind, hours, name, detail, sign) => {
@@ -284,13 +284,13 @@ export function tripPanel(page) {
       ...storms.stretches.map((stretch) => {
         const [, kms] = stretchOf(stretch, stretch.from.at)
         const item = event('storm', hoursOf(stretch), 'Tormenta con rayos', `${[capital(kms), near(stretch.from)].filter(Boolean).join(', ')}.`, 'warning')
-        item.append(buttonOf('Ver', () => page.go(roadBetween(route, stretch.from, stretch.to)), { ariaLabel: `Ver en el mapa la tormenta de ${hoursOf(stretch)}` }))
+        item.append(buttonOf('Ver', () => page.go(roadBetween(route, stretch.from, stretch.to)), { ariaLabel: `Ver en el mapa la tormenta de las ${hourOf(stretch.from.at)}` }))
         return { at: stretch.from.at, item }
       }),
       canSee(storms) && points.at(-1).at > storms.until && { at: storms.until, item: event('limit', hourOf(storms.until), 'Hasta acá llega la estimación', 'Después, solo las alertas del SMN.') },
       ...onWay.map((one) => {
         const named = hazardsOf(one.alert.text)
-        const item = event('alert', hoursOf(one), titleOf(one.alert).replace(' por tormentas', ''), [capital(stretchOf(one, one.from.at)[1]), near(one.from)].filter(Boolean).join(', ') + (named ? `. ${capital(named)}.` : '.'), 'warning')
+        const item = event('alert', hoursOf(one), titleOf(one.alert).replace(' por tormentas', ''), [capital(stretchOf(one, one.from.at)[1]), near(one.from)].filter(Boolean).join(', ') + `. ${named ? `${capital(named)}. ` : ''}${whenOf(one.alert, now)}.`, 'warning')
         item.dataset.risk = one.alert.level
         return { at: one.from.at, item }
       }),
@@ -327,7 +327,7 @@ export function tripPanel(page) {
       trip = null
       unfolded = false
       finish()
-      $('trip-help').textContent = PRIVATE
+      say(PRIVATE)
       draw()
       $('trip-from').focus()
     }, { ariaLabel: 'Cambiar el viaje' })
@@ -345,7 +345,7 @@ export function tripPanel(page) {
     const calm = !lost && !onWay.length && page.alertsNote() === null && !isAbroad()
     const full = Object.assign(element('div'), { className: 'full', hidden: !unfolded })
     full.append(...[
-      !lost && eventsOf(), calm && element('p', noAlertsOf(false, 'en el camino, a la hora de pasar')),
+      !lost && eventsOf(now), calm && element('p', noAlertsOf(false, 'en el camino, a la hora de pasar')),
       buttonOf('Ver la ruta en el mapa', () => page.go(car ? ahead() : route.geometry.coordinates, Boolean(car))),
       odds && Object.assign(element('p', odds), { className: 'credits' }),
     ].filter(Boolean))
@@ -356,8 +356,10 @@ export function tripPanel(page) {
     }, { ariaExpanded: String(unfolded) })
     unfold.append(icon('caret'))
     const acts = Object.assign(element('div'), { className: 'acts' })
-    // Where the answer is to wait, the button to leave does not call.
-    acts.append(buttonOf(stop ? 'Dejar de seguir' : 'Seguir con GPS', () => (stop ? finish() : start()), { className: stop || head || storms.kind === 'meet' ? '' : 'primary' }), unfold)
+    // The button to leave only calls where no storm is seen.
+    if (stop) acts.append(buttonOf('Dejar de seguir', () => finish()))
+    else if (canFollow(storms, points, now)) acts.append(buttonOf('Seguir con GPS', start, { className: storms.kind === 'clear' ? 'primary' : '' }))
+    acts.append(unfold)
 
     const answer = [
       top, (when || text) && element('p', [when, text].filter(Boolean).join(' ')), ...(lost ? [] : [drawWay(now), ...alertLines()]),
@@ -370,7 +372,7 @@ export function tripPanel(page) {
   /** The kilometre of the road where the car is, or null if it is not followed. */
   const kmOf = (time = Date.now()) => (car ? (trip.points.findLast(({ at }) => at <= time) ?? trip.points[0]).km : null)
 
-  const hoursOf = ({ from, to }) => `${hourOf(from.at)} a ${hourOf(to.at)}`
+  const hoursOf = ({ from, to, open }) => (open ? `Desde ${hourOf(from.at)}` : `${hourOf(from.at)} a ${hourOf(to.at)}`)
 
   const nameOf = () => (trip ? `${trip.from.properties.name} a ${trip.to.properties.name}` : null)
 
@@ -393,7 +395,9 @@ export function tripPanel(page) {
     calculate()
   })
   $('trip-here').addEventListener('click', leaveFromHere)
-  $('trip-help').textContent = PRIVATE
+  // With an hour, or if none is needed any more, the error about it is over.
+  $('trip-ask').addEventListener('change', () => $('trip-time').ariaInvalid && say(PRIVATE))
+  say(PRIVATE)
 
   /** The alarms of the way, each with what shows its place on the map. */
   function alarms(now) {

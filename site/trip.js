@@ -138,7 +138,9 @@ export function stormsOnWay(data, points, now, off = 0) {
     return storm ? [{ ...point, cell: storm.cell, storm: storm.who }] : []
   })
   if (!met.length) return say('clear')
-  return say('meet', stretchesOf(met).map((stretch) => ({ ...stretch, cell: stretch.from.cell })))
+  // Still close to it in the last place that can be seen, and the trip goes on: nobody knows until when.
+  const last = seen.at(-1)
+  return say('meet', stretchesOf(met).map((stretch) => ({ ...stretch, cell: stretch.from.cell, open: stretch.to.at === last.at && last !== points.at(-1) })))
 }
 
 /** If the storms of the way can be told, until the hour that the answer gives. */
@@ -155,6 +157,9 @@ export function lineOfTime(storms, onWay, points, now) {
   }
 }
 
+/** If a car can be followed on this trip: not for an hour that is still far, which following would replace, nor when it ended. */
+export const canFollow = ({ kind }, points, now) => kind !== 'over' && points[0].at <= now + LEAVING
+
 const sameAlert = (a, b) => a.short === b.short && a.level === b.level && hazardsOf(a.text) === hazardsOf(b.text)
 
 /** The alerts of the SMN in force where the car goes, when it goes, in order. Neighbouring areas that say the same are one. */
@@ -168,7 +173,8 @@ export function alertsOnWay(found, points, now) {
     const i = told.findLastIndex(({ alert, to }) => sameAlert(alert, one.alert) && one.from.at - to.at <= JOIN)
     if (i < 0) return [...told, one]
     const { alert, areas, from, to } = told[i]
-    return told.with(i, { alert, areas: [...areas, ...one.areas], from, to: to.at > one.to.at ? to : one.to })
+    const [first, last] = [[alert.from_utc, one.alert.from_utc].toSorted()[0], [alert.to_utc, one.alert.to_utc].toSorted()[1]]
+    return told.with(i, { alert: { ...alert, from_utc: first, to_utc: last }, areas: [...areas, ...one.areas], from, to: to.at > one.to.at ? to : one.to })
   }, [])
 }
 
@@ -183,7 +189,7 @@ export function wordsOfTrip({ kind, until, utc, off, arrives }, points, now) {
     late: () => ['No se puede decir con datos atrasados', `La última imagen es de las ${clock(utc)}.`],
     blind: () => ['No se puede decir sin datos de rayos', 'La última imagen llegó sin ellos. Suele durar unos minutos.'],
     south: () => ['No se puede decir tan al sur', 'El satélite casi no ve rayos más allá de los 52° S.'],
-    later: () => ['Es temprano para ver las tormentas de ese viaje', `Por ahora se ve hasta las ${hourOf(until)}. Conviene volver a mirar poco antes de salir.`],
+    later: () => ['Todavía no se sabe si habrá tormentas en ese viaje', `Por ahora se ve hasta las ${hourOf(until)}. Conviene volver a mirar poco antes de salir.`],
     meet: () => ['Hay riesgo de cruzarse con una tormenta con rayos', departs >= now - LEAVING ? 'Conviene esperar y volver a mirar.' : 'Conviene buscar un lugar techado donde esperar.'],
     clear: () => [`No se ven tormentas con rayos en el camino hasta las ${hourOf(Math.min(until, arrives))}`, 'Igual puede nacer una cerca. Conviene volver a mirar durante el viaje.'],
   }[kind]()
@@ -193,11 +199,11 @@ export function wordsOfTrip({ kind, until, utc, off, arrives }, points, now) {
 const about = (value) => Math.max(5, Math.round(value / 5) * 5)
 
 /** Where and when a danger is: on the road or, with the kilometre of a car that is followed, from it. */
-export function stretchOf({ from, to }, now, km = null) {
-  const until = `hasta las ${hourOf(to.at)}`
+export function stretchOf({ from, to, open }, now, km = null) {
+  const until = open ? 'y no se sabe hasta cuándo' : `hasta las ${hourOf(to.at)}`
   const begun = from.at <= now + EVERY
-  const hours = begun ? `Desde ahora ${until}` : `Entre las ${hourOf(from.at)} y las ${hourOf(to.at)}`
-  if (km === null) return [hours, `km ${Math.round(from.km)} a ${Math.round(to.km)}`]
+  const hours = begun ? `Desde ahora ${until}` : open ? `Desde las ${hourOf(from.at)} ${until}` : `Entre las ${hourOf(from.at)} y las ${hourOf(to.at)}`
+  if (km === null) return [hours, open ? `desde el km ${Math.round(from.km)}` : `km ${Math.round(from.km)} a ${Math.round(to.km)}`]
   if (begun) return [hours, `${Math.round(to.km - km)} km más`]
   const minutes = (from.at - now) / MIN
   return [minutes > HORIZON ? hours : `En unos ${about(minutes)} min, ${until}`, `a unos ${about(from.km - km)} km`]
@@ -231,13 +237,13 @@ export function tripAlarmsOf({ stretches, utc }, onWay, now, km) {
   const notices = onWay.filter(({ alert, from }) => alert.short && from.at <= now + HORIZON * MIN)
   const rankOf = ({ from, alert }) => (from.at <= now + 2 * EVERY ? 3 : alert || from.at - Date.parse(utc) <= SURE * MIN ? 2 : 1)
   // Each storm calls from where it is first met, until the car would be out of the whole stretch.
-  const storms = stretches.flatMap(({ to, storms: met }) => met.map((from) => [{ from, to }, 'Tormenta con rayos', from.storm]))
+  const storms = stretches.flatMap(({ to, open, storms: met }) => met.map((from) => [{ from, to, open }, 'Tormenta con rayos', from.storm]))
   const calls = [...storms, ...notices.map((notice) => [notice, 'Aviso del SMN por tormenta'])]
   return calls.map(([stretch, what, storm]) => {
-    const { from, to } = stretch
+    const { from, to, open } = stretch
     const rank = rankOf(stretch)
     const named = hazardsOf(onWay.filter((one) => one.from.at <= to.at && one.to.at >= from.at).map(({ alert }) => alert.text).join(' '))
-    const text = [`Se saldría de ese tramo cerca de las ${hourOf(to.at)}.`, named && `El SMN nombra ${named}.`, rank > 1 ? 'Conviene esperar en un lugar techado.' : 'Conviene seguirla de cerca.']
+    const text = [open ? 'No se sabe cuándo se saldría de ese tramo.' : `Se saldría de ese tramo cerca de las ${hourOf(to.at)}.`, named && `El SMN nombra ${named}.`, rank > 1 ? 'Conviene esperar en un lugar techado.' : 'Conviene seguirla de cerca.']
     return {
       level: rank > 1 ? 'red' : 'orange', rank, what, stretch, storm, road: [from.km, to.km], text: text.filter(Boolean).join(' '),
       title: rank === 3 ? `${what} en este tramo` : `${what} en unos ${about((from.at - now) / MIN)} min, a unos ${about(from.km - km)} km`,

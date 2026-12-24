@@ -44,8 +44,8 @@ function fake(name, textContent = '') {
   return node
 }
 
-/** A panel with the answer about a trip of 400 km. `alerts` are the ones of the SMN, and `speed` the one chosen for the road, if any. */
-async function asked(seen = data, list = towns, { alerts = null, note = null, speed = '' } = {}) {
+/** A panel with the answer about a trip of 400 km. `alerts` are the ones of the SMN, `speed` the one chosen for the road and `hour` the one to leave, if any. */
+async function asked(seen = data, list = towns, { alerts = null, note = null, speed = '', hour = '' } = {}) {
   const nodes = { 'trip-ask': Object.assign(fake('form'), { elements: { speed: { value: speed } } }) }
   let watched = null
   const gone = []
@@ -62,6 +62,8 @@ async function asked(seen = data, list = towns, { alerts = null, note = null, sp
   nodes['trip-to'].value = 'Destino'
   nodes['trip-to'].on.input()
   nodes['trip-to-found'].kids[0].open()
+  document.getElementById('trip-later').checked = Boolean(hour)
+  document.getElementById('trip-time').value = hour
   nodes['trip-ask'].on.submit({ preventDefault: () => {} })
   await new Promise(setImmediate)
   const send = (coords) => watched({ coords })
@@ -261,17 +263,36 @@ const inView = (answer) => answer.kids.filter((kid) => !kid.hidden).map((kid) =>
 test('the answer starts with the storm, its hours and its place, and does not push to leave', async (t) => {
   mock.timers.enable({ apis: ['Date'], now: NOW })
   t.after(() => mock.timers.reset())
-  const { answer } = await asked(weather(stormAt(50, 0)))
+  const { answer } = await asked(weather(stormAt(30, 0)))
   assert.match(inView(answer), /<h2>Hay riesgo de cruzarse con una tormenta con rayos<\/h2>.*Entre las 17:\d\d y las 17:\d\d, a \d+ km de Origen\. Conviene esperar/)
   assert.equal(answer.find('Seguir con GPS').className, '')
   assert.equal((await asked(weather())).answer.find('Seguir con GPS').className, 'primary')
 })
 
+test('a storm that goes on past what can be seen is told without an end', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { answer } = await asked(weather(stormAt(70, 0)))
+  assert.match(inView(answer), /Desde las 17:\d\d y no se sabe hasta cuándo, a \d+ km de Origen\. Conviene esperar/)
+  answer.find('Más datos').on.click()
+  assert.match(inView(answer), /<b>Desde 17:\d\d<\/b><span>Tormenta con rayos<\/span><small>Desde el km \d+/)
+  assert.match(answer.find('Ver').ariaLabel, /^Ver en el mapa la tormenta de las 17:\d\d$/)
+})
+
+test('"Seguir con GPS" calls only when no storm is seen, and is not there for another hour or a trip that ended', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const button = async (seen, hour) => (await asked(seen, towns, { hour })).answer.find('Seguir con GPS')?.className ?? null
+  assert.equal(await button(weather(), '17:15'), 'primary')
+  assert.equal(await button(null, '17:15'), '') // nobody knows
+  for (const hour of ['17:45', '23:30', '12:30']) assert.equal(await button(weather(), hour), null, hour)
+})
+
 test('the line of the trip says until when it can be seen, and nothing more when nobody can say', async (t) => {
   mock.timers.enable({ apis: ['Date'], now: NOW })
   t.after(() => mock.timers.reset())
-  assert.ok(inView((await asked(weather())).answer).includes('se ve hasta 18:00'))
-  assert.ok(!(await asked(null)).told().includes('se ve hasta'))
+  assert.ok(inView((await asked(weather())).answer).includes('desde 18:00 no se sabe'))
+  assert.doesNotMatch((await asked(null)).told(), /desde \d\d:\d\d no se sabe/)
 })
 
 test('where the estimate ends does not sound like a storm', async (t) => {
@@ -283,14 +304,14 @@ test('where the estimate ends does not sound like a storm', async (t) => {
   assert.ok(!inView(answer).includes('se ven las tormentas'))
 })
 
-test('the worst alert is in view with its hours, and the others in "Más datos"', async (t) => {
+test('the worst alert is in view without the hours of the car, which are not its own, and the others in "Más datos"', async (t) => {
   mock.timers.enable({ apis: ['Date'], now: NOW })
   t.after(() => mock.timers.reset())
   const { answer } = await asked(weather(), towns, { alerts: { alerts: [alertOver(120, 180), alertOver(250, 300, 'orange')] } })
-  assert.match(inView(answer), /Alerta naranja del SMN, de 19:\d\d a 20:\d\d, y otra más/)
+  assert.match(inView(answer), /Alerta naranja del SMN en el camino, y otra más/)
   assert.ok(!inView(answer).includes('Granizo'))
   answer.find('Más datos').on.click()
-  assert.equal(inView(answer).match(/Granizo/g).length, 2)
+  assert.equal(inView(answer).match(/Granizo\. Vigente hasta las 06:00 de mañana\./g).length, 2)
 })
 
 test('a very short term notice comes before an alert of a worse colour', async (t) => {
@@ -298,7 +319,7 @@ test('a very short term notice comes before an alert of a worse colour', async (
   t.after(() => mock.timers.reset())
   const notice = { ...alertOver(20, 60), short: true }
   const { answer } = await asked(weather(), towns, { alerts: { alerts: [alertOver(120, 180, 'red'), notice] } })
-  assert.match(inView(answer), /Aviso del SMN a muy corto plazo, de 17:\d\d a 17:\d\d, y otra más/)
+  assert.match(inView(answer), /Aviso del SMN a muy corto plazo en el camino, y otra más/)
 })
 
 test('that the alerts could not be read is never folded', async (t) => {
@@ -334,6 +355,42 @@ test('the trip can leave from the town closest to the device, which is asked onl
   nodes['trip-from'].value = 'Ros'
   send({ latitude: -32, longitude: -60, accuracy: 20 })
   assert.equal(nodes['trip-from'].value, 'Ros')
+})
+
+test('an error of the form is told apart from the small print, on its field, until it is mended', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { nodes, answer } = await asked(weather())
+  answer.find('Cambiar').on.click()
+  const submit = () => nodes['trip-ask'].on.submit({ preventDefault: () => {} })
+  const help = () => [nodes['trip-help'].textContent, nodes['trip-help'].className, ...['trip-from', 'trip-to', 'trip-time'].map((id) => nodes[id].ariaInvalid)]
+  const fine = ['', null, null, null]
+  assert.deepEqual(help().slice(1), fine)
+  const write = (side, text) => { nodes[`trip-${side}`].value = text; nodes[`trip-${side}`].on.input() }
+  write('to', 'Dest')
+  submit()
+  assert.deepEqual(help(), ['Elegir el destino de la lista.', 'wrong', null, 'true', null])
+  write('to', 'Destino')
+  assert.deepEqual(help().slice(1), fine)
+  nodes['trip-to-found'].kids[0].open()
+  write('from', '')
+  submit()
+  assert.deepEqual(help(), ['Elegir el origen de la lista.', 'wrong', 'true', null, null])
+  write('from', 'Origen')
+  nodes['trip-from-found'].kids[0].open()
+  nodes['trip-later'].checked = true
+  nodes['trip-time'].value = ''
+  submit()
+  assert.deepEqual(help(), ['Elegir la hora de salida.', 'wrong', null, null, 'true'])
+  nodes['trip-ask'].on.change()
+  assert.deepEqual(help().slice(1), fine)
+  // One that is of no field.
+  nodes['trip-later'].checked = false
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ code: 'NoRoute' }) })
+  submit()
+  await new Promise(setImmediate)
+  assert.deepEqual(help().slice(1), ['wrong', null, null, null])
+  assert.match(help()[0], /No se encontró un camino/)
 })
 
 test('another hour has to be given, and "Salgo ahora" does not use it', async (t) => {

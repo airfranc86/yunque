@@ -751,7 +751,7 @@ const trip = tripPanel({
     if (!ready) return
     if (!carMark) {
       const mark = element('div')
-      mark.className = 'pin here'
+      mark.className = 'pin car'
       mark.ariaHidden = 'true'
       mark.append(icon('car'))
       carMark = new Marker({ element: mark }).setLngLat(place).addTo(map)
