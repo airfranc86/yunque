@@ -432,9 +432,10 @@ function goTo(points, maxZoom, options = {}) {
   // On a short map the card needs the room more than the margin of the top.
   const { hidden: calm, offsetTop: over, offsetHeight: tall, offsetWidth: wide } = $('alarm')
   const above = !calm && wide > clientWidth / 2 && over + tall < clientHeight - 160 ? over + tall + PIN_PX : asking ? under : clientHeight < 500 ? 12 : 76
+  const low = $('town').open && !aside && panel.offsetTop > above + 110 // the answer of a trip, at the foot of a phone
   const padding = { top: above, right: beside ? 64 : 110, // the time of the arrow hangs to its side
     // A tall card never takes all the height: without room left, the map would not move at all.
-    bottom: beside ? 40 : Math.min(clientHeight - top + 8, clientHeight - above - 24), left: Math.max(aside, beside ? left + width : 0) + 32 }
+    bottom: low ? clientHeight - panel.offsetTop + 8 : beside ? 40 : Math.min(clientHeight - top + 8, clientHeight - above - 24), left: Math.max(aside, beside ? left + width : 0) + 32 }
   const [lons, lats] = [0, 1].map((i) => points.map((point) => point[i]))
   map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom, ...options })
 }
@@ -614,8 +615,7 @@ function setMode(next) {
 }
 
 /** The town to leave from when the page only knows the place of the device, which is not sent to anyone. */
-function nearestTown() {
-  const { lat, lon } = placeOfTown()
+function nearestTown({ lat, lon } = placeOfTown()) {
   const far = ({ geometry: { coordinates: [x, y] } }) => distance(lat, lon, y, x)
   return towns.filter(({ properties }) => properties.province).reduce((best, one) => (far(one) < far(best) ? one : best))
 }
@@ -693,20 +693,20 @@ function openRisk(next, at) {
 
 const smnLink = (text) => Object.assign(element('a', text), { href: ALERTS, target: '_blank', rel: 'noopener' })
 
-function riskText(alert, when = `${whenOf(alert, Date.now())}.`) {
+function riskText(alert) {
   const named = hazardsOf(alert.text)
-  return [bold(titleOf(alert)), element('p', when), named && element('p', `Peligros que nombra: ${named}.`)].filter(Boolean)
+  return [bold(titleOf(alert)), element('p', `${whenOf(alert, Date.now())}.`), named && element('p', `Peligros que nombra: ${named}.`)].filter(Boolean)
 }
 
 const areOld = () => Date.now() - Date.parse(alerts.checked_utc) > OLD_ALERTS_MS
 
 /** An alert on its own box, in its colour. */
-function riskBox(alert, when, more = null) {
+function riskBox(alert, more = null) {
   const box = element('div')
   box.className = 'risk'
   box.dataset.level = alert.level
   const words = element('div')
-  words.append(...riskText(alert, when), more ? element('p', more) : '', areOld() ? element('p', `Leída a las ${clock(alerts.checked_utc)}: puede haber cambiado.`) : '')
+  words.append(...riskText(alert), more ? element('p', more) : '', areOld() ? element('p', `Leída a las ${clock(alerts.checked_utc)}: puede haber cambiado.`) : '')
   box.append(icon('warning'), words)
   return box
 }
@@ -721,17 +721,17 @@ function alertsNote() {
 function risksOfTown() {
   const [first, ...others] = alertsAt(alerts, placeOfTown(), Date.now())
   if (!first) return [element('p', alertsNote() ?? noAlertsOf(townIsAbroad(), 'en las próximas 24 horas'))]
-  return [riskBox(first, undefined, others.length ? `Después hay ${others.length === 1 ? 'otra' : `otras ${others.length}`} en las próximas 24 horas.` : null)]
+  return [riskBox(first, others.length ? `Después hay ${others.length === 1 ? 'otra' : `otras ${others.length}`} en las próximas 24 horas.` : null)]
 }
 
 const trip = tripPanel({
-  element, icon, row, riskBox,
+  element, icon, row, nearest: nearestTown,
   towns: () => towns, data: () => data, noData: () => noData, alerts: () => alerts,
   alertsNote: () => (alerts || noAlerts ? alertsNote() : ''),
-  credits(odds) {
-    const text = element('p', ['Es una estimación, no una alerta.', odds, 'Conviene que la mire quien acompaña, no quien maneja. Recorrido de OSRM, en el servidor de FOSSGIS, con datos de OpenStreetMap: '].filter(Boolean).join(' '))
+  credits() {
+    const text = element('p', 'Es una estimación, no una alerta. Conviene que la mire quien acompaña. Recorrido de OpenStreetMap y FOSSGIS: ')
     text.className = 'credits'
-    text.append(Object.assign(element('a', 'informar un error'), { href: FIX_MAP, target: '_blank', rel: 'noopener' }), '. ', smnLink('Alertas del SMN'))
+    text.append(Object.assign(element('a', 'informar un error'), { href: FIX_MAP, target: '_blank', rel: 'noopener' }), '.')
     return text
   },
   draw: (lines) => ready && map.getSource('trip').setData(lines),
@@ -763,6 +763,7 @@ const trip = tripPanel({
   go(points, lead = false) {
     if (!$('card').hidden) closeCard()
     toLatest()
+    $('town').lastElementChild.scrollTop = 0
     if (PHONE.matches && !$('trip-answer').hidden && $('trip-answer').contains(document.activeElement)) $('town').open = false
     goTo(points, TRIP_ZOOM)
     led = lead
@@ -1327,6 +1328,7 @@ $('loud').addEventListener('click', () => toggleLoud($('loud').ariaPressed !== '
 $('alarm-close').addEventListener('click', () => {
   if (calling) closed = [...closed, { ...calling, at: Date.now() }]
   drawTown()
+  trip.lead() // on a phone its answer grows over the car
 })
 $('alarm-see').addEventListener('click', () => {
   const see = calling?.see

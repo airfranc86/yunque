@@ -107,6 +107,20 @@ export function stormsOnWay(data, points, now, off = 0) {
   return say('meet', stretchesOf(met).map((stretch) => ({ ...stretch, cell: stretch.from.cell })))
 }
 
+/** If the storms of the way can be told, until the hour that the answer gives. */
+export const canSee = ({ kind }) => kind === 'clear' || kind === 'meet'
+
+/** The trip as a line of time, from 0 when it leaves to 1 when it arrives: where the car is by now, until where it can be seen, and the dangers over it. */
+export function lineOfTime(storms, onWay, points, now) {
+  const [start, end] = [points[0].at, points.at(-1).at]
+  const on = (time) => Math.min(1, Math.max(0, (time - start) / (end - start || 1)))
+  const partOf = ({ from, to }) => [on(from.at), on(to.at)]
+  return {
+    here: on(now), seen: Math.max(on(now), canSee(storms) ? on(storms.until) : 0),
+    storms: storms.stretches.map(partOf), alerts: onWay.map((one) => ({ level: one.alert.level, part: partOf(one) })),
+  }
+}
+
 const sameAlert = (a, b) => a.short === b.short && a.level === b.level && hazardsOf(a.text) === hazardsOf(b.text)
 
 /** The alerts of the SMN in force where the car goes, when it goes, in order. Neighbouring areas that say the same are one. */
@@ -136,8 +150,8 @@ export function wordsOfTrip({ kind, until, utc, off, arrives }, points, now) {
     blind: () => ['No se puede decir sin datos de rayos', 'La última imagen llegó sin ellos. Suele durar unos minutos.'],
     south: () => ['No se puede decir tan al sur', 'El satélite casi no ve rayos más allá de los 52° S.'],
     later: () => ['Es temprano para ver las tormentas de ese viaje', `Por ahora se ve hasta las ${hourOf(until)}. Conviene volver a mirar poco antes de salir.`],
-    meet: () => ['Hay riesgo de cruzarse con una tormenta con rayos', departs >= now - LEAVING ? 'Conviene esperar y volver a mirar antes de salir.' : 'Conviene buscar un lugar techado donde esperar.'],
-    clear: () => [`No se ven tormentas con rayos en el camino hasta las ${hourOf(Math.min(until, arrives))}`, 'Igual puede nacer una cerca, y eso no se anticipa. Conviene volver a mirar durante el viaje.'],
+    meet: () => ['Hay riesgo de cruzarse con una tormenta con rayos', departs >= now - LEAVING ? 'Conviene esperar y volver a mirar.' : 'Conviene buscar un lugar techado donde esperar.'],
+    clear: () => [`No se ven tormentas con rayos en el camino hasta las ${hourOf(Math.min(until, arrives))}`, 'Igual puede nacer una cerca. Conviene volver a mirar durante el viaje.'],
   }[kind]()
 }
 

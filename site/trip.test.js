@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { destination } from './geo.js'
-import { alertsOnWay, departureOf, hasArrived, lengthOf, offOf, placeOn, pointsOf, roadBetween, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, departureOf, hasArrived, lengthOf, lineOfTime, offOf, placeOn, pointsOf, roadBetween, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
 
 const IMAGE = '2026-12-23T20:00:00Z'
 const NOW = Date.parse('2026-12-23T20:15:00Z') // 17:15 in Argentina
@@ -64,6 +64,27 @@ test('without data of now it says so instead of an answer', () => {
   assert.equal(stormsOnWay(sky([]), pointsOf(route, NOW - 9 * 3600 * 1000), NOW).kind, 'over')
 })
 
+test('the line of time tells what can be seen, what cannot yet and where the dangers are', () => {
+  const round = (value) => Math.round(value * 100) / 100
+  const lineAt = (now, departs, cells = []) => {
+    const trip = pointsOf(route, departs)
+    const onWay = [{ alert: { level: 'orange' }, from: { at: departs + 120 * MIN }, to: { at: departs + 180 * MIN } }]
+    return lineOfTime(stormsOnWay(sky(cells), trip, now), onWay, trip, now)
+  }
+  // Four hours of trip. The image lets see until 45 minutes from now.
+  const before = lineAt(NOW, NOW, [cell(place(50))])
+  assert.deepEqual([before.here, round(before.seen)], [0, 0.19])
+  const [[from, to], ...more] = before.storms
+  assert.ok(from > 0 && from < to && to <= before.seen && !more.length)
+  assert.deepEqual(before.alerts, [{ level: 'orange', part: [0.5, 0.75] }])
+  // An hour after leaving: a quarter is behind.
+  const later = lineAt(NOW, NOW - 60 * MIN)
+  assert.deepEqual([later.here, round(later.seen)], [0.25, 0.44])
+  // Nothing is told as seen when nobody can say, nor beyond the end when all of it is.
+  assert.equal(lineAt(NOW, NOW + 3 * 60 * MIN).seen, 0)
+  assert.equal(lineAt(NOW, NOW - 220 * MIN).seen, 1)
+})
+
 test('an alert counts only if it is in force when the car goes through', () => {
   const [w, e] = [place(180).lon, place(260).lon]
   const areas = [[[w, -33], [e, -33], [e, -31], [w, -31], [w, -33]]]
@@ -95,7 +116,7 @@ test('the words never say that the way is free', () => {
   assert.match(text, /puede nacer/)
   assert.match(wordsOfTrip(stormsOnWay(sky([cell(place(50))]), points, NOW), points, NOW)[0], /^Hay riesgo de cruzarse con una tormenta/)
   const left = pointsOf(route, NOW - 10 * MIN)
-  assert.match(wordsOfTrip(stormsOnWay(sky([cell(place(50))]), points, NOW), points, NOW)[1], /antes de salir/)
+  assert.match(wordsOfTrip(stormsOnWay(sky([cell(place(50))]), points, NOW), points, NOW)[1], /esperar y volver a mirar/)
   assert.match(wordsOfTrip(stormsOnWay(sky([cell(place(50))]), left, NOW), left, NOW)[1], /lugar techado/)
   for (const kind of ['late', 'blind', 'later', 'over', 'south']) assert.equal(wordsOfTrip({ kind, utc: IMAGE, until: at(60) }, points, NOW).length, 2)
 })

@@ -30,29 +30,32 @@ const towns = ['Origen', 'Destino'].map((name, i) => ({ geometry: { coordinates:
 
 function fake(name, textContent = '') {
   const node = {
-    textContent, value: '', kids: [], on: {},
+    textContent, value: '', kids: [], on: {}, dataset: {},
     addEventListener: (type, call) => { node.on[type] = call },
     append: (...kids) => node.kids.push(...kids),
     replaceChildren: (...kids) => { node.kids = kids },
     querySelector: () => null,
     focus: () => {},
+    /** This node or the first one inside it with a text or a class. */
+    find: (what) => (node.textContent === what || node.className === what ? node : node.kids.reduce((found, kid) => found ?? kid.find?.(what), undefined)),
     get outerHTML() { return `<${name}>${node.textContent}${node.innerHTML}</${name}>` },
     get innerHTML() { return node.kids.map((kid) => kid.outerHTML ?? '').join('') },
   }
   return node
 }
 
-/** A panel whose trip from km 0 is followed from km 50, and how to move the car and the clock. */
-async function followedAt50(seen = data, list = towns) {
+/** A panel with the answer about a trip of 400 km. `alerts` are the ones of the SMN. */
+async function asked(seen = data, list = towns, { alerts = null, note = null } = {}) {
   const nodes = {}
   let watched = null
+  const gone = []
   document.getElementById = (id) => (nodes[id] ??= fake('div'))
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ code: 'Ok', routes: [route] }) })
-  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { geolocation: { watchPosition: (call) => { watched = call; return 1 }, clearWatch: () => {} } } })
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { geolocation: { watchPosition: (call) => { watched = call; return 1 }, clearWatch: (id) => gone.push(id) } } })
   const panel = tripPanel({
     element: fake, icon: () => fake('svg'), row: ({ title, open }) => Object.assign(fake('li', title), { open }),
-    riskBox: () => fake('div'), credits: (text) => text && fake('p', text), loudButton: () => fake('button'),
-    towns: () => list, data: () => seen, noData: () => true, alerts: () => null, alertsNote: () => null,
+    credits: () => fake('p', 'Es una estimación'), loudButton: () => fake('button'), nearest: () => list[1],
+    towns: () => list, data: () => seen, noData: () => true, alerts: () => alerts, alertsNote: () => note,
     draw: () => {}, mark: () => {}, go: () => {}, lead: () => {}, changed: () => {},
   })
   panel.propose(list[0])
@@ -61,10 +64,17 @@ async function followedAt50(seen = data, list = towns) {
   nodes['trip-to-found'].kids[0].open()
   nodes['trip-ask'].on.submit({ preventDefault: () => {} })
   await new Promise(setImmediate)
-  nodes['trip-answer'].kids.find((kid) => kid.textContent === 'Seguir el viaje con el GPS').on.click()
+  const send = (coords) => watched({ coords })
+  return { nodes, panel, gone, send, answer: nodes['trip-answer'], told: () => nodes['trip-answer'].innerHTML }
+}
+
+/** The same, with the car followed from km 50, and how to move it and the clock. */
+async function followedAt50(seen, list) {
+  const { panel, answer, send, told } = await asked(seen, list)
+  answer.find('Seguir con GPS').on.click()
   const at = (km) => {
     const [longitude, latitude] = place(km)
-    watched({ coords: { latitude, longitude, accuracy: 20 } })
+    send({ latitude, longitude, accuracy: 20 })
   }
   const after = (minutes, km) => {
     mock.timers.tick(minutes * MIN)
@@ -72,7 +82,7 @@ async function followedAt50(seen = data, list = towns) {
   }
   at(50)
   const alarms = () => panel.alarms(Date.now())
-  return { after, alarms, titles: () => alarms().map(({ title }) => title), told: () => nodes['trip-answer'].innerHTML }
+  return { after, alarms, titles: () => alarms().map(({ title }) => title), told }
 }
 
 const COMING = 'Una tormenta con rayos va hacia el lugar donde está el auto'
@@ -128,7 +138,7 @@ test('two storms far apart on one stretch call each by itself, and both say wher
   assert.deepEqual([more, afterClosing(car.alarms()).map(({ road }) => road)], [[], [far.road]])
   assert.ok(far.road[0] > near.road[0] && far.road[1] === near.road[1])
   assert.equal(far.text.split('.')[0], near.text.split('.')[0]) // when the car would be out of it
-  assert.equal(car.told().match(/<li>/g).length, 1) // the list still tells one stretch
+  assert.equal(car.told().match(/Tormenta con rayos</g).length, 1) // the list still tells one stretch
 })
 
 test('lightning without a storm of its own calls apart from a storm far from it', async (t) => {
@@ -200,4 +210,100 @@ test('a trip that leaves Argentina does not say that there are no alerts', async
   const car = await followedAt50(data, out)
   assert.ok(car.told().includes('El SMN solo emite alertas para Argentina.'))
   assert.ok(!car.told().includes('Sin alertas del SMN'))
+})
+
+/** An alert of the SMN over the road between two kilometres, for the whole night. */
+const alertOver = (from, to, level = 'yellow') => {
+  const [[w], [e]] = [place(from), place(to)]
+  return { short: false, level, from_utc: '2026-12-23T18:00:00Z', to_utc: '2026-12-24T09:00:00Z', text: 'Granizo', areas: [[[w, -33], [e, -33], [e, -31], [w, -31], [w, -33]]], sources: [level] }
+}
+/** What is read without unfolding anything. */
+const inView = (answer) => answer.kids.filter((kid) => !kid.hidden).map((kid) => kid.outerHTML).join('')
+
+test('the answer starts with the storm, its hours and its place, and does not push to leave', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { answer } = await asked(weather(stormAt(50, 0)))
+  assert.match(inView(answer), /<h2>Hay riesgo de cruzarse con una tormenta con rayos<\/h2>.*Entre las 17:\d\d y las 17:\d\d, a \d+ km de Origen\. Conviene esperar/)
+  assert.equal(answer.find('Seguir con GPS').className, '')
+  assert.equal((await asked(weather())).answer.find('Seguir con GPS').className, 'primary')
+})
+
+test('the line of the trip says until when it can be seen, and nothing more when nobody can say', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  assert.ok(inView((await asked(weather())).answer).includes('se ve hasta 18:00'))
+  assert.ok(!(await asked(null)).told().includes('se ve hasta'))
+})
+
+test('the worst alert is in view with its hours, and the others in "Más datos"', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { answer } = await asked(weather(), towns, { alerts: { alerts: [alertOver(120, 180), alertOver(250, 300, 'orange')] } })
+  assert.match(inView(answer), /Alerta naranja del SMN, de 19:\d\d a 20:\d\d, y otra más/)
+  assert.ok(!inView(answer).includes('Granizo'))
+  answer.find('Más datos').on.click()
+  assert.equal(inView(answer).match(/Granizo/g).length, 2)
+})
+
+test('a very short term notice comes before an alert of a worse colour', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const notice = { ...alertOver(20, 60), short: true }
+  const { answer } = await asked(weather(), towns, { alerts: { alerts: [alertOver(120, 180, 'red'), notice] } })
+  assert.match(inView(answer), /Aviso del SMN a muy corto plazo, de 17:\d\d a 17:\d\d, y otra más/)
+})
+
+test('that the alerts could not be read is never folded', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { answer } = await asked(weather(), towns, { note: 'No se pudieron leer las alertas del SMN.' })
+  assert.ok(inView(answer).includes('No se pudieron leer las alertas del SMN.'))
+  assert.ok(!answer.innerHTML.includes('Sin alertas del SMN'))
+})
+
+test('"Más datos" stays open when the answer is told again', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { answer, panel } = await asked(weather())
+  answer.find('Más datos').on.click()
+  mock.timers.tick(20 * MIN)
+  panel.draw()
+  assert.equal(answer.find('Más datos').ariaExpanded, 'true')
+  assert.ok(inView(answer).includes('400 km'))
+})
+
+test('the trip can leave from the town closest to the device, which is asked only once', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { nodes, gone, send } = await asked()
+  nodes['trip-from'].value = ''
+  nodes['trip-here'].on.click()
+  send({ latitude: -32, longitude: -60, accuracy: 20 })
+  assert.equal(nodes['trip-from'].value, 'Destino, Córdoba')
+  assert.equal(gone.length, 1)
+  // What the person writes meanwhile stays.
+  nodes['trip-here'].on.click()
+  nodes['trip-from'].value = 'Ros'
+  send({ latitude: -32, longitude: -60, accuracy: 20 })
+  assert.equal(nodes['trip-from'].value, 'Ros')
+})
+
+test('another hour has to be given, and "Salgo ahora" does not use it', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { nodes, answer } = await asked(weather())
+  const ask = async (later, hour) => {
+    answer.find('Cambiar').on.click()
+    document.getElementById('trip-later').checked = later
+    document.getElementById('trip-time').value = hour
+    nodes['trip-ask'].on.submit({ preventDefault: () => {} })
+    await new Promise(setImmediate)
+  }
+  await ask(true, '')
+  assert.equal(nodes['trip-help'].textContent, 'Elegir la hora de salida.')
+  await ask(true, '17:30')
+  assert.ok(answer.innerHTML.includes('17:30'))
+  await ask(false, '17:30')
+  assert.ok(!answer.innerHTML.includes('17:30') && answer.innerHTML.includes('17:17'))
 })

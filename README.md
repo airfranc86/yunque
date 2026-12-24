@@ -217,6 +217,11 @@ The car is placed on the road every two minutes. A core is met if, with its moti
 the car at that time, plus 0.2 km per minute since the image. It looks until 60 minutes after the image, which leaves some
 40 for the person. The alerts of the SMN count only where they are in force when the car goes through.
 
+The answer is also drawn as a line of time (`lineOfTime`), with the signs of the line on the map: solid as far as the page can
+see, dashed from there on, red where a storm is met, and a bar under it for each alert. On a phone it goes at the foot, so that
+the road stays in view. "Más datos" holds the trip hour by hour, what each alert names and how often the answer was right.
+What nobody knows, as alerts that could not be read, is never folded.
+
 Measured again with the motion of each core on 25,080 invented trips (209 images of the same five nights, 60 to 600 km
 in a straight line, 75 km/h, leaving 17 minutes after the image). "Lightning" is one flash or more within 15 km of the car:
 

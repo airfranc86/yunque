@@ -125,14 +125,27 @@
           <div id="trip" hidden>
             <div id="trip-answer" aria-live="polite" tabindex="-1" hidden></div>
             <form id="trip-ask">
-              <label for="trip-from">Desde</label>
-              <input id="trip-from" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" />
-              <ul id="trip-from-found" class="rows"></ul>
-              <label for="trip-to">Hasta</label>
-              <input id="trip-to" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" />
-              <ul id="trip-to-found" class="rows"></ul>
-              <label for="trip-time">Hora de salida, o vacía para salir ahora</label>
-              <input id="trip-time" type="time" />
+              <div class="legs">
+                <div>
+                  <label for="trip-from">Desde</label>
+                  <div class="field">
+                    <input id="trip-from" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" />
+                    <button id="trip-here" type="button" aria-label="Salir de la localidad más cercana" title="Salir de la localidad más cercana"><svg aria-hidden="true"><use href="#i-here" /></svg></button>
+                  </div>
+                  <ul id="trip-from-found" class="rows"></ul>
+                </div>
+                <div>
+                  <label for="trip-to">Hasta</label>
+                  <input id="trip-to" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" />
+                  <ul id="trip-to-found" class="rows"></ul>
+                </div>
+              </div>
+              <fieldset class="when">
+                <legend>Hora de salida</legend>
+                <label><input type="radio" name="when" checked />Salgo ahora</label>
+                <label><input id="trip-later" type="radio" name="when" />A otra hora</label>
+              </fieldset>
+              <input id="trip-time" type="time" aria-label="Hora de salida" />
               <button id="trip-go" class="primary" type="submit">Ver la ruta</button>
               <p id="trip-help" class="credits" role="status"></p>
             </form>
@@ -319,8 +332,8 @@
                 <dt>Aviso en mi ubicación</dt>
                 <dd>Con la ubicación activada, Yunque avisa en rojo si hay una tormenta con rayos a 15 km o menos, si va hacia ahí y llegaría hasta 40 minutos después de la imagen, o si el SMN da un aviso a muy corto plazo para ese lugar. En naranja, si llegaría entre 41 y 60 minutos después. La imagen llega entre 12 y 22 minutos tarde, así que el aviso se adelanta media hora como mucho. Que no avise no quiere decir que no haya peligro. La ubicación no sale de este equipo ni se guarda.</dd>
                 <dt>Mi ruta</dt>
-                <dd>Yunque calcula dónde estaría el auto cada dos minutos y mira si a esa hora habría un núcleo activo a menos de 15 km, con más margen cuanto más lejos en el tiempo. Solo se puede ver hasta una hora después de la imagen: unos 40 minutos de viaje. Más allá muestra las alertas del SMN que rigen a la hora de pasar por cada lugar. Se probó con 25.080 viajes inventados en cinco noches de diciembre de 2026. Cuando avisó de una tormenta más adelante, hubo rayos cerca del auto 7 de cada 10 veces. Cuando no vio ninguna, los hubo 8 de cada 100. De los cruces que todavía no habían empezado solo anticipó 4 de cada 10. El tiempo de viaje es sin paradas ni tránsito. El origen y el destino se envían al servicio que calcula el recorrido, y el viaje no se guarda.</dd>
-                <dt>Seguir el viaje</dt>
+                <dd>Yunque calcula dónde estaría el auto cada dos minutos y mira si a esa hora habría un núcleo activo a menos de 15 km, con más margen cuanto más lejos en el tiempo. Solo se puede ver hasta una hora después de la imagen: unos 40 minutos de viaje. Más allá muestra las alertas del SMN que rigen a la hora de pasar por cada lugar. En la línea del viaje, lo lleno es lo que se puede ver, y lo punteado, lo que todavía no: no quiere decir que esté libre. Lo rojo es una tormenta con rayos, y la barra de abajo, una alerta del SMN. Se probó con 25.080 viajes inventados en cinco noches de diciembre de 2026. Cuando avisó de una tormenta más adelante, hubo rayos cerca del auto 7 de cada 10 veces. Cuando no vio ninguna, los hubo 8 de cada 100. De los cruces que todavía no habían empezado solo anticipó 4 de cada 10. El tiempo de viaje es sin paradas ni tránsito. El origen y el destino se envían al servicio que calcula el recorrido, y el viaje no se guarda.</dd>
+                <dt>Seguir con GPS</dt>
                 <dd>Con el GPS, Yunque pone el auto en el punto más cercano del camino y rehace los horarios cada kilómetro o cada minuto. Si el auto lleva 3 minutos en el mismo lugar, además avisa de lo que viene hacia ahí, como en "Mi ciudad". Avisa en rojo si hay una tormenta con rayos en ese tramo o si el auto la encontraría hasta 40 minutos después de la imagen, y en naranja si sería más tarde. Se probó con 6.120 viajes inventados en las mismas cinco noches. Después de 8 de cada 10 avisos hubo rayos cerca del auto dentro de la hora. Pero solo 4 de cada 10 cruces empezaron con un aviso ya dado, y 3 de cada 10 con uno de 10 minutos antes o más. Que no avise no quiere decir que no haya peligro. Hace falta tener Yunque abierto en la pantalla y conexión: sin señal de GPS sigue con la velocidad prevista, y sin datos nuevos lo dice. La posición no se envía ni se guarda. Los servidores del mapa solo saben qué zona se está mirando.</dd>
               </dl>
             </details>
