@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ageOf, before, byLevel, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, destination, direction, factsOf, flashesOf, heightOf, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
+import { ageOf, before, byLevel, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, destination, direction, factsOf, flashesOf, heightOf, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, strayCoresOf, thenOf } from './geo.js'
 
 const cell = {
   id: 'c0001', level: 'intense', lat: -31, lon: -64, area_km2: 5000, top_c: -72.4,
@@ -265,4 +265,16 @@ test('how many active cores the image has, and nothing without lightning data', 
   assert.equal(coresOf([]), '0 núcleos activos')
   assert.equal(coresOf(null), null)
   assert.equal(coresOf(undefined), null) // an image of an earlier version
+})
+
+test('the active cores of a cloud that are not the one of its point have no arrow of their own', () => {
+  const wide = { ...cell, area: [[-31, -64], [-30.7, -64.2], [-30.4, -64.4], [-30.1, -64.6], [-29.8, -64.8]] }
+  const other = { ...cell, id: 'c0002', lat: -35, lon: -60, area: [[-35, -60]], track: cell.track.map(([utc]) => [utc, -35, -60, -70, -35, -60, 9]) }
+  const [own, near, far, farther, theirs] = [circle(-31, -64, 12), circle(-31.3, -64, 8), circle(-29.8, -64.8, 12), circle(-30.4, -64.4, 8), circle(-35.6, -60, 12)]
+  const said = (cores, chosen = wide) => strayCoresOf(chosen, [wide, other], cores)?.text ?? null
+  assert.equal(said([own, near, theirs]), null)
+  assert.equal(said([own, far, theirs]), 'Hay otra zona de rayos sin flecha propia: su rumbo puede ser distinto.')
+  assert.equal(said([own, far, farther]), 'Hay otras 2 zonas de rayos sin flecha propia: su rumbo puede ser distinto.')
+  assert.equal(said([far], { ...wide, speed_kmh: null }), null) // it has no arrow yet: there is nothing to compare
+  assert.equal(said(null), null) // no lightning data
 })

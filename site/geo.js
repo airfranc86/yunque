@@ -7,6 +7,7 @@ const EXPIRED_MINUTES = 60 // the last time an arrow talks about
 const STILL_KMH = 5
 const DOUBTFUL_KMH = 100 // without flashes, most of these cells are not found again half an hour later
 const TOUCH_KM = 30 // the points of an area are about 35 km apart
+const OWN_CORE_KM = 30 // two crowds of lightning of one cell are at least this far apart, see CROWD_APART_KM
 const KNOWN_PEOPLE = 5000 // a town that people of other towns know
 const KNOWN_KM = 60 // a known town this close is told instead of a nearer hamlet
 const FAR_KM = 150
@@ -232,6 +233,22 @@ export function cellAt(cells, lat, lon, utc = null) {
     }
   }
   return best.cell
+}
+
+/**
+ * The active cores of the latest image in the cloud of a cell that are not the one of its point: they have no arrow of
+ * their own, and may go another way. Null if there is none.
+ */
+export function strayCoresOf(cell, cells, cores) {
+  if (cell.speed_kmh === null) return null
+  const stray = (cores ?? []).filter((line) => {
+    if (isInside(line, cell.lat, cell.lon) || line.some(([x, y]) => distance(cell.lat, cell.lon, y, x) <= OWN_CORE_KM)) return false
+    const [lon, lat] = [0, 1].map((i) => line.reduce((sum, point) => sum + point[i], 0) / line.length)
+    return cellAt(cells, lat, lon)?.id === cell.id
+  }).length
+  if (!stray) return null
+  const zones = stray === 1 ? 'otra zona de rayos' : `otras ${stray} zonas de rayos`
+  return { icon: 'core', tone: 'core', text: `Hay ${zones} sin flecha propia: su rumbo puede ser distinto.` }
 }
 
 /** Where the point of a cell was, image by image, up to the given one. As [lon, lat]. */

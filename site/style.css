@@ -120,6 +120,7 @@ button svg, :is(footer, #card, #town) summary svg { flex: none; width: 1rem; hei
 .tile svg { width: 1.125rem; height: 1.125rem; }
 .tile.move { --tile: var(--move); color: var(--on-move); }
 .tile.flash { --tile: var(--flash); color: var(--on-flash); }
+.tile.core svg { fill: none; stroke: var(--flash); stroke-width: 3; }
 .tile.level { --tile: var(--level); color: #14161a; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
 .tile.fog { --tile: var(--ink); color: var(--panel); }
 .tile[data-risk] { --tile: var(--risk); color: #14161a; }

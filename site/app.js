@@ -1,6 +1,6 @@
 import { AttributionControl, Map, Marker, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
 import { expectedOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
-import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, thenOf, townNear } from './geo.js'
+import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, strayCoresOf, thenOf, townNear } from './geo.js'
 import { mapStyle, NEAR_ZOOM, RISK, THEMES, unlisted } from './mapstyle.js'
 import { alarmOf, alertFactOf, alertsAt, callsOf, hazardsOf, isSame, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
@@ -308,8 +308,9 @@ const cellText = (cell) => {
   const known = factsOf(cell, expired)
   const abroad = (townNear(towns, cell.lat, cell.lon)?.country ?? 'AR') !== 'AR'
   const alert = alerts || noAlerts ? [alertFactOf(alerts, cell, Date.now(), { unread: alertsNote(), abroad })] : [] // nothing while they load
+  const stray = expired ? null : strayCoresOf(cell, data.cells, data.frames.at(-1).cores)
   return {
-    text: [facts([...known.slice(0, 2), ...alert])],
+    text: [facts([...known.slice(0, 2), ...(stray ? [stray] : []), ...alert])],
     more: [...(known.length > 2 ? [facts(known.slice(2))] : []), ...aheadOf(cell), ...airportsOf(cell)],
     raw: [table([['En lo alto de la nube', degrees(cell.top_c)], ...(cell.tropopause_c == null ? [] : [['Tropopausa en ese lugar', degrees(cell.tropopause_c)]])])],
   }
