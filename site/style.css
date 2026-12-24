@@ -496,7 +496,7 @@ nav { display: flex; gap: 0.5rem; }
   header { grid-template: 'brand state' minmax(var(--high), auto) 'trial trial' auto / auto auto; }
   #status { flex-direction: column; align-items: end; }
   .trial { grid-area: trial; margin: 0.25rem 0 0 var(--edge); white-space: normal; }
-  #hint { bottom: 5.75rem; }
+  #hint { bottom: 5.75rem; padding: 0.5rem 0.75rem; font-size: var(--small); line-height: 1.35; }
 }
 /* FIX: teléfonos angostos (iPhone SE 1.ª gen, Android con letra grande). A 320 px la marca de 232 px,
    "Cómo leer el mapa" sin cortes y el botón de 13rem desbordaban el ancho. */
@@ -521,6 +521,9 @@ nav { display: flex; gap: 0.5rem; }
 }
 @media (max-height: 480px) {
   .sheet { max-height: 70dvh; }
+}
+/* With larger letters a phone is as short as one on its side, but there is no side for the card. */
+@media (min-width: 26em) and (max-height: 480px) {
   #hint { bottom: 3.5rem; max-width: calc(100% - 2 * (var(--button) + 26px)); } /* clear of the controls of the map */
   #notice { top: 10px; left: auto; right: calc(var(--button) + 26px); max-width: calc(54% - 7rem); } /* the card takes the other side */
   /* At one side, so that the storm stays in view. */
@@ -540,6 +543,16 @@ nav { display: flex; gap: 0.5rem; }
   nav > details > summary svg { width: 1.25rem; height: 1.25rem; }
   nav > details > summary span { grid-area: name; }
   #total:not(:empty) { margin-left: 0.25rem; }
+}
+/* A phone with its letters at twice their size: the line of time takes a row of its own. */
+@media (max-width: 14.95em) {
+  footer { flex-wrap: wrap; gap: 0.25rem; }
+  .player { flex-basis: 100%; }
+  nav { flex: 1; justify-content: space-around; margin: 0; }
+  nav > details > summary { display: flex; gap: 0.35rem; min-height: 2rem; }
+  .sheet { max-height: calc(100dvh - 7.5rem); }
+  #card { bottom: 0.5rem; max-height: calc(100% - 1rem); }
+  #hint { display: none; }
 }
 /* Both still fit in one line at 320 px. */
 @media (max-width: 23.75em) {
