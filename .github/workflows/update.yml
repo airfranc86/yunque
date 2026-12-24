@@ -53,6 +53,18 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      # Sentry sends an email when these check-ins stop. The first one creates the monitor: see the README.
+      - name: Tell Sentry that the page was published
+        continue-on-error: true
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          [ -n "$SENTRY_DSN" ] || exit 0
+          dsn=${SENTRY_DSN#https://}
+          host=${dsn#*@}
+          curl -fsS -m 10 --retry 3 -o /dev/null -H 'Content-Type: application/json' \
+            -d '{"status":"ok","monitor_config":{"schedule":{"type":"interval","value":10,"unit":"minute"},"checkin_margin":20}}' \
+            "https://${host%%/*}/api/${host##*/}/cron/yunque-publish/${dsn%%@*}/"
 
   # Its environment has a wait timer of 7 minutes, which uses no machine. It also runs when an image fails.
   next:
