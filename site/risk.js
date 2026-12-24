@@ -33,7 +33,10 @@ export function whenOf({ from_utc: from, to_utc: to }, now) {
   const today = Date.parse(DAY.format(now))
   const daysTo = (time) => (Date.parse(DAY.format(time)) - today) / 86400000
   const hour = (time) => clock(new Date(time).toISOString())
-  const at = (time) => `las ${hour(time)}${['', ' de mañana', ' de pasado mañana'][daysTo(time)] ?? ''}`
+  const at = (time) => {
+    if (daysTo(time) === 1 && hour(time) === '00:00') return 'la medianoche' // "las 00:00 de mañana" reads as a day later
+    return `las ${hour(time)}${['', ' de mañana', ' de pasado mañana'][daysTo(time)] ?? ''}`
+  }
   const [start, end] = [Date.parse(from), Math.ceil(Date.parse(to) / 60000) * 60000]
   if (start <= now) return `Vigente hasta ${at(end)}`
   if (daysTo(start) === 1 && daysTo(end) === 1) return `Mañana, de ${hour(start)} a ${hour(end)}`

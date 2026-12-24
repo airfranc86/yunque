@@ -39,6 +39,9 @@ test('an alert says who gives it, its colour and its hours', () => {
   assert.equal(whenOf(next, NOW), 'Desde las 15:00 de mañana hasta las 03:00 de pasado mañana')
   assert.equal(whenOf({ from_utc: '2026-12-24T03:00:00Z', to_utc: '2026-12-24T08:59:59Z' }, NOW), 'Mañana, de 00:00 a 06:00')
   assert.equal(whenOf({ from_utc: '2026-12-24T18:00:00Z', to_utc: '2026-12-25T02:59:59Z' }, NOW), 'Desde las 15:00 de mañana hasta las 00:00 de pasado mañana')
+  const tonight = '2026-12-24T02:59:59Z' // the midnight that comes, not that of tomorrow
+  assert.equal(whenOf({ ...now, to_utc: tonight }, NOW), 'Vigente hasta la medianoche')
+  assert.equal(whenOf({ from_utc: '2026-12-24T00:00:00Z', to_utc: tonight }, NOW), 'Desde las 21:00 hasta la medianoche')
 })
 
 test('only the dangers that the SMN names, in few words', () => {
