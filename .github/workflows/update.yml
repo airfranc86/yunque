@@ -44,6 +44,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency: pages
+    outputs:
+      wait: ${{ steps.wait.outputs.minutes }}
     permissions:
       pages: write # to publish the page
       id-token: write # GitHub Pages checks where the page comes from
@@ -66,7 +68,14 @@ jobs:
             -d '{"status":"ok","monitor_config":{"schedule":{"type":"interval","value":10,"unit":"minute"},"checkin_margin":20}}' \
             "https://${host%%/*}/api/${host##*/}/cron/yunque-publish/${dsn%%@*}/"
 
-  # Its environment has a wait timer of 7 minutes, which uses no machine. It also runs when an image fails.
+      # NOAA publishes each image about 10 min and 20 s after its scan starts: the minutes left until then, 1 to 10.
+      - id: wait
+        if: always()
+        run: echo "minutes=$(( (600 - ($(date +%s) - 60) % 600 + 59) / 60 ))" >> "$GITHUB_OUTPUT"
+
+  # The wait before the next run is the timer of an environment, which uses no machine: next-update-N waits N
+  # minutes, for N from 1 to 10. All ten must exist: GitHub creates a missing one with no timer, and the runs would
+  # follow each other with no pause. It also runs when an image fails.
   next:
     name: Start the next update
     needs: [build, deploy]
@@ -76,7 +85,7 @@ jobs:
     permissions:
       actions: write # to start a run and delete old artifacts
     environment:
-      name: next-update
+      name: next-update-${{ needs.deploy.outputs.wait || '7' }}
       deployment: false
     env:
       GH_TOKEN: ${{ github.token }}
@@ -89,11 +98,14 @@ jobs:
           gh api --paginate "repos/$GH_REPO/actions/artifacts?name=github-pages&per_page=100" \
             --jq ".artifacts[] | select(.workflow_run.id < $GITHUB_RUN_ID) | .id" |
             while read -r id; do gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"; done
-      - name: Start it when the next image is ready
+      - name: Start the next one
         run: |
-          # NOAA publishes each image about 10 min and 20 s after its scan starts, at :00, :10, :20...
-          left=$(( 600 - ($(date +%s) - 60) % 600 ))
-          if [ "$left" -le 180 ]; then sleep "$left"; fi
+          # A run that gets here in under 75 s had no timer: stop, and let the schedule revive the chain.
+          created=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          if [ $(( $(date +%s) - $(date -d "$created" +%s) )) -lt 75 ]; then
+            echo "::error::No wait timer before this job. Check the environments next-update-1 to next-update-10."
+            exit 1
+          fi
           newest=$(gh run list --workflow update.yml --limit 1 --json databaseId --jq '.[0].databaseId')
           if [ "$newest" != "$GITHUB_RUN_ID" ]; then
             echo "Run $newest is newer and starts the next one."

@@ -362,8 +362,9 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
   nights above, the active cores with an arrow went from 41 to 58%. The tables of "Where the point is" and
   "Following it" were measured before that.
 - GitHub starts schedules hours late or not at all. Each run starts the next one instead, after the wait timer of the
-  environment `next-update` (7 minutes, free on public repositories). The schedule only revives a broken chain, and
-  GitHub may stop it after 60 days without activity. To stop the updates, disable the workflow.
+  environments `next-update-1` to `next-update-10` (that many minutes, free on public repositories), picked to start
+  when the next image is ready, so no machine waits. All ten must exist: GitHub creates a missing one with no timer.
+  The schedule only revives a broken chain, and GitHub may stop it after 60 days without activity. To stop the updates, disable the workflow.
 - An email tells when the page stops being published: each publication checks in with a cron monitor of
   [Sentry](https://sentry.io), which calls after half an hour of silence. It needs the secret `SENTRY_DSN` (without it
   nothing is sent) and an alert for the monitor `yunque-publish` that acts at most once every 24 hours.
