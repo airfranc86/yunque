@@ -456,7 +456,7 @@ const goToCell = (cell, also = []) => goTo([
 /** Leaves the playback and the earlier images: a cell and an airport open with the latest one. */
 function toLatest() {
   stop()
-  if (!isLatest()) show(data.frames.length - 1)
+  if (data && !isLatest()) show(data.frames.length - 1)
 }
 
 /** Opens a storm: its card, its route, and its arrow and circles growing again. `also` are other places to keep in view. */
@@ -553,10 +553,11 @@ function drawTown() {
   }
   drawButton()
   drawAlarm()
-  if (!town || !data) return
-  const outlook = outlookOf(data, placeOfTown(), Date.now())
-  const [title, text] = wordsOf(outlook, town.properties.name, data.image_utc, Date.now())
-  const from = element('p', ['Es una estimación, no una alerta.', oddsOf(outlook), ''].filter((part) => part !== null).join(' '))
+  if (!town) return
+  const outlook = data && outlookOf(data, placeOfTown(), Date.now())
+  const [title, text] = data ? wordsOf(outlook, town.properties.name, data.image_utc, Date.now())
+    : [noData ? `Sin datos: no se sabe si llega una tormenta a ${town.properties.name}` : 'Cargando la última imagen…']
+  const from = element('p', data ? ['Es una estimación, no una alerta.', oddsOf(outlook), ''].filter((part) => part !== null).join(' ') : '')
   from.className = 'credits'
   from.append(smnLink('Alertas del SMN'))
   const change = Object.assign(element('button', 'Cambiar'), { type: 'button', ariaLabel: 'Cambiar de localidad' })
@@ -567,12 +568,13 @@ function drawTown() {
   const where = element('p', here ? 'Tu ubicación' : labelOf(town, towns))
   where.className = 'where'
   where.append(change)
-  const see = outlook.cell && Object.assign(element('button', 'Ver esa tormenta'), { type: 'button' })
+  const see = outlook?.cell && Object.assign(element('button', 'Ver esa tormenta'), { type: 'button' })
   see?.addEventListener('click', () => {
     $('town').open = false
     openCell(outlook.cell, [town.geometry.coordinates])
   })
-  const answer = [where, element('h2', title), element('p', text), see, ...risksOfTown(), from].filter(Boolean)
+  const risks = alerts || noAlerts ? risksOfTown() : [] // nothing while they load
+  const answer = [where, element('h2', title), text && element('p', text), see, ...risks, from].filter(Boolean)
   // Announced only when it changes.
   if ($('town-answer').innerHTML !== answer.map((part) => part.outerHTML).join('')) $('town-answer').replaceChildren(...answer)
 }
@@ -623,8 +625,7 @@ function openTown(next) {
   toLatest()
   chooseTown(next)
   $('town-answer').focus()
-  if (!data) return
-  const { cell } = outlookOf(data, placeOfTown(), Date.now())
+  const cell = data && outlookOf(data, placeOfTown(), Date.now()).cell
   goTo([town.geometry.coordinates, ...(cell ? [[cell.lon, cell.lat]] : [])], STORM_ZOOM)
 }
 
@@ -933,6 +934,7 @@ async function refresh() {
       $('status').classList.add('stale')
       noData = true
       drawNotice()
+      drawTown()
     }
   }
 }
