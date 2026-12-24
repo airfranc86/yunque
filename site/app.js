@@ -1,13 +1,14 @@
 import { AttributionControl, Map, Marker, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
 import { expectedOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
 import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, strayCoresOf, thenOf, townNear } from './geo.js'
-import { mapStyle, NEAR_ZOOM, RISK, THEMES, unlisted } from './mapstyle.js'
+import { BLANK, mapStyle, NEAR_ZOOM, RISK, THEMES, unlisted } from './mapstyle.js'
 import { alarmOf, alertFactOf, alertsAt, callsOf, hazardsOf, isSame, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
 import { tripPanel } from './trip-panel.js'
 import { follow, mayFollow, ring, setLoud } from './watch.js'
 
 const DATA = 'data/'
+const SEE_CLOUDS = 'Ver dónde está cubierto'
 const LOST = 'Esta celda ya no se distingue: pudo unirse a otra, dividirse, deshacerse o irse al mar.'
 const ASK_TOWN = 'Mi ciudad o mi ruta'
 const TRIP_ZOOM = 9
@@ -40,6 +41,7 @@ const $ = (id) => document.getElementById(id)
 
 let map
 let theme = 'dark'
+let cloudy = false // the map shows every cloud instead of the storms. Never when the page opens
 let ready = false // the map can be drawn on
 let data = null
 let shown = 0
@@ -80,6 +82,11 @@ const collection = (features) => ({ type: 'FeatureCollection', features })
 const feature = (type, coordinates, properties) => ({ type: 'Feature', geometry: { type, coordinates }, properties })
 const isLatest = () => !data || shown === data.frames.length - 1 // without data there is no earlier image on the map
 const isPlaying = () => Boolean(timer || loading)
+const pictureOf = ({ url, clouds }) => (cloudy ? clouds : url) // the clouds of an image may be missing
+const drawSky = () => {
+  const picture = pictureOf(data.frames[shown])
+  map.getSource('sky').updateImage({ url: picture ? DATA + picture : BLANK })
+}
 const cellOf = (id) => data.cells.find((cell) => cell.id === id)
 const isLow = ({ view }) => Boolean(view) && !expired // fog of old data may have lifted
 const signOf = (a) => (isLow(a) ? 'fog' : a.taf?.storm ? 'storm' : 'plane')
@@ -125,6 +132,7 @@ function growProjections(only = null) {
 
 function drawFrame() {
   drawTime()
+  if (cloudy) drawNotice() // without its clouds, an image would look like a clear sky
   if (!ready) return
   const frame = data.frames[shown]
   const latest = isLatest()
@@ -135,7 +143,7 @@ function drawFrame() {
   marks = [...centres.map(({ cell, lat, lon }) => ({ cell, lat, lon })), ...airports.map((a) => ({ airport: a, lat: a.lat, lon: a.lon }))]
   map.getSource('airports').setData(collection(airports.map((a) => feature('Point', [a.lon, a.lat], { sign: signOf(a) }))))
   drawRisks()
-  map.getSource('sky').updateImage({ url: DATA + frame.url })
+  drawSky()
   map.getSource('cores').setData(collection((frame.cores ?? []).map((line) => feature('LineString', line, {}))))
   map.getSource('cells').setData(
     collection(centres.map(({ cell, lat, lon, flashes }) => feature('Point', [lon, lat], { id: cell.id, level: cell.level, quiet: isQuiet(flashes) }))),
@@ -192,6 +200,8 @@ function drawNotice() {
   if (noData) text = `No se pudieron cargar los datos${noAlerts ? ' ni las alertas del SMN' : ''}: no se sabe si hay tormentas. Nuevo intento en 2 minutos.`
   else if (noMap) text = 'Este navegador no puede mostrar el mapa (falta WebGL). La lista está en "Celdas".'
   else if (expired) text = `Datos atrasados, de las ${clock(data.image_utc)}. Las flechas vuelven con la próxima imagen.`
+  else if (cloudy && data && !pictureOf(data.frames[shown])) text = 'No hay imagen de nubes a esta hora: no se sabe dónde está cubierto.'
+  else if (cloudy && noSky) text = 'No se pudo cargar la imagen de las nubes.'
   else if (noAlerts) text = 'No se pudieron leer las alertas del SMN: pueden faltar en el mapa.'
   else if (shrunk) text = 'El navegador muestra esta página como en una computadora, y todo queda muy chico. Para agrandarla: menú ⋮, "Sitio para computadoras", y destildarlo.'
   else if (noSky) text = 'No se pudo cargar la imagen del satélite. Las celdas y sus flechas se muestran igual.'
@@ -462,6 +472,7 @@ function toLatest() {
 
 /** Opens a storm: its card, its route, and its arrow and circles growing again. `also` are other places to keep in view. */
 function openCell(cell, also) {
+  showClouds(false)
   selected = cell.id
   airport = lost = null
   led = false
@@ -476,6 +487,7 @@ function openCell(cell, also) {
 }
 
 function openAirport(a) {
+  showClouds(false)
   if (!airport) unfolded = $('card-full').open
   toLatest()
   lost = null
@@ -831,7 +843,7 @@ async function toggleLoud(on) {
 
 /** The hint goes away for good the first time that a cell is opened. */
 function drawHint() {
-  $('hint').hidden = !ready || !data?.cells.length || recall(HINT_KEY) === 'used' || !$('card').hidden
+  $('hint').hidden = !ready || cloudy || !data?.cells.length || recall(HINT_KEY) === 'used' || !$('card').hidden
 }
 
 function forgetHint() {
@@ -868,7 +880,7 @@ async function play(from) {
   const turn = (loading = {})
   playButtons('play', 'Cargando…', undefined, '…')
   drawCard()
-  const frames = data.frames.map(({ url }) => Object.assign(new Image(), { src: DATA + url }))
+  const frames = data.frames.map(pictureOf).filter(Boolean).map((picture) => Object.assign(new Image(), { src: DATA + picture }))
   let done = 0
   const count = () => loading === turn && playButtons('play', `Cargando ${++done} de ${frames.length}`, undefined, `${done}/${frames.length}`)
   await Promise.allSettled(frames.map((frame) => frame.decode().finally(count)))
@@ -1022,12 +1034,34 @@ function setTheme(next) {
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).backgroundColor
   document.querySelector(`input[name="theme"][value="${next}"]`).checked = true
   if (!ready) return
-  for (const { id, paint = {}, layout } of mapStyle(next).layers) {
+  for (const [name, draw] of Object.entries(pictures)) map.updateImage(name, draw())
+  paintMap()
+}
+
+/** The colours of the map and what it shows. */
+function paintMap() {
+  for (const { id, paint = {}, layout } of mapStyle(theme, cloudy).layers) {
     for (const [name, value] of Object.entries(paint)) map.setPaintProperty(id, name, value)
     if (layout?.visibility) map.setLayoutProperty(id, 'visibility', layout.visibility)
   }
-  for (const [name, draw] of Object.entries(pictures)) map.updateImage(name, draw())
   paintChosen()
+}
+
+/** Goes from the storms to the clouds and back, with the same place and the same hour in view. */
+function showClouds(on) {
+  if (!ready || on === cloudy) return
+  stop()
+  openRisk(null)
+  hover(null)
+  cloudy = on
+  selected = airport = lost = null
+  document.documentElement.classList.toggle('cloudy', on)
+  $('see-cloud').ariaPressed = String(on)
+  $('see-cloud').title = on ? 'Volver a las tormentas' : SEE_CLOUDS
+  paintMap()
+  if (data) drawFrame()
+  drawCard()
+  drawNotice()
 }
 
 /** What the page remembers from the last visit; private windows may refuse to keep it. */
@@ -1077,13 +1111,12 @@ function hideRepeatedNames() {
   if (ready && towns) map.setFilter('village', unlisted({ features: towns }))
 }
 
-/** Under the zoom: the way back after a storm. */
-const countryControl = {
+/** A button under the zoom. */
+const control = (sign, label, act) => ({
   onAdd() {
-    const button = element('button')
-    Object.assign(button, { type: 'button', title: 'Ver todo el país', ariaLabel: 'Ver todo el país' })
-    button.append(icon('country'))
-    button.addEventListener('click', showCountry)
+    const button = Object.assign(element('button'), { id: `see-${sign}`, type: 'button', title: label, ariaLabel: label })
+    button.append(icon(sign))
+    button.addEventListener('click', act)
     this.box = element('div')
     this.box.className = 'maplibregl-ctrl maplibregl-ctrl-group'
     this.box.append(button)
@@ -1092,7 +1125,7 @@ const countryControl = {
   onRemove() {
     this.box.remove()
   },
-}
+})
 
 function start() {
   map = new Map({
@@ -1109,7 +1142,9 @@ function start() {
   })
   map.touchZoomRotate.disableRotation()
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
-  map.addControl(countryControl, 'top-right')
+  map.addControl(control('country', 'Ver todo el país', showCountry), 'top-right') // the way back after a storm
+  map.addControl(control('cloud', SEE_CLOUDS, () => showClouds(!cloudy)), 'top-right')
+  $('see-cloud').ariaPressed = 'false'
   map.on('movestart', ({ originalEvent }) => {
     moved ||= Boolean(originalEvent)
     led &&= !originalEvent
@@ -1157,7 +1192,7 @@ function start() {
 
 /** The cell or the airport at a place of the screen: first the points, then the clouds. */
 function touched({ point, lngLat }) {
-  if (!ready) return null
+  if (!ready || cloudy) return null
   const seen = map.getZoom() < NEAR_ZOOM ? marks.filter((mark) => mark.cell) : marks
   const near = seen.map((mark) => ({ ...mark, px: map.project([mark.lon, mark.lat]).dist(point) })).filter(({ px }) => px <= TOUCH_PX)
   if (near.length) return near.reduce((best, mark) => (mark.px < best.px ? mark : best))
@@ -1299,7 +1334,7 @@ drawFound()
 refresh()
 setInterval(() => {
   if (document.hidden) return
-  if (noSky) map.getSource('sky').updateImage({ url: DATA + data.frames[shown].url })
+  if (noSky) drawSky()
   refresh()
 }, REFRESH_MS)
 loadTowns()

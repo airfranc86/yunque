@@ -16,10 +16,12 @@ export const THEMES = {
   dark: {
     land: '#44484e', water: '#303338', country: '#9da2aa', state: '#787d85', road: '#565b62', river: '#363a40',
     label: '#f1efe9', region: '#c3c7cc', halo: '#1f2124', move: '#7fe3ff', edge: '#17181b', chosen: '#ffffff', flash: '#cdbcff', sky: 0.9,
+    cloud: 0.95, cloudLight: 1, border: '#1f2328',
   },
   relief: {
     land: '#e4e8df', water: '#b9cbd6', country: '#5d6167', state: '#8b8f8d', road: '#c2c1b8', river: '#a9c0cd',
     label: '#1d2125', region: '#50555a', halo: '#f7f8f5', move: '#0b4fa8', edge: '#ffffff', chosen: '#e0006c', flash: '#5b3da8', sky: 0.85,
+    cloud: 0.92, cloudLight: 0.45, border: '#23282d',
   },
 }
 
@@ -56,7 +58,12 @@ const besidePoint = {
   'text-radial-offset': 0.6, 'text-justify': 'auto', 'text-padding': 2,
 }
 
-export function mapStyle(theme) {
+/** What talks about storms: the view of the clouds hides it, so that the two never compete. */
+const STORMS = new Set(['cores', 'zones', 'airports', 'risks', 'risk-area', 'route', 'arrows', 'cells'])
+
+/** One of the two maps, with the storms or with the clouds. The four have the same layers, so changing one for another only repaints.
+    The pictures of the clouds are white: the light map darkens them, and the borders go over them in black. */
+export function mapStyle(theme, cloudy = false) {
   const c = THEMES[theme]
   const visibility = theme === 'relief' ? 'visible' : 'none'
   const base = (id, type, sourceLayer, rest) => ({ id, type, source: 'base', 'source-layer': sourceLayer, ...rest })
@@ -101,14 +108,14 @@ export function mapStyle(theme) {
         minzoom: 7, filter: isClass('motorway', 'trunk', 'primary'),
         paint: { 'line-color': c.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.8, 11, 2.5] },
       }),
-      { id: 'sky', type: 'raster', source: 'sky', paint: { 'raster-fade-duration': 0, 'raster-opacity': c.sky } },
+      { id: 'sky', type: 'raster', source: 'sky', paint: { 'raster-fade-duration': 0, 'raster-opacity': cloudy ? c.cloud : c.sky, 'raster-brightness-max': cloudy ? c.cloudLight : 1 } },
       base('state-line', 'line', 'boundary', {
         filter: ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]],
-        paint: { 'line-color': c.state, 'line-width': 1, 'line-dasharray': [3, 2] },
+        paint: { 'line-color': cloudy ? c.border : c.state, 'line-width': 1, 'line-dasharray': [3, 2] },
       }),
       base('country-line', 'line', 'boundary', {
         filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]],
-        paint: { 'line-color': c.country, 'line-width': 1.3 },
+        paint: { 'line-color': cloudy ? c.border : c.country, 'line-width': 1.3 },
       }),
 
       { id: 'zone', type: 'fill', source: 'zones', paint: { 'fill-color': c.move, 'fill-opacity': dimmed(byLevel(0.14, 0.11, 0.06)) } },
@@ -187,6 +194,6 @@ export function mapStyle(theme) {
         },
         paint: { 'text-color': c.label, 'text-halo-color': c.halo, 'text-halo-width': 2.2 },
       },
-    ],
+    ].map((layer) => (STORMS.has(layer.source) ? { ...layer, layout: { ...layer.layout, visibility: cloudy ? 'none' : 'visible' } } : layer)),
   }
 }

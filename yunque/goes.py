@@ -165,8 +165,8 @@ def _crop_slices(y: np.ndarray, x: np.ndarray) -> tuple[slice, slice]:
     return slice(rows[0] - 1, rows[-1] + 2), slice(cols[0] - 1, cols[-1] + 2)
 
 
-def read_crop(source, utc: datetime) -> Image:
-    """Reads the map area of a full-disk file, in degrees Celsius."""
+def read_area(source, name: str, utc: datetime) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A variable of a full-disk file over the map area, and the scan angles of its rows and columns."""
     try:
         with h5py.File(source, "r") as f:
             lon_0 = float(f["goes_imager_projection"].attrs["longitude_of_projection_origin"][0])
@@ -174,13 +174,19 @@ def read_crop(source, utc: datetime) -> Image:
                 raise SatelliteError(f"the satellite is at longitude {lon_0}, expected {LON_0}")
             y, x = axis(f["y"]), axis(f["x"])
             rows, cols = _crop_slices(y, x)
-            cmi = f["CMI"]
-            raw = cmi[rows, cols]
-            kelvin = raw * float(cmi.attrs["scale_factor"][0]) + float(cmi.attrs["add_offset"][0])
-            top_c = np.where(raw == cmi.attrs["_FillValue"][0], np.nan, kelvin - KELVIN)
+            field = f[name]
+            raw = field[rows, cols]
+            values = raw * float(field.attrs["scale_factor"][0]) + float(field.attrs["add_offset"][0])
+            values[raw == field.attrs["_FillValue"][0]] = np.nan
     except (OSError, KeyError) as error:
         raise SatelliteError(f"cannot read the image of {utc:%Y-%m-%d %H:%M} UTC: {error}") from error
-    missing = float(np.isnan(top_c).mean())
+    missing = float(np.isnan(values).mean())
     if missing > MAX_MISSING:
         raise SatelliteError(f"{missing:.0%} of the image of {utc:%Y-%m-%d %H:%M} UTC is missing")
-    return Image(utc=utc, top_c=top_c.astype("f4"), y=y[rows], x=x[cols])
+    return values, y[rows], x[cols]
+
+
+def read_crop(source, utc: datetime) -> Image:
+    """Reads the map area of a full-disk file, in degrees Celsius."""
+    kelvin, y, x = read_area(source, "CMI", utc)
+    return Image(utc=utc, top_c=(kelvin - KELVIN).astype("f4"), y=y, x=x)

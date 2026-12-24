@@ -15,13 +15,14 @@ These are estimates, not alerts. Official alerts for Argentina come from the
 | `yunque/goes.py` | Finds and downloads the images, crops Argentina, converts to °C, satellite grid to latitude and longitude |
 | `yunque/glm.py` | Reads the flashes seen by the satellite in the 10 minutes that each image takes |
 | `yunque/height.py` | Reads the height of the cloud tops worked out by NOAA (ACHA) |
+| `yunque/clouds.py` | Reads how likely a cloud is at each pixel, worked out by NOAA (ACM) |
 | `yunque/gfs.py` | Reads single fields of the GFS weather model of NOAA, a few tens of KB of files of 40 MB |
 | `yunque/tropopause.py` | How cold the tropopause of the day is at each place, and the usual one of each month if it is missing |
 | `yunque/coast.py` | Tells the open sea from the land, with `yunque/land.png` |
 | `yunque/cells.py` | Finds the cells and counts the flashes of each one. The thresholds start here; its comment says where they are repeated |
 | `yunque/tracks.py` | Matches cells between images: speed, bearing, trend |
 | `yunque/cores.py` | Follows each active core between images, to tell where its lightning is going |
-| `yunque/render.py` | Draws each image as a WebP aligned with the map |
+| `yunque/render.py` | Draws each image as two WebP aligned with the map: the storms and all the clouds |
 | `yunque/metar.py` | Reads the reports and forecasts of the airports |
 | `yunque/alerts.py` | Reads the storm alerts of the SMN |
 | `yunque/run.py` | One complete run. It continues from the last published `data/cells.json` and catches up on missed images |
@@ -33,7 +34,7 @@ These are estimates, not alerts. Official alerts for Argentina come from the
 
 ```bash
 uv sync
-uv run python -m yunque.run --out public   # the first run downloads 12 images and their lightning, about 430 MB
+uv run python -m yunque.run --out public   # the first run downloads 12 images, their clouds and their lightning, about 730 MB
 uv run python -m http.server 8000 --directory public
 ```
 
@@ -288,6 +289,28 @@ The alarm is only for the place of the device, and only while the page is open (
 - With the phone locked, or with another application in front, there is no alarm. That needs a server that sends
   notifications.
 
+## Clouds
+
+The button with a cloud shows where it is covered, with fog and low clouds too. In the picture of the storms they cannot
+be seen: in band 13 they are as warm as the ground. This view uses the cloud probability that NOAA works out from several
+bands of each image, the same by day, at night and at dawn. Its pictures are read only when the button is pressed.
+
+Compared with the reports of the airports in 12 images of June and July of 2026, picked for having fog. These are the
+244 reports of fog, or of a broken or overcast layer up to 6,500 ft, without a higher cloud over it:
+
+| | Reports | In the picture of the storms | In the one of the clouds |
+|---|---|---|---|
+| Night (3 images) | 59 | 41% | 71% |
+| Dawn (6 images) | 123 | 29% | 69% |
+| Day (3 images) | 62 | 35% | 95% |
+
+- The fainter the tone, the less likely or the lower the cloud. Below a probability of 30% nothing is drawn.
+- It was not measured how often a clear sky is drawn as covered: an airport that reports no significant cloud can still
+  have some above 5,000 ft.
+- The satellite cannot tell fog from a low cloud, so the page does not use this view to warn about the road.
+- A low cloud is placed as if it were 1.5 km high, and a high one as in the picture of the storms.
+- Without the file of NOAA that image has no clouds, and the page says so instead of showing a clear sky.
+
 ## Airports
 
 Reports (METAR) and forecasts (TAF) come from NOAA's [Aviation Weather Center](https://aviationweather.gov/data/api/),
@@ -330,7 +353,8 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 - A cold high cloud without a storm can count as a cell. Those without flashes have a hollow point.
 - The satellite sees about 70 to 90% of the flashes, cannot tell which ones reach the ground, and sees almost nothing south
   of 52° S. Flashes say nothing about rain or hail.
-- The height of 12 km is the same for every cloud: a storm of 17 km is still 5 km off, and a low cloud up to 10 km.
+- In the picture of the storms the height of 12 km is the same for every cloud: a storm of 17 km is still 5 km off, and a
+  low cloud up to 10 km.
 - A storm whose cold core is cut by the edge of the area (longitude −76 to −52, latitude −56 to −20) gets no point and no
   arrow. Until 2026-12-23 it was enough that its cloud touched the edge, which in the north-east is common: on the five
   nights above, the active cores with an arrow went from 41 to 58%. The tables of "Where the point is" and

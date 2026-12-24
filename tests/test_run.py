@@ -63,8 +63,13 @@ def ceiling(utc):
     return np.full((181, 360), -66.0)
 
 
-def execute(out, now, bucket, flashes=lightning, heights=high, tropopause=ceiling):
-    return run.run(out, now, bucket.keys, bucket.download, flashes, lambda _: [], heights, tropopause)
+def clear(image):
+    """No clouds at all."""
+    return np.zeros(image.top_c.shape)
+
+
+def execute(out, now, bucket, flashes=lightning, heights=high, tropopause=ceiling, covers=clear):
+    return run.run(out, now, bucket.keys, bucket.download, flashes, lambda _: [], heights, tropopause, covers)
 
 
 def read(out):
@@ -100,8 +105,8 @@ def test_a_late_run_catches_up_keeps_the_id_and_drops_old_frames(tmp_path):
     data = read(tmp_path)
     assert data["cells"][0]["id"] == first_id
     files = sorted(p.name for p in (tmp_path / "data" / "frames").iterdir())
-    assert files == sorted(f["url"].split("/")[1] for f in data["frames"])
-    assert len(files) == run.FRAMES
+    assert files == sorted(f[name].split("/")[1] for f in data["frames"] for name in ("url", "clouds"))
+    assert len(files) == 2 * run.FRAMES
 
 
 def test_one_broken_image_does_not_stop_the_run(tmp_path):
@@ -146,6 +151,7 @@ def test_after_a_long_outage_the_old_pictures_are_not_shown_as_the_last_two_hour
         airports=lambda _: [],
         heights=high,
         ceiling=ceiling,
+        covers=clear,
     )
     times = [f["utc"] for f in read(tmp_path)["frames"]]
     assert times == ["2026-12-23T00:30:00Z", "2026-12-23T00:40:00Z", "2026-12-23T00:50:00Z"]
@@ -171,11 +177,12 @@ def test_restore_without_a_published_site_starts_from_zero(tmp_path):
     assert not (tmp_path / "b" / "data" / "cells.json").exists()
 
 
-def test_restore_ignores_frame_names_that_leave_the_folder(tmp_path):
+@pytest.mark.parametrize("name", ["url", "clouds"])
+def test_restore_ignores_frame_names_that_leave_the_folder(tmp_path, name):
     published, fresh = tmp_path / "a", tmp_path / "b"
     execute(published, NOON, Bucket())
     data = read(published)
-    data["frames"][0]["url"] = "../../evil.webp"
+    data["frames"][0][name] = "../../evil.webp"
     (published / "data" / "cells.json").write_text(json.dumps(data), "utf-8")
     run.restore(published.as_uri(), fresh)
     assert not (fresh / "data" / "cells.json").exists()
@@ -193,6 +200,7 @@ def test_no_data_at_all_is_a_failure_so_an_empty_page_is_never_published(tmp_pat
         {"image_utc": "2026-12-22T21:50:00"},  # no time zone
         {"next_id": "7"},
         {"frames": [{"utc": "2026-12-22T21:50:00Z", "url": "../../evil.webp"}]},
+        {"frames": [{"utc": "2026-12-22T21:50:00Z", "url": "frames/20261222T2150Z.webp", "clouds": "/x"}]},
     ],
 )
 def test_previous_data_that_cannot_be_true_starts_from_zero(tmp_path, change):
@@ -227,8 +235,8 @@ TURN = {"from_deg": 140, "to_deg": 270, "from_utc": "2026-12-22T21:00:00Z", "to_
 
 
 def with_airports(out, now, airports):
-    bucket = Bucket()
-    return run.run(out, now, bucket.keys, bucket.download, lightning, lambda _: airports, high, ceiling)
+    bucket, reports = Bucket(), lambda _: airports
+    return run.run(out, now, bucket.keys, bucket.download, lightning, reports, high, ceiling, clear)
 
 
 def test_only_the_airports_near_a_cell_are_published(tmp_path):
@@ -371,3 +379,27 @@ def test_a_storm_at_sea_is_not_published_and_its_flashes_are_not_counted_apart(t
     data = read(tmp_path)
     assert [(c["lon"] < -57, c["flashes"]) for c in data["cells"]] == [(True, 2)]
     assert data["flashes_outside"] == 0
+
+
+def test_without_the_clouds_the_map_goes_on_and_that_image_has_none(tmp_path):
+    def broken(_):
+        raise goes.SatelliteError("no field")
+
+    execute(tmp_path, NOON, Bucket())
+    execute(tmp_path, NOON + timedelta(minutes=10), Bucket(), covers=broken)
+    *before, last = [f["clouds"] for f in read(tmp_path)["frames"]]
+    assert last is None and all((tmp_path / "data" / url).exists() for url in before)
+    run.restore(tmp_path.as_uri(), tmp_path / "new")
+    assert snapshot(tmp_path / "new")["data/cells.json"] == snapshot(tmp_path)["data/cells.json"]
+
+
+def test_the_images_published_before_there_were_clouds_are_kept(tmp_path):
+    execute(tmp_path, NOON, Bucket())
+    data = read(tmp_path)
+    for frame in data["frames"]:
+        (tmp_path / "data" / frame.pop("clouds")).unlink()
+    (tmp_path / "data" / "cells.json").write_text(json.dumps(data), "utf-8")
+    run.restore(tmp_path.as_uri(), tmp_path / "new")
+    assert execute(tmp_path / "new", NOON + timedelta(minutes=10), Bucket()) == 1
+    frames = read(tmp_path / "new")["frames"]
+    assert len(frames) == run.FRAMES and [bool(f.get("clouds")) for f in frames] == [False] * 11 + [True]

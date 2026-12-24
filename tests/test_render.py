@@ -52,3 +52,38 @@ def test_the_edge_of_a_storm_has_no_colours_that_are_not_in_the_legend():
     seen = np.unique(picture[picture[..., 3] > 90][:, :3], axis=0).astype(float)
     assert len(seen) > 5
     assert max(np.linalg.norm(legend - colour, axis=1).min() for colour in seen) < 25
+
+
+def covered(image, probability):
+    webp = render.clouds(image, np.broadcast_to(probability, image.top_c.shape))
+    return np.asarray(Picture.open(io.BytesIO(webp)).convert("RGBA"))
+
+
+def test_a_low_cloud_is_drawn_where_it_is_and_the_clear_sky_is_transparent():
+    warm = image([])  # as warm as the ground: the picture of the storms shows nothing
+    y, x = goes.latlon_to_scan(-31.4, -64.2, 1500.0)
+    # So small that it would be somewhere else if it were placed as high as a storm.
+    fog = np.hypot(warm.y[:, None] - y, warm.x[None, :] - x) < 3 * (warm.x[1] - warm.x[0])
+    picture = covered(warm, fog)
+    assert picture.shape == (render.HEIGHT, render.WIDTH, 4)
+    assert pixel(picture, -31.4, -64.2)[3] > 150
+    assert pixel(picture, -31.4, -62.5)[3] == 0
+    assert pixel(picture, -50.0, -60.0)[3] == 0  # outside the hand-made image
+
+
+def test_the_surer_and_the_higher_the_cloud_the_stronger_its_tone():
+    unlikely, maybe, sure = (pixel(covered(image([]), p), -31.4, -64.2)[3] for p in (0.2, 0.6, 1.0))
+    storm = pixel(covered(image([(-31.4, -64.2, 12, -75)]), 1.0), -31.4, -64.2)[3]
+    assert unlikely == 0 < maybe < sure < storm
+
+
+def test_a_high_cloud_is_in_the_same_place_as_in_the_picture_of_the_storms():
+    storm = image([(-31.4, -64.2, 6, -75)])
+    picture = covered(storm, image([(-31.4, -64.2, 8, -75)]).top_c < 0)
+    shown = np.asarray(Picture.open(io.BytesIO(render.frame(storm))).convert("RGBA"))
+    assert (picture[..., 3][shown[..., 3] > 240] > 200).all()
+
+
+def test_the_clouds_have_a_single_colour():
+    picture = covered(image([(-31.4, -64.2, 12, -75)]), 1.0)
+    assert len(np.unique(picture[picture[..., 3] > 0][:, :3], axis=0)) == 1

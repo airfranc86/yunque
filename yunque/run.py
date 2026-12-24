@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from yunque import alerts, cells, cores, glm, goes, height, metar, render, tracks, tropopause
+from yunque import alerts, cells, clouds, cores, glm, goes, height, metar, render, tracks, tropopause
 
 log = logging.getLogger("yunque")
 
@@ -30,7 +30,15 @@ LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publish
 MARGINS_KM = {"30": 41, "60": 64}
 
 SITE = Path(__file__).parent.parent / "site"
-FRAME_URL = re.compile(r"frames/\d{8}T\d{4}Z\.webp")
+FRAME_URL = re.compile(r"frames/\d{8}T\d{4}Z(-clouds)?\.webp")
+
+
+def _pictures(frames: list[dict]) -> list[str]:
+    """The files of some frames: the storms and, unless they could not be read, the clouds."""
+    urls = [url for f in frames for url in (f["url"], f.get("clouds")) if url is not None]
+    if not all(FRAME_URL.fullmatch(url) for url in urls):
+        raise ValueError("unexpected frame name")
+    return urls
 
 
 def _load_previous(path: Path, now: datetime) -> tuple[tracks.State, tuple[cores.Core, ...], list[dict]]:
@@ -50,8 +58,7 @@ def _load_previous(path: Path, now: datetime) -> tuple[tracks.State, tuple[cores
             raise ValueError(f"impossible image time: {state.utc}")
         if not isinstance(state.next_id, int):
             raise ValueError("next_id is not a number")
-        if not all(FRAME_URL.fullmatch(f["url"]) for f in frames):
-            raise ValueError("unexpected frame name")
+        _pictures(frames)
         return state, active, frames
     except (ValueError, KeyError, TypeError) as error:
         log.warning("previous data is damaged, starting from zero: %s", error)
@@ -73,6 +80,15 @@ def _heights(image: goes.Image, read: Callable[[goes.Image], np.ndarray]) -> np.
         return read(image)
     except goes.SatelliteError as error:
         log.warning("no cloud height: %s", error)
+        return None
+
+
+def _clouds(image: goes.Image, read: Callable[[goes.Image], np.ndarray]) -> bytes | None:
+    """Without the clouds the map goes on, and their view says that this image has none."""
+    try:
+        return render.clouds(image, read(image))
+    except goes.SatelliteError as error:
+        log.warning("no clouds: %s", error)
         return None
 
 
@@ -119,6 +135,7 @@ def run(
     airports: Callable[[datetime], list[dict] | None] = metar.airports,
     heights: Callable[[goes.Image], np.ndarray] = height.heights,
     ceiling: Callable[[datetime], np.ndarray] = tropopause.read,
+    covers: Callable[[goes.Image], np.ndarray] = clouds.probability,
 ) -> int:
     """Processes every image that is not published yet. Returns how many were added."""
     data_dir = out / "data"
@@ -136,6 +153,7 @@ def run(
     places = {a["code"]: (a["lat"], a["lon"]) for a in reports or ()}
     tropopause_c = _tropopause(now, ceiling)
     drawn: dict[str, bytes] = {}
+    added = 0
     outside = None  # flashes far from every cell in the latest image
     for key in new:
         try:
@@ -147,18 +165,23 @@ def run(
         found = cells.detect(image, seen, places, _heights(image, heights), tropopause_c)
         outside = None if seen is None else len(seen) - sum(c.flashes or 0 for c in found)
         state = tracks.update(state, found, image.utc)
-        url = f"frames/{image.utc:%Y%m%dT%H%MZ}.webp"
+        name = f"frames/{image.utc:%Y%m%dT%H%MZ}"
+        url, cover_url = f"{name}.webp", None
         drawn[url] = render.frame(image)
+        if cover := _clouds(image, covers):
+            cover_url = f"{name}-clouds.webp"
+            drawn[cover_url] = cover
         lines = None if seen is None else cells.active_cores(image, seen)
         active = cores.update(active, lines or [], state)
-        frames = [*frames, {"utc": tracks.iso(image.utc), "url": url, "cores": lines}]
+        frames = [*frames, {"utc": tracks.iso(image.utc), "url": url, "clouds": cover_url, "cores": lines}]
+        added += 1
         log.info("%s: %d cells", tracks.iso(image.utc), len(state.tracks))
     if not drawn:
         raise goes.SatelliteError(f"none of the {len(new)} new images could be read")
 
     oldest = tracks.iso(state.utc - LOOKBACK)  # after an outage, older pictures are not "the last 2 hours"
     frames = [f for f in frames if f["utc"] >= oldest][-FRAMES:]
-    keep = {f["url"] for f in frames}
+    keep = set(_pictures(frames))
     (data_dir / "frames").mkdir(parents=True, exist_ok=True)
     for url in keep & drawn.keys():
         (data_dir / url).write_bytes(drawn[url])
@@ -185,7 +208,7 @@ def run(
     for path in (data_dir / "frames").iterdir():
         if f"frames/{path.name}" not in keep:
             path.unlink()
-    return len(drawn)
+    return added
 
 
 def restore(site_url: str, out: Path) -> None:
@@ -193,10 +216,7 @@ def restore(site_url: str, out: Path) -> None:
     base = f"{site_url.rstrip('/')}/data"
     try:
         raw = goes.fetch(f"{base}/cells.json", tries=2)
-        urls = [f["url"] for f in json.loads(raw)["frames"]]
-        if not all(FRAME_URL.fullmatch(u) for u in urls):
-            raise ValueError("unexpected frame name")
-        pictures = {u: goes.fetch(f"{base}/{u}", tries=2) for u in urls}
+        pictures = {u: goes.fetch(f"{base}/{u}", tries=2) for u in _pictures(json.loads(raw)["frames"])}
     except (goes.SatelliteError, ValueError, KeyError, TypeError) as error:
         log.warning("no published data to continue from, starting from zero: %s", error)
         return

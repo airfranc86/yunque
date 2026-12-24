@@ -27,6 +27,10 @@ _Avoid_: Lightning jump, alert
 **Flashes outside the cells** (rayos fuera de las celdas):
 Flashes more than 20 km away from every cell. They can belong to storms that are just being born.
 
+**Cloud view** (nubes):
+The map with every cloud, low or high, instead of the storms. Its tone goes from clear (despejado) to covered (cubierto).
+_Avoid_: Fog map, cloud layer
+
 **Airport report** (METAR):
 What an airport observed at a given time: wind, storm, rain, hail. It tells what already happened, once an hour or when the weather changes suddenly.
 _Avoid_: Forecast

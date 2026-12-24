@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { mapStyle, NEAR_ZOOM, THEMES, unlisted } from './mapstyle.js'
@@ -12,6 +13,9 @@ const contrast = (a, b) => {
   const [low, high] = [brightness(a), brightness(b)].sort((x, y) => x - y)
   return (high + 0.05) / (low + 0.05)
 }
+const python = readFileSync(new URL('../yunque/render.py', import.meta.url), 'utf8')
+const CLOUD = python.match(/^CLOUD = \((.+)\)/m)[1].split(',').map(Number)
+const LOW_TONE = Number(python.match(/^LOW_TONE = ([\d.]+)/m)[1])
 const layer = (theme, id) => mapStyle(theme).layers.find((l) => l.id === id)
 
 test('both maps have the same layers, so changing one for the other only repaints', () => {
@@ -125,5 +129,28 @@ test('what cannot be seen yet of a trip is told from the rest, and its dangers g
     assert.equal(layer(theme, 'trip').paint['line-dasharray'], undefined)
     assert.ok(ids.indexOf('trip-storm') > ids.indexOf('trip') && ids.indexOf('trip-halo') > ids.indexOf('sky'))
     assert.ok(ids.indexOf('trip-end') < ids.indexOf('arrow-halo')) // the storms stay over the road
+  }
+})
+
+test('the view of the clouds has the same layers and hides only what talks about storms', () => {
+  for (const theme of Object.keys(THEMES)) {
+    const [storms, clouds] = [mapStyle(theme).layers, mapStyle(theme, true).layers]
+    assert.deepEqual(clouds.map(({ id }) => id), storms.map(({ id }) => id))
+    const hidden = clouds.filter(({ layout }, i) => layout?.visibility === 'none' && storms[i].layout?.visibility !== 'none')
+    assert.deepEqual([...new Set(hidden.map(({ source }) => source))].sort(), ['airports', 'arrows', 'cells', 'cores', 'risk-area', 'risks', 'route', 'zones'])
+    // The page only repaints, so what goes away has to come back.
+    for (const { id } of hidden) assert.equal(storms.find((l) => l.id === id).layout.visibility, 'visible', id)
+  }
+})
+
+test('the clouds stand out from the land and the water of both maps', () => {
+  for (const [theme, { land, water }] of Object.entries(THEMES)) {
+    const { 'raster-brightness-max': light, 'raster-opacity': opacity } = mapStyle(theme, true).layers.find((l) => l.id === 'sky').paint
+    const over = (ground, tone) => '#' + CLOUD.map((c, i) => {
+      const under = parseInt(ground.slice(1 + 2 * i, 3 + 2 * i), 16)
+      return Math.round(under + (c * light - under) * opacity * tone).toString(16).padStart(2, '0')
+    }).join('')
+    for (const ground of [land, water]) assert.ok(contrast(over(ground, LOW_TONE), ground) >= 1.8, `${theme} ${ground} ${contrast(over(ground, LOW_TONE), ground)}`)
+    assert.equal(mapStyle(theme).layers.find((l) => l.id === 'sky').paint['raster-brightness-max'], 1) // the storms keep their colours
   }
 })
