@@ -1,6 +1,6 @@
 /** What the SMN warns about, and when a storm deserves an alarm where the person is. No DOM here. */
 
-import { clock, distance, isInside, overlap } from './geo.js'
+import { cellAt, clock, distance, isInside } from './geo.js'
 import { wordsOf } from './town.js'
 
 const AHEAD_MS = 24 * 3600 * 1000
@@ -12,6 +12,7 @@ const ORDER = Object.keys(COLOURS)
 export const SURE = 40 // minutes: up to here 7 of 10 storms arrived, and later only half, see the README
 const SAME_KM = 15 // on the road: closer than this, two alarms may be about the same storm
 const APART_KM = 30 // two storms farther apart than this call each by itself; not measured
+const ROOM = 0.5 // degrees: more than what a point of a cloud covers around it
 const SHELTER = 'Buscar refugio en un edificio, una casa o un vehículo cerrado.' // the advice of the SMN
 
 export const isCurrent = (alert, now) => Date.parse(alert.from_utc) <= now && Date.parse(alert.to_utc) > now
@@ -39,9 +40,14 @@ export function whenOf({ from_utc: from, to_utc: to }, now) {
 }
 
 /** What the card of a storm says about the alerts that its cloud touches. `unread` tells that some could not be read. */
-export function alertFactOf(found, { lat, lon, area }, now, { unread = null, abroad = false } = {}) {
-  const cloud = area.map(([y, x]) => [x, y])
-  const alert = toCome(found, now).find(({ areas }) => areas.some((ring) => isInside(ring, lat, lon) || overlap(cloud, ring)))
+export function alertFactOf(found, cell, now, { unread = null, abroad = false } = {}) {
+  const cloud = [[cell.lat, cell.lon], ...(cell.area ?? [])] // places that it covers, not its outline
+  const [south, west] = [0, 1].map((i) => Math.min(...cloud.map((place) => place[i])) - ROOM)
+  const [north, east] = [0, 1].map((i) => Math.max(...cloud.map((place) => place[i])) + ROOM)
+  // Most areas are far away, and looking at each one point by point would hold a phone.
+  const isFar = (ring) => [([, lat]) => lat < south, ([, lat]) => lat > north, ([lon]) => lon < west, ([lon]) => lon > east].some((out) => ring.every(out))
+  const touches = (ring) => !isFar(ring) && (cloud.some(([lat, lon]) => isInside(ring, lat, lon)) || ring.some(([lon, lat]) => cellAt([cell], lat, lon)))
+  const alert = toCome(found, now).find(({ areas }) => areas.some(touches))
   if (!alert) {
     const none = abroad ? 'El SMN solo emite alertas para Argentina.' : 'Sin alertas del SMN por tormentas en esta zona en las próximas 24 horas.'
     return { icon: 'warning', tone: 'plain', text: unread ?? `${none} Eso no descarta el peligro.` }

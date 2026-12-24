@@ -55,17 +55,6 @@ export function isInside(line, lat, lon) {
   return inside
 }
 
-const sideOf = ([ax, ay], [bx, by], [x, y]) => Math.sign((bx - ax) * (y - ay) - (by - ay) * (x - ax))
-
-/** If two closed lines of [lon, lat] share some ground: their edges cross, or one is inside the other. */
-export function overlap(one, other) {
-  const crossed = one.some((b, i) => other.some((d, j) => {
-    const [a, c] = [one.at(i - 1), other.at(j - 1)]
-    return sideOf(a, b, c) !== sideOf(a, b, d) && sideOf(c, d, a) !== sideOf(c, d, b)
-  }))
-  return crossed || isInside(other, one[0][1], one[0][0]) || isInside(one, other[0][1], other[0][0])
-}
-
 /** Closed ring of [lon, lat] points around a place. */
 export function circle(lat, lon, km, steps = 48) {
   const ring = Array.from({ length: steps }, (_, i) => destination(lat, lon, (i * 360) / steps, km))

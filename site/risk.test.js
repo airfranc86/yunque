@@ -113,15 +113,19 @@ test('the alarm of a storm stays closed while it moves, and says nothing of one 
 })
 
 test('the card of a storm says which alert its cloud touches, and that none does not mean no danger', () => {
-  const storm = (lat, lon) => ({ lat, lon, area: [[lat - 1, lon - 1], [lat - 1, lon + 1], [lat + 1, lon + 1], [lat + 1, lon - 1]] })
+  // The points of an area are not its outline: they cover the cloud, about 35 km apart.
+  const steps = [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9]
+  const storm = (lat, lon, area = steps.flatMap((y) => steps.map((x) => [lat + y, lon + x]))) => ({ lat, lon, area, track: [[utc, lat, lon, -70, lat, lon, 0]] })
   const told = (alerts, cell, unread) => alertFactOf(alerts, cell, NOW, { unread })
   const active = { icon: 'warning', risk: 'yellow', text: 'Alerta amarilla del SMN por tormentas. Vigente hasta las 18:00.' }
   assert.deepEqual(told(found(alert(now)), storm(-31, -64)), active)
-  assert.deepEqual(told(found(alert(now)), storm(-29.5, -64)), active) // only its edge
-  assert.deepEqual(told(found(alert({ ...now, areas: [square(-64.1, -31.1, 0.2)] })), storm(-31.5, -64.5)), active) // a small area under the cloud
-  assert.deepEqual(told(found(alert(now)), { ...storm(-31.9, -64), area: [[-32.1, -64]] }), active) // a small cloud has one point, which is not its middle
-  const band = [[-70, -31.6], [-60, -31.6], [-60, -31.4], [-70, -31.4]]
-  assert.deepEqual(told(found(alert({ ...now, areas: [band] })), storm(-31, -64)), active) // it crosses the cloud, without a corner of one inside the other
+  assert.deepEqual(told(found(alert(now)), storm(-29.2, -62.2)), active) // only the last point of a corner
+  assert.deepEqual(told(found(alert({ ...now, areas: [square(-64.2, -31.2, 0.1)] })), storm(-31.5, -64.5)), active) // a small area under the cloud, between its points
+  assert.deepEqual(told(found(alert(now)), storm(-31.9, -64, [[-32.4, -64]])), active) // a small cloud has one point, which is not its middle
+  assert.deepEqual(told(found(alert({ ...now, areas: [square(-64.05, -31.85, 0.1)] })), storm(-32, -64, [[-32, -64]])), active) // 17 km from its only point, still under the cloud
+  const bay = steps.flatMap((y) => steps.filter((x) => Math.abs(y) > 0.5 || x < 0).map((x) => [-31 + y, -64 + x])) // a cloud with a hollow in the east
+  assert.equal(told(found(alert({ ...now, areas: [square(-63.2, -31.05, 0.1)] })), storm(-31, -64.5, bay)).risk, undefined) // in the hollow, not under the cloud
+  assert.equal(told(found(alert(now)), { ...storm(-27, -65.5), area: undefined }).risk, undefined) // data of an earlier version
   const none = told(found(alert(now)), storm(-27, -65.5))
   assert.equal(none.risk, undefined)
   assert.equal(none.text, 'Sin alertas del SMN por tormentas en esta zona en las próximas 24 horas. Eso no descarta el peligro.')
