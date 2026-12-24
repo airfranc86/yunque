@@ -185,8 +185,8 @@ export function distance(lat1, lon1, lat2, lon2) {
   return EARTH_KM * RAD * Math.hypot(lat2 - lat1, (lon2 - lon1) * Math.cos(lat1 * RAD))
 }
 
-/** Where a place is, by the nearest town: `a 23 km de Olavarría`. Null if there is none, or no list of them yet. */
-export function placeOf(towns, lat, lon) {
+/** The town that tells where a place is, with its distance, or null. */
+export function townNear(towns, lat, lon) {
   let near = { km: FAR_KM }
   let known = { km: KNOWN_KM }
   for (const { geometry: { coordinates }, properties } of towns ?? []) {
@@ -195,7 +195,13 @@ export function placeOf(towns, lat, lon) {
     if (km < known.km && properties.people >= KNOWN_PEOPLE) known = { km, ...properties }
   }
   const town = known.name ? known : near
-  if (!town.name) return null
+  return town.name ? town : null
+}
+
+/** Where a place is, by the nearest town: `a 23 km de Olavarría`. Null if there is none, or no list of them yet. */
+export function placeOf(towns, lat, lon) {
+  const town = townNear(towns, lat, lon)
+  if (!town) return null
   const name = [town.name, COUNTRIES[town.country]].filter(Boolean).join(', ')
   return town.km < 1 ? `sobre ${name}` : `a ${Math.round(town.km)} km de ${name}`
 }

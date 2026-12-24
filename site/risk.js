@@ -38,6 +38,18 @@ export function whenOf({ from_utc: from, to_utc: to }, now) {
   return Date.parse(from) <= now ? `Vigente hasta ${end}` : `Desde ${at(Date.parse(from))} hasta ${end}`
 }
 
+/** What the card of a storm says about the alerts that its cloud touches. `unread` tells that some could not be read. */
+export function alertFactOf(found, { lat, lon, area = [] }, now, { unread = null, abroad = false } = {}) {
+  const cloud = area.map(([y, x]) => [x, y])
+  const touches = (ring) => isInside(ring, lat, lon) || cloud.some(([x, y]) => isInside(ring, y, x)) || ring.some(([x, y]) => isInside(cloud, y, x))
+  const alert = toCome(found, now).find(({ areas }) => areas.some(touches))
+  if (!alert) {
+    const none = abroad ? 'Fuera de Argentina no hay alertas del SMN.' : 'Sin alertas del SMN por tormentas en esta zona en las próximas 24 horas.'
+    return { icon: 'warning', tone: 'plain', text: (!abroad && unread) || `${none} Eso no descarta el peligro.` }
+  }
+  return { icon: 'warning', risk: alert.level, text: [`${titleOf(alert)}.`, `${whenOf(alert, now)}.`, unread].filter(Boolean).join(' ') }
+}
+
 /** The dangers that a text of the SMN names, or an empty text. Yunque cannot see hail or wind. */
 export function hazardsOf(text) {
   const plain = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

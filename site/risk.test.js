@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isInside } from './geo.js'
-import { alarmOf, alertsAt, callsOf, hazardsOf, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
+import { alarmOf, alertFactOf, alertsAt, callsOf, hazardsOf, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 
 const NOW = Date.parse('2026-12-23T19:45:00Z') // 16:45 in Argentina
 const utc = '2026-12-23T19:30:00Z'
@@ -110,6 +110,25 @@ test('the alarm of a storm stays closed while it moves, and says nothing of one 
   assert.equal(told({ ...alarm('a', -64), road: [120, 130] }), false) // another stretch of the road, as before
   assert.equal(told(alarm('b', -63.8)), true) // another one, 19 km away
   assert.equal(told(alarm('b', -63.5)), false) // 47 km away
+})
+
+test('the card of a storm says which alert its cloud touches, and that none does not mean no danger', () => {
+  const storm = (lat, lon) => ({ lat, lon, area: [[lat - 1, lon - 1], [lat - 1, lon + 1], [lat + 1, lon + 1], [lat + 1, lon - 1]] })
+  const told = (alerts, cell, unread) => alertFactOf(alerts, cell, NOW, { unread })
+  const active = { icon: 'warning', risk: 'yellow', text: 'Alerta amarilla del SMN por tormentas. Vigente hasta las 18:00.' }
+  assert.deepEqual(told(found(alert(now)), storm(-31, -64)), active)
+  assert.deepEqual(told(found(alert(now)), storm(-29.5, -64)), active) // only its edge
+  assert.deepEqual(told(found(alert({ ...now, areas: [square(-64.1, -31.1, 0.2)] })), storm(-31.5, -64.5)), active) // a small area under the cloud
+  const none = told(found(alert(now)), storm(-27, -65.5))
+  assert.equal(none.risk, undefined)
+  assert.equal(none.text, 'Sin alertas del SMN por tormentas en esta zona en las próximas 24 horas. Eso no descarta el peligro.')
+  // Without all of them, it does not say that there is none.
+  assert.equal(told(null, storm(-27, -65.5), 'No se pudieron leer.').text, 'No se pudieron leer.')
+  assert.equal(told(found(alert(now)), storm(-31, -64), 'No se pudieron leer todas.').text, `${active.text} No se pudieron leer todas.`)
+  // The SMN is the service of Argentina, but its areas may reach a cloud with its middle across the border.
+  const abroad = (cell) => alertFactOf(found(alert(now)), cell, NOW, { unread: 'No se pudieron leer.', abroad: true })
+  assert.equal(abroad(storm(-27, -65.5)).text, 'Fuera de Argentina no hay alertas del SMN. Eso no descarta el peligro.')
+  assert.equal(abroad(storm(-31, -64)).text, `${active.text} No se pudieron leer.`)
 })
 
 test('an area without height does not break the map', () => {

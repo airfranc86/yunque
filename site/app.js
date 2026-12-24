@@ -1,8 +1,8 @@
 import { AttributionControl, Map, Marker, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
 import { expectedOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
-import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, thenOf } from './geo.js'
+import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, thenOf, townNear } from './geo.js'
 import { mapStyle, NEAR_ZOOM, RISK, THEMES, unlisted } from './mapstyle.js'
-import { alarmOf, alertsAt, callsOf, hazardsOf, isSame, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
+import { alarmOf, alertFactOf, alertsAt, callsOf, hazardsOf, isSame, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
 import { tripPanel } from './trip-panel.js'
 import { follow, mayFollow, ring, setLoud } from './watch.js'
@@ -252,12 +252,13 @@ const airportRow = (a, open) => row({
 const hasWeather = ({ sky }) => Boolean(sky && (sky.storm || sky.rain || sky.hail))
 
 /** One fact: its icon on a tile and what it says. */
-function fact({ icon: name, tone, turn, text }) {
+function fact({ icon: name, tone = '', risk: level, turn, text }) {
   const item = element('li')
   const sign = icon(name)
   if (turn !== undefined) sign.style.rotate = `${turn}deg`
   const tile = element('span')
   tile.className = `tile ${tone}`
+  if (level) tile.dataset.risk = level
   tile.append(sign)
   item.append(tile, element('span', text))
   return item
@@ -305,8 +306,10 @@ function aheadOf(cell) {
 
 const cellText = (cell) => {
   const known = factsOf(cell, expired)
+  const abroad = (townNear(towns, cell.lat, cell.lon)?.country ?? 'AR') !== 'AR'
+  const alert = alerts || noAlerts ? [alertFactOf(alerts, cell, Date.now(), { unread: alertsNote(), abroad })] : [] // nothing while they load
   return {
-    text: [facts(known.slice(0, 2))],
+    text: [facts([...known.slice(0, 2), ...alert])],
     more: [...(known.length > 2 ? [facts(known.slice(2))] : []), ...aheadOf(cell), ...airportsOf(cell)],
     raw: [table([['En lo alto de la nube', degrees(cell.top_c)], ...(cell.tropopause_c == null ? [] : [['Tropopausa en ese lugar', degrees(cell.tropopause_c)]])])],
   }
@@ -887,6 +890,7 @@ async function loadAlerts() {
   noAlerts = !alerts || areOld()
   drawNotice()
   drawRisks()
+  drawCard()
   drawTown()
   trip.draw()
 }

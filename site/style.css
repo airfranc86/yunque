@@ -122,6 +122,7 @@ button svg, :is(footer, #card, #town) summary svg { flex: none; width: 1rem; hei
 .tile.flash { --tile: var(--flash); color: var(--on-flash); }
 .tile.level { --tile: var(--level); color: #14161a; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
 .tile.fog { --tile: var(--ink); color: var(--panel); }
+.tile[data-risk] { --tile: var(--risk); color: #14161a; }
 /* In the unfolded parts of the help each one is a paragraph. */
 .sheet .facts, .sheet details .key { gap: 0.9rem; }
 .sheet .facts li, .sheet details .key li { align-items: start; }
