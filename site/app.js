@@ -69,6 +69,7 @@ let noSky = false // the satellite picture failed
 let timer = null
 let loading = null // the playback that waits for its images
 let growing = 0
+let noData = false // not even the first image could be read
 let expired = false // the latest image is so old that its arrows talk about the past
 let noMap = false
 let noBaseMap = false
@@ -188,7 +189,8 @@ function drawNotice() {
   let text = ''
   const shrunk = navigator.maxTouchPoints > 0 && isShrunk({ width: innerWidth, height: innerHeight }, screen)
   document.documentElement.classList.toggle('shrunk', shrunk)
-  if (noMap) text = 'Este navegador no puede mostrar el mapa (falta WebGL). La lista está en "Celdas".'
+  if (noData) text = 'No se pudieron cargar los datos: no se sabe si hay tormentas. Nuevo intento en 2 minutos.'
+  else if (noMap) text = 'Este navegador no puede mostrar el mapa (falta WebGL). La lista está en "Celdas".'
   else if (expired) text = `Datos atrasados, de las ${clock(data.image_utc)}. Las flechas vuelven con la próxima imagen.`
   else if (noAlerts) text = 'No se pudieron leer las alertas del SMN: pueden faltar en el mapa.'
   else if (shrunk) text = 'El navegador muestra esta página como en una computadora, y todo queda muy chico. Para agrandarla: menú ⋮, "Sitio para computadoras", y destildarlo.'
@@ -908,6 +910,7 @@ async function refresh() {
     const follow = !data || isLatest()
     const previous = data?.frames[shown].utc
     data = next
+    noData = false
     const same = data.frames.findIndex((f) => f.utc === previous)
     $('slider').max = data.frames.length - 1
     $('slider').parentElement.style.setProperty('--steps', Math.max(1, data.frames.length - 1))
@@ -926,8 +929,10 @@ async function refresh() {
     if (data) drawStatus()
     else {
       $('status').ariaLive = 'polite'
-      $('status').textContent = 'No se pudieron cargar los datos. Nuevo intento en 2 minutos.'
+      $('status').textContent = 'Sin datos'
       $('status').classList.add('stale')
+      noData = true
+      drawNotice()
     }
   }
 }
