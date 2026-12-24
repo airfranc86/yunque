@@ -18,8 +18,8 @@ log = logging.getLogger(__name__)
 BUCKET = "https://noaa-goes19.s3.amazonaws.com"
 FILE_PREFIX = "OR_ABI-L2-CMIPF-M6C13_G19_s"
 
-# Area shown on the map, in degrees: Argentina and its borders.
-WEST, EAST, SOUTH, NORTH = -76.0, -52.0, -56.0, -20.0
+# Area shown on the map, in degrees: Argentina, its borders and the south of Brazil.
+WEST, EAST, SOUTH, NORTH = -76.0, -47.0, -56.0, -20.0
 
 # GOES imager projection, NOAA Product Definition and Users' Guide Vol. 5, section 4.2.8.
 R_EQ, R_POL = 6378137.0, 6356752.31414

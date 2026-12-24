@@ -77,7 +77,7 @@ def test_crop_covers_the_area_in_celsius_and_marks_missing_pixels():
     lat, lon = goes.pixel_latlon(image)
     assert lat.shape == image.top_c.shape == lon.shape
     assert np.nanmin(lat) <= -56 and np.nanmax(lat) >= -20
-    assert np.nanmin(lon) <= -76 and np.nanmax(lon) >= -52
+    assert np.nanmin(lon) <= -76 and np.nanmax(lon) >= -47
     assert np.nanmedian(image.top_c) == pytest.approx(200 - 273.15, abs=0.05)
     row, col = np.argwhere(np.isnan(image.top_c))[0]
     assert np.isnan(image.top_c).sum() == 1

@@ -28,6 +28,7 @@ LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publish
 
 # 80th percentile of the error in scripts/backtest.py (see README): 40.9 and 63.6 km.
 MARGINS_KM = {"30": 41, "60": 64}
+BOUNDS = {"west": goes.WEST, "south": goes.SOUTH, "east": goes.EAST, "north": goes.NORTH}
 
 SITE = Path(__file__).parent.parent / "site"
 FRAME_URL = re.compile(r"frames/\d{8}T\d{4}Z(-clouds)?\.webp")
@@ -49,8 +50,8 @@ def _load_previous(path: Path, now: datetime) -> tuple[tracks.State, tuple[cores
         return zero, (), []
     try:
         data = json.loads(path.read_text("utf-8"))
-        if data.get("method") != METHOD:
-            log.info("previous data was worked out in another way, starting from zero")
+        if data.get("method") != METHOD or data.get("bounds") != BOUNDS:  # old pictures would be stretched
+            log.info("previous data was worked out in another way or over another area, starting from zero")
             return zero, (), []
         state, frames = tracks.from_json(data), list(data["frames"])
         active = cores.from_json(data["cores"])
@@ -193,7 +194,7 @@ def run(
     payload = {
         "method": METHOD,
         "generated_utc": tracks.iso(now),
-        "bounds": {"west": goes.WEST, "south": goes.SOUTH, "east": goes.EAST, "north": goes.NORTH},
+        "bounds": BOUNDS,
         "frames": frames,
         "margins_km": MARGINS_KM,
         "flashes_outside": outside,

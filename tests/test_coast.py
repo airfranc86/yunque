@@ -21,6 +21,9 @@ from yunque import coast
         (-30.7, -62.6, False),  # Mar Chiquita, a lake
         (-51.7, -59.0, False),  # Malvinas
         (-54.3, -67.5, False),  # Tierra del Fuego
+        (-30.03, -51.23, False),  # Porto Alegre
+        (-27.6, -48.55, False),  # Florianopolis, on its island
+        (-30.0, -47.5, True),  # off Rio Grande do Sul
     ],
 )
 def test_sea_and_land(lat, lon, sea):
@@ -29,6 +32,6 @@ def test_sea_and_land(lat, lon, sea):
 
 def test_no_town_is_at_sea():
     towns = json.loads((Path(__file__).parent.parent / "site" / "cities.json").read_text("utf-8"))["features"]
-    places = [t["geometry"]["coordinates"] for t in towns if t["properties"]["country"] in ("AR", "UY")]
+    places = [t["geometry"]["coordinates"] for t in towns if "province" in t["properties"]]  # of the search
     lon, lat = np.array(places).T
     assert len(places) > 1000 and not coast.at_sea(lat, lon).any()

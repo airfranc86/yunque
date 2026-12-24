@@ -1,6 +1,6 @@
 # Yunque
 
-A page that shows where each storm cell over Argentina is heading. By Francisco Aucar.
+A page that shows where each storm cell over Argentina, its neighbours and the south of Brazil is heading. By Francisco Aucar.
 
 Every 10 minutes a GitHub Actions job reads the newest NOAA GOES-19 infrared image, finds the areas of very cold
 cloud top, follows them from one image to the next and publishes the page on GitHub Pages. The page only draws.
@@ -178,11 +178,12 @@ taken by their lightning before looking at the result:
 
 ## Does it come to my town?
 
-The search takes one of the 1,187 Argentine towns of `site/cities.json` and answers with the active cores of the latest
-image (`site/town.js`). Each core goes on with its motion (see "Active cores") for 60 minutes. If it passes within 15 km of
+The search takes a town of `site/cities.json`, 1,187 of Argentina, 154 of Uruguay, 172 of Paraguay and 1,225 of Paraná,
+Santa Catarina and Rio Grande do Sul, and answers with the active cores of the latest image (`site/town.js`). Each core goes on with its motion (see "Active cores") for 60 minutes. If it passes within 15 km of
 the town, plus 0.2 km per minute ahead, the storm is coming. The town is kept in the browser and is never sent.
 
-Measured on 214 images of five nights of December 2026 (1, 8, 13, 18 and 22), over 650 towns at least 25 km apart.
+Measured on 214 images of five nights of December 2026 (1, 8, 13, 18 and 22), over 650 Argentine towns at least 25 km
+apart. The odds of the page come from these: in the other countries they are not measured.
 "Lightning" is one flash or more within 15 km of the town from 10 to 60 minutes after the start of the image:
 
 | Answer | Times | Followed by lightning |
@@ -261,6 +262,7 @@ images that arrive 17 minutes late:
 
 The storm alerts are those of the SMN, the Argentine weather service, from its public CAP feed (`yunque/alerts.py`). Yunque
 repeats them and never makes its own. The colour comes from the severity: Moderate is yellow, Severe orange, Extreme red.
+They are for Argentina only: for a town or a trip abroad the page says so, not that there are none.
 
 - Each run asks for the two lists of the feed and only for the documents that it does not have yet. The SMN allows 200
   requests every 10 minutes. The first run needs two rounds.
@@ -355,7 +357,7 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
   of 52° S. Flashes say nothing about rain or hail.
 - In the picture of the storms the height of 12 km is the same for every cloud: a storm of 17 km is still 5 km off, and a
   low cloud up to 10 km.
-- A storm whose cold core is cut by the edge of the area (longitude −76 to −52, latitude −56 to −20) gets no point and no
+- A storm whose cold core is cut by the edge of the area (longitude −76 to −47, latitude −56 to −20) gets no point and no
   arrow. Until 2026-12-23 it was enough that its cloud touched the edge, which in the north-east is common: on the five
   nights above, the active cores with an arrow went from 41 to 58%. The tables of "Where the point is" and
   "Following it" were measured before that.

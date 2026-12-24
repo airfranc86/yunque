@@ -19,9 +19,59 @@ def names(*rows):
 
 def test_small_argentine_towns_go_in_but_only_larger_ones_from_the_neighbours():
     found = names(
-        row("Achiras", -33.17, -64.99, people=2000), row("Aldea", -31, -57, country="UY", people=2000)
+        row("Achiras", -33.17, -64.99, people=2000), row("Aldea", -20.5, -64, country="BO", people=2000)
     )
     assert found == ["Achiras"]
+
+
+REGIONS = {"UY.15": "Salto", "PY.11": "Itapúa", "BR.23": "Rio Grande do Sul", "BR.27": "São Paulo"}
+
+
+def test_small_towns_of_uruguay_paraguay_and_the_south_of_brazil_go_in_with_their_region():
+    found = cities.select(
+        [
+            row("Belén", -30.8, -57.8, country="UY", people=2000, province="15"),
+            row("Capitán Miranda", -27.2, -55.8, country="PY", people=2000, province="11"),
+            row("Torres", -29.3, -49.7, country="BR", people=2000, province="23"),
+            row("Iguape", -24.7, -47.6, country="BR", people=2000, province="27"),  # not one of the south
+            row("Santos", -23.96, -48.0, country="BR", people=400000, province="27"),
+        ],
+        REGIONS,
+    )["features"]
+    assert {f["properties"]["name"]: f["properties"].get("province") for f in found} == {
+        "Belén": "Salto",
+        "Capitán Miranda": "Itapúa",
+        "Torres": "Rio Grande do Sul",
+        "Santos": None,
+    }
+
+
+def test_a_town_outside_the_picture_is_not_offered_by_the_search():
+    found = cities.select([row("Norte", -19.0, -58.0, country="PY", province="11")], REGIONS)["features"]
+    assert "province" not in found[0]["properties"]
+
+
+def test_the_names_of_the_regions_drop_their_english_word():
+    lines = [
+        "PY.06\tCentral Department\tCentral Department\t1\n",
+        "PY.22\tAsuncion\tAsuncion\t2\n",
+        "BR.18\tParaná\tParana\t3\n",
+    ]
+    assert cities.read_regions(lines) == {"PY.06": "Central", "PY.22": "Asunción", "BR.18": "Paraná"}
+
+
+def test_the_published_file_offers_the_towns_of_the_neighbours():
+    features = json.loads(Path("site/cities.json").read_text("utf-8"))["features"]
+    offered = [f["properties"] for f in features if "province" in f["properties"]]
+    assert {
+        ("Porto Alegre", "BR"),
+        ("Curitiba", "BR"),
+        ("Florianópolis", "BR"),
+        ("Montevideo", "UY"),
+        ("Asunción", "PY"),
+    } <= {(p["name"], p["country"]) for p in offered}
+    seen = {(p["name"], p["province"], p["country"], p["people"]) for p in offered}  # what the search shows
+    assert len(seen) == len(offered)
 
 
 def test_neighbourhoods_and_places_outside_the_area_stay_out():

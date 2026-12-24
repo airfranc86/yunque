@@ -145,7 +145,7 @@
           </div>
           <div id="town-ask">
             <button id="locate" type="button"><svg aria-hidden="true"><use href="#i-here" /></svg>Usar mi ubicación</button>
-            <label for="town-search">Buscar una localidad argentina</label>
+            <label for="town-search">Buscar una localidad</label>
             <input id="town-search" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" />
             <ul id="town-found" class="rows"></ul>
             <p id="town-help" class="credits" role="status"></p>
@@ -276,7 +276,7 @@
               <li><span class="tile level"><svg aria-hidden="true"><use href="#i-up" /></svg></span><span><b>Crece o se debilita.</b> Según si lo alto de la nube se enfrió o se calentó 2 °C o más en la última media hora.<small><a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">Satélite GOES-19, banda 13 (NOAA)</a></small></span></li>
               <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-cloud" /></svg></span><span><b>Nubes.</b> Qué tan probable es que haya una nube en cada lugar, de día y de noche, según la NOAA.<small><a href="https://www.nesdis.noaa.gov/our-satellites/currently-flying/goes-east-west/goes-r-series-data-products" target="_blank" rel="noopener">Producto ACM del satélite GOES-19 (NOAA)</a></small></span></li>
               <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-plane" /></svg></span><span><b>Aeropuertos.</b> El reporte (METAR) es lo observado, y el pronóstico (TAF), lo esperado.<small><a href="https://aviationweather.gov/" target="_blank" rel="noopener">aviationweather.gov (NOAA)</a></small></span></li>
-              <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-warning" /></svg></span><span><b>Alertas.</b> Las emite el SMN, que es la fuente oficial. Yunque las repite y resume, y puede demorar unos minutos en mostrarlas.<small><a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">Servicio Meteorológico Nacional</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener">CC BY 4.0</a></small></span></li>
+              <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-warning" /></svg></span><span><b>Alertas.</b> Las emite el SMN, que es la fuente oficial, solo para Argentina. Yunque las repite y resume, y puede demorar unos minutos en mostrarlas.<small><a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">Servicio Meteorológico Nacional</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener">CC BY 4.0</a></small></span></li>
               <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-map" /></svg></span><span><b>Mapa.</b> Fondo de OpenFreeMap con datos de OpenStreetMap, relieve de Mapterhorn y ciudades de GeoNames.</span></li>
               <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-car" /></svg></span><span><b>Rutas.</b> Las calcula OSRM en el servidor de FOSSGIS, una asociación sin fines de lucro, con datos de OpenStreetMap.</span></li>
             </ul></details>
@@ -315,7 +315,7 @@
               <summary>Cómo funcionan "Mi ciudad" y "Mi ruta"<svg aria-hidden="true"><use href="#i-caret" /></svg></summary>
               <dl>
                 <dt>Mi ciudad</dt>
-                <dd>Yunque mueve cada núcleo activo según su propio recorrido y la flecha de su celda, durante 60 minutos desde la imagen, y mira si pasa a menos de 15 km de la localidad, con más margen cuanto más lejos en el tiempo. Se probó con cinco noches de diciembre de 2026. Cuando avisó, hubo rayos cerca 9 de cada 10 veces si faltaban hasta 20 minutos, 8 de cada 10 entre 21 y 40, y 5 de cada 10 desde ahí. Aun así solo anticipó 3 de cada 10 llegadas, porque muchas tormentas nacen o crecen cerca. La localidad queda guardada solo en este equipo.</dd>
+                <dd>Yunque mueve cada núcleo activo según su propio recorrido y la flecha de su celda, durante 60 minutos desde la imagen, y mira si pasa a menos de 15 km de la localidad, con más margen cuanto más lejos en el tiempo. Se probó en Argentina con cinco noches de diciembre de 2026. Cuando avisó, hubo rayos cerca 9 de cada 10 veces si faltaban hasta 20 minutos, 8 de cada 10 entre 21 y 40, y 5 de cada 10 desde ahí. Aun así solo anticipó 3 de cada 10 llegadas, porque muchas tormentas nacen o crecen cerca. La localidad queda guardada solo en este equipo.</dd>
                 <dt>Aviso en mi ubicación</dt>
                 <dd>Con la ubicación activada, Yunque avisa en rojo si hay una tormenta con rayos a 15 km o menos, si va hacia ahí y llegaría hasta 40 minutos después de la imagen, o si el SMN da un aviso a muy corto plazo para ese lugar. En naranja, si llegaría entre 41 y 60 minutos después. La imagen llega entre 12 y 22 minutos tarde, así que el aviso se adelanta media hora como mucho. Que no avise no quiere decir que no haya peligro. La ubicación no sale de este equipo ni se guarda.</dd>
                 <dt>Mi ruta</dt>

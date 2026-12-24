@@ -1,6 +1,6 @@
 /** "Does it come to my town?": the search of a town and what its nearest storms are about to do. No DOM here. */
 
-import { ageOf, cellAt, clock, destination, direction, distance, isInside, isMoving } from './geo.js'
+import { ageOf, cellAt, clock, COUNTRIES, destination, direction, distance, isInside, isMoving } from './geo.js'
 
 const RAD = Math.PI / 180
 const MOST = 8 // towns in the answer to a search
@@ -20,33 +20,34 @@ export const SOUTH = -52 // past it the satellite sees almost no lightning
 const ODDS = { under: '3 de cada 10', near: '3 de cada 10', clear: '2 de cada 100' }
 const COMING = [[20, '9 de cada 10'], [40, '8 de cada 10'], [60, '5 de cada 10']] // up to these minutes from the image
 
+const isAbroad = ({ properties }) => properties.country !== 'AR'
 const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const wordsIn = (text) => plain(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 const aliasesOf = (text) => Object.entries(ALIASES).flatMap(([word, short]) => (` ${text} `.includes(` ${word} `) ? short.split(' ') : []))
 
-/** The Argentine towns whose name, or name and province, start with the words of a search. The best known first. */
+/** The towns with a province whose name, province or country start with the words of a search. Argentina, then the best known. */
 export function findTowns(towns, text) {
   const asked = wordsIn(text)
   if (asked.join('').length < 2) return []
   const has = (words) => asked.every((start) => words.some((word) => word.startsWith(start)))
   return towns
-    .filter(({ properties }) => properties.country === 'AR')
+    .filter(({ properties }) => properties.province)
     .map((town) => {
       const name = wordsIn(town.properties.name)
-      const all = [...name, ...wordsIn(town.properties.province ?? '')]
+      const all = [...name, ...wordsIn(town.properties.province), ...wordsIn(COUNTRIES[town.properties.country] ?? '')]
       const rank = name.join(' ').startsWith(asked.join(' ')) ? 0 : has([...name, ...aliasesOf(all.join(' '))]) ? 1 : has(all) ? 2 : 3
       return { town, rank }
     })
     .filter(({ rank }) => rank < 3)
-    .sort((a, b) => a.rank - b.rank || b.town.properties.people - a.town.properties.people)
+    .sort((a, b) => a.rank - b.rank || isAbroad(a.town) - isAbroad(b.town) || b.town.properties.people - a.town.properties.people)
     .slice(0, MOST)
     .map(({ town }) => town)
 }
 
 /** `San Martín, Mendoza`, and its people where two of the same province share their name. */
-export function labelOf({ properties: { name, province, people } }, towns) {
-  const label = [name, province].filter(Boolean).join(', ')
-  const same = towns.filter(({ properties: p }) => p.name === name && p.province === province)
+export function labelOf({ properties: { name, province, country, people } }, towns) {
+  const label = [name, province, COUNTRIES[country]].filter(Boolean).join(', ')
+  const same = towns.filter(({ properties: p }) => p.name === name && p.province === province && p.country === country)
   return same.length > 1 ? `${label} (${people.toLocaleString('es-AR')} habitantes)` : label
 }
 

@@ -2,7 +2,7 @@
 
 const TILES = 'https://tiles.openfreemap.org' // OpenStreetMap data, free and without a key
 const HEIGHTS = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp' // elevation, free and without a key
-const AREA = [[-76, -20], [-52, -20], [-52, -56], [-76, -56]]
+const AREA = [[-76, -20], [-47, -20], [-47, -56], [-76, -56]]
 const NOTHING = { type: 'FeatureCollection', features: [] }
 export const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
 

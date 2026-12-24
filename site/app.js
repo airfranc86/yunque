@@ -2,7 +2,7 @@ import { AttributionControl, Map, Marker, NavigationControl, Popup } from './ven
 import { expectedOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
 import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, strayCoresOf, thenOf, townNear } from './geo.js'
 import { BLANK, mapStyle, NEAR_ZOOM, RISK, THEMES, unlisted } from './mapstyle.js'
-import { alarmOf, alertFactOf, alertsAt, callsOf, hazardsOf, isSame, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
+import { alarmOf, alertFactOf, alertsAt, callsOf, hazardsOf, isSame, middleOf, noAlertsOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
 import { tripPanel } from './trip-panel.js'
 import { follow, mayFollow, ring, setLoud } from './watch.js'
@@ -616,8 +616,11 @@ function setMode(next) {
 function nearestTown() {
   const { lat, lon } = placeOfTown()
   const far = ({ geometry: { coordinates: [x, y] } }) => distance(lat, lon, y, x)
-  return towns.filter(({ properties }) => properties.country === 'AR').reduce((best, one) => (far(one) < far(best) ? one : best))
+  return towns.filter(({ properties }) => properties.province).reduce((best, one) => (far(one) < far(best) ? one : best))
 }
+
+/** If the chosen place is outside Argentina. The place of the device has no country: the nearest town tells it. */
+const townIsAbroad = () => (town.properties.country ?? (towns ? nearestTown().properties.country : 'AR')) !== 'AR'
 
 /** Keeps a town, on this device only, or forgets it. */
 function chooseTown(next) {
@@ -716,7 +719,7 @@ function alertsNote() {
 /** The alert of the chosen place, or a line that says that there is none, or that it is not known. */
 function risksOfTown() {
   const [first, ...others] = alertsAt(alerts, placeOfTown(), Date.now())
-  if (!first) return [element('p', alertsNote() ?? 'Sin alertas del SMN por tormentas en las próximas 24 horas.')]
+  if (!first) return [element('p', alertsNote() ?? noAlertsOf(townIsAbroad(), 'en las próximas 24 horas'))]
   return [riskBox(first, undefined, others.length ? `Después hay ${others.length === 1 ? 'otra' : `otras ${others.length}`} en las próximas 24 horas.` : null)]
 }
 

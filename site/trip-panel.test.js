@@ -26,7 +26,7 @@ const weather = (...storms) => ({ image_utc: IMAGE, cells: storms.flatMap(({ cel
 const lightningAt = (km) => ({ core: stormAt(km, 0).core })
 // Behind a car that drives, on the way to one that stands at km 50.
 const data = weather(stormAt(0, 60))
-const towns = ['Origen', 'Destino'].map((name, i) => ({ geometry: { coordinates: place(i * 400) }, properties: { name, country: 'AR', people: 1000 } }))
+const towns = ['Origen', 'Destino'].map((name, i) => ({ geometry: { coordinates: place(i * 400) }, properties: { name, country: 'AR', province: 'Córdoba', people: 1000 } }))
 
 function fake(name, textContent = '') {
   const node = {
@@ -43,7 +43,7 @@ function fake(name, textContent = '') {
 }
 
 /** A panel whose trip from km 0 is followed from km 50, and how to move the car and the clock. */
-async function followedAt50(seen = data) {
+async function followedAt50(seen = data, list = towns) {
   const nodes = {}
   let watched = null
   document.getElementById = (id) => (nodes[id] ??= fake('div'))
@@ -52,10 +52,10 @@ async function followedAt50(seen = data) {
   const panel = tripPanel({
     element: fake, icon: () => fake('svg'), row: ({ title, open }) => Object.assign(fake('li', title), { open }),
     riskBox: () => fake('div'), credits: (text) => text && fake('p', text), loudButton: () => fake('button'),
-    towns: () => towns, data: () => seen, noData: () => true, alerts: () => null, alertsNote: () => null,
+    towns: () => list, data: () => seen, noData: () => true, alerts: () => null, alertsNote: () => null,
     draw: () => {}, mark: () => {}, go: () => {}, lead: () => {}, changed: () => {},
   })
-  panel.propose(towns[0])
+  panel.propose(list[0])
   nodes['trip-to'].value = 'Destino'
   nodes['trip-to'].on.input()
   nodes['trip-to-found'].kids[0].open()
@@ -190,4 +190,14 @@ test('a car that keeps driving is not warned of what it leaves behind', async (t
   for (const km of [52, 54, 56, 58, 60]) car.after(1, km)
   assert.deepEqual(car.titles(), [])
   assert.ok(car.told().includes('No se ven tormentas'))
+})
+
+test('a trip that leaves Argentina does not say that there are no alerts', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const [from, to] = towns
+  const out = [from, { ...to, properties: { ...to.properties, country: 'BR', province: 'Paraná' } }]
+  const car = await followedAt50(data, out)
+  assert.ok(car.told().includes('El SMN solo emite alertas para Argentina.'))
+  assert.ok(!car.told().includes('Sin alertas del SMN'))
 })

@@ -26,6 +26,9 @@ export function toCome(found, now) {
 
 export const alertsAt = (found, { lat, lon }, now) => toCome(found, now).filter(({ areas }) => areas.some((ring) => isInside(ring, lat, lon)))
 
+/** The SMN only issues alerts for Argentina: outside it, "there are none" would read as "nobody sees a danger". */
+export const noAlertsOf = (abroad, where) => (abroad ? 'El SMN solo emite alertas para Argentina.' : `Sin alertas del SMN por tormentas ${where}.`)
+
 export const titleOf = ({ short, level }) => (short ? 'Aviso del SMN a muy corto plazo' : `Alerta ${COLOURS[level]} del SMN por tormentas`)
 
 /** Its hours, with the day when it is not today. The SMN ends them a second before the hour. */
@@ -55,7 +58,7 @@ export function alertFactOf(found, cell, now, { unread = null, abroad = false } 
   const touches = (ring) => !isFar(ring) && (cloud.some(([lat, lon]) => isInside(ring, lat, lon)) || (cell.area ?? []).some(([lat, lon]) => passesOver(ring, lat, lon)))
   const alert = toCome(found, now).find(({ areas }) => areas.some(touches))
   if (!alert) {
-    const none = abroad ? 'El SMN solo emite alertas para Argentina.' : 'Sin alertas del SMN por tormentas en esta zona en las próximas 24 horas.'
+    const none = noAlertsOf(abroad, 'en esta zona en las próximas 24 horas')
     return { icon: 'warning', tone: 'plain', text: unread ?? `${none} Eso no descarta el peligro.` }
   }
   return { icon: 'warning', risk: alert.level, text: [`${titleOf(alert)}.`, `${whenOf(alert, now)}.`, unread].filter(Boolean).join(' ') }

@@ -12,7 +12,7 @@ const KNOWN_PEOPLE = 5000 // a town that people of other towns know
 const KNOWN_KM = 60 // a known town this close is told instead of a nearer hamlet
 const FAR_KM = 150
 const PAST_C = 5 // this much colder than the tropopause, the top has most probably gone through it
-const COUNTRIES = { BO: 'Bolivia', BR: 'Brasil', CL: 'Chile', PE: 'Perú', PY: 'Paraguay', UY: 'Uruguay' }
+export const COUNTRIES = { BO: 'Bolivia', BR: 'Brasil', CL: 'Chile', PE: 'Perú', PY: 'Paraguay', UY: 'Uruguay' }
 
 export const LEVELS = { intense: 'intensa', strong: 'fuerte', moderate: 'moderada' }
 const TRENDS = {

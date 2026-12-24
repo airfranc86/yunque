@@ -1,8 +1,12 @@
 """Frame drawn for the map."""
 
 import io
+import json
+import re
+from pathlib import Path
 
 import numpy as np
+import pytest
 from PIL import Image as Picture
 
 from tests.helpers import image
@@ -25,8 +29,20 @@ def test_frame_is_aligned_with_the_map_and_transparent_where_the_sky_is_clear():
 
 def test_the_corners_of_the_frame_are_the_corners_of_the_area():
     assert render.pixel_of(-20, -76) == (0, 0)
-    row, col = render.pixel_of(-56, -52)
+    row, col = render.pixel_of(-56, -47)
     assert (row, col) == (render.HEIGHT - 1, render.WIDTH - 1)
+
+
+def test_the_south_of_brazil_is_drawn_as_sharp_as_the_rest():
+    assert goes.EAST >= -47  # Parana ends at 48 west
+    assert render.WIDTH / (goes.EAST - goes.WEST) == pytest.approx(1400 / 24, abs=0.05)
+
+
+def test_the_page_puts_the_picture_over_the_area_that_it_draws():
+    style = (Path(__file__).parent.parent / "site" / "mapstyle.js").read_text("utf-8")
+    corners = json.loads(re.search(r"const AREA = (.*)", style)[1])
+    west, east, south, north = goes.WEST, goes.EAST, goes.SOUTH, goes.NORTH
+    assert corners == [[west, north], [east, north], [east, south], [west, south]]
 
 
 def test_colder_tops_get_another_colour():
@@ -35,7 +51,7 @@ def test_colder_tops_get_another_colour():
 
 
 def test_the_picture_fades_out_at_the_edge_of_the_area():
-    y, x = goes.latlon_to_scan(np.array([-19.0, -57.0]), np.array([-77.0, -50.0]))
+    y, x = goes.latlon_to_scan(np.array([-19.0, -57.0]), np.array([-77.0, -45.0]))
     y, x = np.linspace(y[0], y[1], 900), np.linspace(-0.05, 0.09, 1500)
     everywhere = goes.Image(None, np.full((900, 1500), -45.0), y, x)
     picture = np.asarray(Picture.open(io.BytesIO(render.frame(everywhere))).convert("RGBA"))

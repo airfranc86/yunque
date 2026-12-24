@@ -113,7 +113,7 @@ def test_only_the_storms_whose_core_reaches_the_edge_are_left_out_of_a_cloud():
 
 def test_a_storm_outside_the_map_area_is_not_a_cell():
     img = image([(-31.0, -64.5, 6, -65)])
-    shifted = goes.Image(img.utc, img.top_c, img.y, img.x + 0.04)
+    shifted = goes.Image(img.utc, img.top_c, img.y, img.x + 0.06)  # some 44 degrees west
     assert cells.detect(shifted) == []
 
 

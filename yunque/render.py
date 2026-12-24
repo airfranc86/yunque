@@ -9,9 +9,9 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 
 from yunque import goes
 
-WIDTH = 1400  # finer than the satellite, for smooth edges when the map is enlarged
+WIDTH = 1692  # 58 pixels per degree, finer than the satellite, for smooth edges when the map is enlarged
 FADE = 40  # map pixels over which the picture fades out at the edge of the area
-COLOURS = 128  # about 350 KB a frame, like a lossy WebP, but without its pink and green halos
+COLOURS = 128  # about 400 KB a frame, like a lossy WebP, but without its pink and green halos
 
 # The picture of the clouds: a single colour, stronger where a cloud is surer and higher.
 # The light map darkens it (see site/mapstyle.js).

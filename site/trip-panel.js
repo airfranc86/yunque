@@ -1,6 +1,7 @@
 /** "Mi ruta": the two towns and the hour of a trip, its answer, its line on the map and the car that is followed. The rest of the page comes in `page`. */
 
 import { capital, distance, placeOf } from './geo.js'
+import { noAlertsOf } from './risk.js'
 import { RISK } from './mapstyle.js'
 import { findTowns, labelOf } from './town.js'
 import { alertsOnWay, departureOf, hasArrived, hourOf, lengthOf, offOf, placeOn, pointsOf, roadBetween, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, waitAlarmOf, wordsOfTrip } from './trip.js'
@@ -179,14 +180,16 @@ export function tripPanel(page) {
   }
 
   function alertBoxes(now) {
+    const abroad = [trip.from, trip.to].some(({ properties }) => properties.country !== 'AR')
     if (!onWay.length) {
-      const note = page.alertsNote() ?? 'Sin alertas del SMN por tormentas en el camino, a la hora de pasar.'
+      const note = page.alertsNote() ?? noAlertsOf(abroad, 'en el camino, a la hora de pasar')
       return [note && element('p', note)]
     }
     const worst = onWay.toSorted((a, b) => WORST.indexOf(b.alert.level) - WORST.indexOf(a.alert.level) || a.from.at - b.from.at)
     const boxes = worst.slice(0, MOST_ALERTS).map((one) => page.riskBox(one.alert, `${stretchOf(one, now, kmOf()).join(', ')}.`))
     const more = onWay.length - boxes.length
-    return [...boxes, more > 0 && element('p', more === 1 ? 'Hay otra alerta en el camino.' : `Hay otras ${more} alertas en el camino.`)]
+    const others = more > 0 && element('p', more === 1 ? 'Hay otra alerta en el camino.' : `Hay otras ${more} alertas en el camino.`)
+    return [...boxes, others, abroad && element('p', noAlertsOf(true))]
   }
 
   function draw() {

@@ -35,7 +35,20 @@ test('numbers and usual short forms find the town', () => {
   assert.deepEqual(found('caba'), ['Buenos Aires, Ciudad de Buenos Aires'])
 })
 
-test('nothing is searched with one letter, and towns of other countries stay out', () => {
+const near = (name, province, country, people) => ({ geometry: { coordinates: [-55, -30] }, properties: { name, people, capital: 0, country, province } })
+const abroad = [...towns, near('Torres', 'Rio Grande do Sul', 'BR', 38000), near('Santa Rosa', 'Misiones', 'PY', 20000), near('Santa Rosa', 'La Pampa', 'AR', 100), near('Santa Rosa', 'Rio Grande do Sul', 'BR', 70000)]
+const foundAbroad = (text) => findTowns(abroad, text).map((t) => labelOf(t, abroad))
+
+test('a town of a neighbour with its region is found, with its country, which can be typed too', () => {
+  assert.deepEqual(foundAbroad('torres'), ['Torres, Rio Grande do Sul, Brasil'])
+  assert.deepEqual(foundAbroad('santa rosa paraguay'), ['Santa Rosa, Misiones, Paraguay'])
+})
+
+test('among equal matches the Argentine towns come first', () => {
+  assert.deepEqual(foundAbroad('santa rosa'), ['Santa Rosa, La Pampa', 'Santa Rosa, Rio Grande do Sul, Brasil', 'Santa Rosa, Misiones, Paraguay'])
+})
+
+test('nothing is searched with one letter, and towns without a region stay out', () => {
   assert.deepEqual(found('c'), [])
   assert.deepEqual(found('  '), [])
   assert.deepEqual(found('salto'), [])

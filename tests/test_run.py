@@ -80,7 +80,7 @@ def test_first_run_builds_the_last_frames_and_an_arrow(tmp_path):
     assert execute(tmp_path, NOON, Bucket()) == run.FRAMES
     data = read(tmp_path)
     assert data["image_utc"] == "2026-12-22T22:00:00Z"
-    assert data["bounds"] == {"west": -76.0, "south": -56.0, "east": -52.0, "north": -20.0}
+    assert data["bounds"] == {"west": -76.0, "south": -56.0, "east": -47.0, "north": -20.0}
     assert set(data["margins_km"]) == {"30", "60"}
     assert len(data["frames"]) == run.FRAMES
     assert all((tmp_path / "data" / f["url"]).exists() for f in data["frames"])
@@ -135,6 +135,14 @@ def test_data_worked_out_in_an_earlier_way_is_not_mixed_with_the_new_one(tmp_pat
     old = json.loads(path.read_text("utf-8"))
     del old["method"]
     path.write_text(json.dumps(old), "utf-8")
+    assert execute(tmp_path, NOON, Bucket()) == run.FRAMES
+
+
+def test_pictures_of_another_area_are_not_shown_stretched_over_the_new_one(tmp_path):
+    execute(tmp_path, NOON, Bucket())
+    old = read(tmp_path)
+    old["bounds"]["east"] = -52.0
+    (tmp_path / "data" / "cells.json").write_text(json.dumps(old), "utf-8")
     assert execute(tmp_path, NOON, Bucket()) == run.FRAMES
 
 
