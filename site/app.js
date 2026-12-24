@@ -78,7 +78,7 @@ let copied = 0 // the timer of its message
 
 const collection = (features) => ({ type: 'FeatureCollection', features })
 const feature = (type, coordinates, properties) => ({ type: 'Feature', geometry: { type, coordinates }, properties })
-const isLatest = () => shown === data.frames.length - 1
+const isLatest = () => !data || shown === data.frames.length - 1 // without data there is no earlier image on the map
 const isPlaying = () => Boolean(timer || loading)
 const cellOf = (id) => data.cells.find((cell) => cell.id === id)
 const isLow = ({ view }) => Boolean(view) && !expired // fog of old data may have lifted
@@ -189,7 +189,7 @@ function drawNotice() {
   let text = ''
   const shrunk = navigator.maxTouchPoints > 0 && isShrunk({ width: innerWidth, height: innerHeight }, screen)
   document.documentElement.classList.toggle('shrunk', shrunk)
-  if (noData) text = 'No se pudieron cargar los datos: no se sabe si hay tormentas. Nuevo intento en 2 minutos.'
+  if (noData) text = `No se pudieron cargar los datos${noAlerts ? ' ni las alertas del SMN' : ''}: no se sabe si hay tormentas. Nuevo intento en 2 minutos.`
   else if (noMap) text = 'Este navegador no puede mostrar el mapa (falta WebGL). La lista está en "Celdas".'
   else if (expired) text = `Datos atrasados, de las ${clock(data.image_utc)}. Las flechas vuelven con la próxima imagen.`
   else if (noAlerts) text = 'No se pudieron leer las alertas del SMN: pueden faltar en el mapa.'
@@ -456,7 +456,7 @@ const goToCell = (cell, also = []) => goTo([
 /** Leaves the playback and the earlier images: a cell and an airport open with the latest one. */
 function toLatest() {
   stop()
-  if (data && !isLatest()) show(data.frames.length - 1)
+  if (!isLatest()) show(data.frames.length - 1)
 }
 
 /** Opens a storm: its card, its route, and its arrow and circles growing again. `also` are other places to keep in view. */
@@ -641,7 +641,7 @@ function drawFound() {
 
 /** A triangle for each area with an alert, and a line around the one that was touched, or those of the chosen place or trip. */
 function drawRisks() {
-  if (!ready || !data) return
+  if (!ready) return
   const now = Date.now()
   const shownNow = isLatest() ? toCome(alerts, now) : [] // they talk about now, not about an earlier image
   map.getSource('risks').setData(collection(shownNow.flatMap(({ level, areas }, order) => areas.map((ring) => feature('Point', middleOf(ring), { level, order })))))
@@ -663,7 +663,10 @@ function openRisk(next, at) {
   text.className = 'risk-text'
   const opened = new Popup({ offset: 16, maxWidth: '19rem', locale: { 'Popup.Close': 'Cerrar' } }).setLngLat(at).setDOMContent(text).addTo(map)
   sheet = opened
-  if (map.getContainer().clientWidth < 640) map.panTo(at) // beside the edge of a phone it does not fit
+  const { clientWidth, clientHeight } = map.getContainer()
+  const { hidden, offsetTop, offsetHeight } = $('notice')
+  const down = hidden ? 0 : Math.max(0, offsetTop + offsetHeight + opened.getElement().offsetHeight + 24 - clientHeight / 2) // under the notice
+  if (clientWidth < 640) map.panTo(at, { offset: [0, down] }) // beside the edge of a phone it does not fit
   opened.on('close', () => sheet === opened && openRisk(null))
 }
 
@@ -909,7 +912,7 @@ async function refresh() {
     if (data?.image_utc === next.image_utc) return drawStatus()
     const open = data && cellOf(selected)
     if (open && !airport && !next.cells.some(({ id }) => id === open.id)) lost = `${describe(open, expired)[0]} ${place(open)}`
-    const follow = !data || isLatest()
+    const follow = isLatest()
     const previous = data?.frames[shown].utc
     data = next
     noData = false
@@ -1146,7 +1149,7 @@ function start() {
 
 /** The cell or the airport at a place of the screen: first the points, then the clouds. */
 function touched({ point, lngLat }) {
-  if (!ready || !data) return null
+  if (!ready) return null
   const seen = map.getZoom() < NEAR_ZOOM ? marks.filter((mark) => mark.cell) : marks
   const near = seen.map((mark) => ({ ...mark, px: map.project([mark.lon, mark.lat]).dist(point) })).filter(({ px }) => px <= TOUCH_PX)
   if (near.length) return near.reduce((best, mark) => (mark.px < best.px ? mark : best))
@@ -1154,7 +1157,7 @@ function touched({ point, lngLat }) {
   const [sign] = map.queryRenderedFeatures([[point.x - 12, point.y - 12], [point.x + 12, point.y + 12]], { layers: ['risk'] }).sort((a, b) => far(a) - far(b))
   const alert = sign && toCome(alerts, Date.now())[sign.properties.order]
   if (alert) return { risk: alert, at: sign.geometry.coordinates }
-  const cell = cellAt(data.cells, lngLat.lat, lngLat.lng, isLatest() ? null : data.frames[shown].utc)
+  const cell = data && cellAt(data.cells, lngLat.lat, lngLat.lng, isLatest() ? null : data.frames[shown].utc)
   return cell && { cell }
 }
 
