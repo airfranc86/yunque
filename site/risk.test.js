@@ -119,6 +119,9 @@ test('the card of a storm says which alert its cloud touches, and that none does
   assert.deepEqual(told(found(alert(now)), storm(-31, -64)), active)
   assert.deepEqual(told(found(alert(now)), storm(-29.5, -64)), active) // only its edge
   assert.deepEqual(told(found(alert({ ...now, areas: [square(-64.1, -31.1, 0.2)] })), storm(-31.5, -64.5)), active) // a small area under the cloud
+  assert.deepEqual(told(found(alert(now)), { ...storm(-31.9, -64), area: [[-32.1, -64]] }), active) // a small cloud has one point, which is not its middle
+  const band = [[-70, -31.6], [-60, -31.6], [-60, -31.4], [-70, -31.4]]
+  assert.deepEqual(told(found(alert({ ...now, areas: [band] })), storm(-31, -64)), active) // it crosses the cloud, without a corner of one inside the other
   const none = told(found(alert(now)), storm(-27, -65.5))
   assert.equal(none.risk, undefined)
   assert.equal(none.text, 'Sin alertas del SMN por tormentas en esta zona en las próximas 24 horas. Eso no descarta el peligro.')
@@ -126,9 +129,11 @@ test('the card of a storm says which alert its cloud touches, and that none does
   assert.equal(told(null, storm(-27, -65.5), 'No se pudieron leer.').text, 'No se pudieron leer.')
   assert.equal(told(found(alert(now)), storm(-31, -64), 'No se pudieron leer todas.').text, `${active.text} No se pudieron leer todas.`)
   // The SMN is the service of Argentina, but its areas may reach a cloud with its middle across the border.
-  const abroad = (cell) => alertFactOf(found(alert(now)), cell, NOW, { unread: 'No se pudieron leer.', abroad: true })
-  assert.equal(abroad(storm(-27, -65.5)).text, 'Fuera de Argentina no hay alertas del SMN. Eso no descarta el peligro.')
-  assert.equal(abroad(storm(-31, -64)).text, `${active.text} No se pudieron leer.`)
+  // The nearest town may be across the border and the storm not: what it says is true on both sides.
+  const abroad = (cell, unread) => alertFactOf(found(alert(now)), cell, NOW, { unread, abroad: true }).text
+  assert.equal(abroad(storm(-27, -65.5)), 'El SMN solo emite alertas para Argentina. Eso no descarta el peligro.')
+  assert.equal(abroad(storm(-27, -65.5), 'No se pudieron leer.'), 'No se pudieron leer.')
+  assert.equal(abroad(storm(-31, -64)), active.text)
 })
 
 test('an area without height does not break the map', () => {

@@ -1,6 +1,6 @@
 /** What the SMN warns about, and when a storm deserves an alarm where the person is. No DOM here. */
 
-import { clock, distance, isInside } from './geo.js'
+import { clock, distance, isInside, overlap } from './geo.js'
 import { wordsOf } from './town.js'
 
 const AHEAD_MS = 24 * 3600 * 1000
@@ -39,13 +39,12 @@ export function whenOf({ from_utc: from, to_utc: to }, now) {
 }
 
 /** What the card of a storm says about the alerts that its cloud touches. `unread` tells that some could not be read. */
-export function alertFactOf(found, { lat, lon, area = [] }, now, { unread = null, abroad = false } = {}) {
+export function alertFactOf(found, { lat, lon, area }, now, { unread = null, abroad = false } = {}) {
   const cloud = area.map(([y, x]) => [x, y])
-  const touches = (ring) => isInside(ring, lat, lon) || cloud.some(([x, y]) => isInside(ring, y, x)) || ring.some(([x, y]) => isInside(cloud, y, x))
-  const alert = toCome(found, now).find(({ areas }) => areas.some(touches))
+  const alert = toCome(found, now).find(({ areas }) => areas.some((ring) => isInside(ring, lat, lon) || overlap(cloud, ring)))
   if (!alert) {
-    const none = abroad ? 'Fuera de Argentina no hay alertas del SMN.' : 'Sin alertas del SMN por tormentas en esta zona en las próximas 24 horas.'
-    return { icon: 'warning', tone: 'plain', text: (!abroad && unread) || `${none} Eso no descarta el peligro.` }
+    const none = abroad ? 'El SMN solo emite alertas para Argentina.' : 'Sin alertas del SMN por tormentas en esta zona en las próximas 24 horas.'
+    return { icon: 'warning', tone: 'plain', text: unread ?? `${none} Eso no descarta el peligro.` }
   }
   return { icon: 'warning', risk: alert.level, text: [`${titleOf(alert)}.`, `${whenOf(alert, now)}.`, unread].filter(Boolean).join(' ') }
 }
