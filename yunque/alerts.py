@@ -6,7 +6,8 @@ import re
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 from yunque import goes
@@ -54,8 +55,17 @@ def _links(content: bytes) -> list[str]:
     ]
 
 
-def _utc(text: str) -> str:
-    return iso(datetime.fromisoformat(text).astimezone(UTC))
+def _saved(content: bytes, now: datetime) -> datetime:
+    """When the server saved the document, or the moment of reading if it does not say."""
+    try:
+        return parsedate_to_datetime(content.modified).astimezone(UTC)
+    except (AttributeError, TypeError, ValueError):
+        return now
+
+
+def _utc(text: str, mislabelled: bool) -> str:
+    time = datetime.fromisoformat(text)
+    return iso((time.replace(tzinfo=UTC) if mislabelled else time).astimezone(UTC))
 
 
 def _area(text: str) -> list[list[float]]:
@@ -65,7 +75,7 @@ def _area(text: str) -> list[list[float]]:
     return [[lon, lat] for lat, lon in points]
 
 
-def _alert(content: bytes, link: str) -> dict | None:
+def _alert(content: bytes, link: str, now: datetime) -> dict | None:
     """What a document warns about, or None when it is not a storm alert in force."""
     root = _tree(content)
     info = root.find(f"{CAP}info")
@@ -77,11 +87,15 @@ def _alert(content: bytes, link: str) -> dict | None:
     short, told = SHORT in link, info.findtext(f"{CAP}description") or ""
     if short:  # the title of these ones names the dangers
         told = f"{info.findtext(f'{CAP}event')}. {told}"
+    sent = root.findtext(f"{CAP}sent")
+    # The SMN writes its hours in UTC and labels them -03:00. A document cannot be sent after it was saved, so
+    # one that says so is read as UTC. Once the SMN mends its hours, they are taken as they come.
+    mislabelled = datetime.fromisoformat(sent) - _saved(content, now) > timedelta(hours=1)
     return {
         "short": short,
         "level": level,
-        "from_utc": _utc(info.findtext(f"{CAP}onset") or root.findtext(f"{CAP}sent")),
-        "to_utc": _utc(info.findtext(f"{CAP}expires")),
+        "from_utc": _utc(info.findtext(f"{CAP}onset") or sent, mislabelled),
+        "to_utc": _utc(info.findtext(f"{CAP}expires"), mislabelled),
         "text": " ".join(told.split()),
         "areas": [_area(polygon.text) for polygon in info.iter(f"{CAP}polygon")],
     }
@@ -114,7 +128,7 @@ def read(previous: dict | None, now: datetime, fetch: Callable[..., bytes] = goe
                 log.warning("%s", error)
             else:
                 try:
-                    known[link] = _alert(content, link)
+                    known[link] = _alert(content, link, now)
                 except UNREADABLE as error:
                     log.warning("alert not understood, %s: %r", link, error)
                     known[link] = None

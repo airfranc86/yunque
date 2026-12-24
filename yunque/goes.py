@@ -95,7 +95,13 @@ def parse_listing(xml: str) -> list[str]:
     return sorted(k for k in re.findall(r"<Key>([^<]+)</Key>", xml) if FILE_PREFIX in k)
 
 
-def fetch(url: str, tries: int = 3, timeout: int = 60, span: str | None = None) -> bytes:
+class Content(bytes):
+    """What an address holds, with the hour at which its server saved it, if it tells one."""
+
+    modified: str | None = None
+
+
+def fetch(url: str, tries: int = 3, timeout: int = 60, span: str | None = None) -> Content:
     """The content of an address, or only the bytes of `span`, such as "0-99"."""
     request = urllib.request.Request(url, headers={"Range": f"bytes={span}"} if span else {})
     for attempt in range(1, tries + 1):
@@ -103,7 +109,8 @@ def fetch(url: str, tries: int = 3, timeout: int = 60, span: str | None = None) 
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 if span and response.status != 206:
                     raise SatelliteError(f"{url} did not answer with a part of the file")
-                content = response.read(MAX_BYTES + 1)
+                content = Content(response.read(MAX_BYTES + 1))
+                content.modified = getattr(response, "headers", {}).get("Last-Modified")
                 if len(content) > MAX_BYTES:
                     raise SatelliteError(f"{url} is larger than {MAX_BYTES} bytes")
                 return content

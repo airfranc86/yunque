@@ -248,6 +248,8 @@ repeats them and never makes its own. The colour comes from the severity: Modera
 - Each run asks for the two lists of the feed and only for the documents that it does not have yet. The SMN allows 200
   requests every 10 minutes. The first run needs two rounds.
 - If the feed fails, the last alerts stay published with the hour of their reading, and the page says when it is old.
+- The SMN writes its hours in UTC and labels them as those of Argentina (−03:00). A document that says it was sent after
+  its server saved it is read as UTC.
 - The map shows a triangle for each area with an alert in force or that starts in the next 24 hours.
 - An airport that expects a storm in the next 12 hours, in its TAF, gets a mark even with no cell near.
 - The marks of the airports begin at zoom 5.5 (`NEAR_ZOOM` in `site/mapstyle.js`). With the whole country in view there

@@ -27,7 +27,7 @@ export const alertsAt = (found, { lat, lon }, now) => toCome(found, now).filter(
 
 export const titleOf = ({ short, level }) => (short ? 'Aviso del SMN a muy corto plazo' : `Alerta ${COLOURS[level]} del SMN por tormentas`)
 
-/** Its hours, with the day when it is not today. The SMN ends them at 08:59:59. */
+/** Its hours, with the day when it is not today. The SMN ends them a second before the hour. */
 export function whenOf({ from_utc: from, to_utc: to }, now) {
   const today = Date.parse(DAY.format(now))
   const at = (time) => {

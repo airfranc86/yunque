@@ -127,6 +127,60 @@ def test_a_very_short_term_notice_starts_when_it_was_sent():
     assert alert["text"].startswith("TORMENTAS FUERTES CON CAIDA DE GRANIZO")  # only its title names it
 
 
+def document(sent, expires, saved=None, onset=""):
+    """A document with these hours and, if given, the hour at which the server of the SMN saved it."""
+    text = cap(onset=onset, expires=expires).replace(b"2026-12-23T12:45:18-03:00", sent.encode())
+    page = goes.Content(text)
+    page.modified = saved
+    return page
+
+
+@pytest.mark.parametrize(
+    ("sent", "onset", "expires", "saved", "hours"),
+    [
+        (  # the SMN writes the UTC hour and labels it -03:00: it cannot be saved before it is sent
+            "2026-12-23T23:24:00-03:00",
+            "",
+            "2026-12-24T01:24:00-03:00",
+            "Wed, 23 Dec 2026 23:25:26 GMT",
+            ("2026-12-23T23:24:00Z", "2026-12-24T01:24:00Z"),
+        ),
+        (  # and in the ordinary alerts too
+            "2026-12-23T23:56:50-03:00",
+            "2026-12-24T03:00:00-03:00",
+            "2026-12-24T08:59:59-03:00",
+            "Thu, 24 Dec 2026 00:00:04 GMT",
+            ("2026-12-24T03:00:00Z", "2026-12-24T08:59:59Z"),
+        ),
+        (  # once it writes the hour of Argentina, its label counts
+            "2026-12-23T20:24:00-03:00",
+            "",
+            "2026-12-23T22:24:00-03:00",
+            "Wed, 23 Dec 2026 23:25:26 GMT",
+            ("2026-12-23T23:24:00Z", "2026-12-24T01:24:00Z"),
+        ),
+        (  # or once it labels UTC as UTC
+            "2026-12-23T23:24:00+00:00",
+            "",
+            "2026-12-24T01:24:00+00:00",
+            "Wed, 23 Dec 2026 23:25:26 GMT",
+            ("2026-12-23T23:24:00Z", "2026-12-24T01:24:00Z"),
+        ),
+        (  # a server that does not say when: it cannot be sent after the moment of reading either
+            "2026-12-23T23:24:00-03:00",
+            "",
+            "2026-12-24T01:24:00-03:00",
+            None,
+            ("2026-12-23T23:24:00Z", "2026-12-24T01:24:00Z"),
+        ),
+    ],
+)
+def test_the_hours_are_those_at_which_the_notice_was_really_sent(sent, onset, expires, saved, hours):
+    now = datetime(2026, 12, 24, 0, 6, tzinfo=UTC)
+    (alert,) = alerts.read(None, now, smn(a=document(sent, expires, saved, onset)))["alerts"]
+    assert (alert["from_utc"], alert["to_utc"]) == hours
+
+
 def test_what_could_not_be_read_is_counted_and_asked_again():
     site = smn(a=cap(), b=cap(severity="Severe"))
     lost = site.pages.pop(storm("b")[1])

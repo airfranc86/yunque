@@ -131,6 +131,16 @@ def test_a_download_larger_than_the_limit_is_rejected(monkeypatch):
     assert goes.fetch("https://example.test/image") == b"x" * 10
 
 
+def test_the_content_keeps_the_hour_at_which_the_server_saved_it(monkeypatch):
+    def urlopen(*_, **__):
+        body = io.BytesIO(b"x")
+        body.headers = {"Last-Modified": "Wed, 23 Dec 2026 23:25:26 GMT"}
+        return body
+
+    monkeypatch.setattr(goes.urllib.request, "urlopen", urlopen)
+    assert goes.fetch("https://example.test/x").modified == "Wed, 23 Dec 2026 23:25:26 GMT"
+
+
 def test_a_part_of_a_file_is_never_taken_from_an_answer_with_the_whole_file(monkeypatch):
     asked = []
 
