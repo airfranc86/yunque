@@ -55,18 +55,18 @@ uv run python -m scripts.backtest --from 2026-12-22T21:00Z --to 2026-12-23T08:00
 
 | Ahead | Compared | Lost | Median error | 80% of errors under | Same, if cells stood still |
 |---|---|---|---|---|---|
-| 30 min | 1,101 | 943 | 16.3 km | 39.6 km | 51.5 km |
-| 60 min | 667 | 1,270 | 30.6 km | 61.7 km | 85.4 km |
+| 30 min | 1,215 | 1,000 | 17.0 km | 40.9 km | 51.8 km |
+| 60 min | 748 | 1,344 | 32.4 km | 63.6 km | 88.4 km |
 
-The circles on the page are 40 and 62 km, the 80% column. Read these numbers with care:
+The circles on the page are 41 and 64 km, the 80% column. Read these numbers with care:
 
 - "Lost" are cells that merged, split, faded or changed identity before the time was up. They have no error to measure,
   so the table only speaks for the cells that could be followed.
 - The error is that of the point. With the point on the highest top it was smaller for 8 of 10 cells (31 and 54 km), but
   that was not where the lightning would be, see below.
 - The margins were measured on the same nights that were used to choose the rules of the point.
-- Trend: of the cells whose top was cooling and could be followed, 291 of 356 were larger 30 minutes later. A warming top
-  says less: 129 of 335 still grew, so the page only says that the cell "may be" weakening.
+- Trend: of the cells whose top was cooling and could be followed, 313 of 385 were larger 30 minutes later. A warming top
+  says less: 146 of 371 still grew, so the page only says that the cell "may be" weakening.
 
 ## Where the point is
 
@@ -165,25 +165,25 @@ The search takes one of the 1,187 Argentine towns of `site/cities.json` and answ
 image (`site/town.js`). Each core moves with the arrow of its cell for 60 minutes. If it passes within 15 km of the town,
 plus 0.2 km per minute ahead, the storm is coming. The town is kept in the browser and is never sent.
 
-Measured on 214 images of five nights of December 2026 (1, 8, 13, 18 and 22), over 653 towns at least 25 km apart.
+Measured on 214 images of five nights of December 2026 (1, 8, 13, 18 and 22), over 650 towns at least 25 km apart.
 "Lightning" is one flash or more within 15 km of the town from 10 to 60 minutes after the start of the image:
 
 | Answer | Times | Followed by lightning |
 |---|---|---|
 | Here: a core within 15 km | 4,350 | 94% |
-| Coming, up to 20 minutes after the image | | 91% |
-| Coming, from 21 to 40 | | 77% |
-| Coming, from 41 to 60 | | 51% |
-| Coming, all of them | 2,897 | 73% |
-| Near: a core within 60 km, not coming | 5,874 | 38% |
-| Under the cloud of a storm, with its cores elsewhere | 11,393 | 34% |
-| None | 114,586 | 2% |
+| Coming, up to 20 minutes after the image | 1,088 | 91% |
+| Coming, from 21 to 40 | 1,035 | 77% |
+| Coming, from 41 to 60 | 1,057 | 52% |
+| Coming, all of them | 3,180 | 73% |
+| Near: a core within 60 km, not coming | 4,733 | 32% |
+| Under the cloud of a storm, with its cores elsewhere | 14,737 | 32% |
+| None | 112,100 | 2% |
 
-- It depends on the night: "coming" went from 57 to 82%. The distances were chosen with the night of the 22nd; without it,
-  64%.
+- It depends on the night: "coming" went from 60 to 81%. The distances were chosen with the night of the 22nd; without it,
+  67%.
 - The hours on the page go from 30 minutes before the time of the arrow to 20 after it: 88% of the storms that came did so
   in them.
-- Only 20% of the 7,244 arrivals had been called "coming": many storms are born or grow near the town. That is why the page
+- Only 22% of the 7,236 arrivals had been called "coming": many storms are born or grow near the town. That is why the page
   never says that there is no risk, and gives the hour until which it looks.
 - Moving the whole cloud instead of its cores was tried first: only 33 to 37% of its warnings came true.
 - South of 52° S the satellite sees almost no lightning, so the page gives no answer there.
@@ -315,7 +315,10 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 - The satellite sees about 70 to 90% of the flashes, cannot tell which ones reach the ground, and sees almost nothing south
   of 52° S. Flashes say nothing about rain or hail.
 - The height of 12 km is the same for every cloud: a storm of 17 km is still 5 km off, and a low cloud up to 10 km.
-- A storm cut by the edge of the area (longitude −76 to −52, latitude −56 to −20) gets no arrow.
+- A storm whose cold core is cut by the edge of the area (longitude −76 to −52, latitude −56 to −20) gets no point and no
+  arrow. Until 2026-12-23 it was enough that its cloud touched the edge, which in the north-east is common: on the five
+  nights above, the active cores with an arrow went from 41 to 58%. The tables of "Where the point is" and "The trip"
+  were measured before that.
 - GitHub starts schedules hours late or not at all. Each run starts the next one instead, after the wait timer of the
   environment `next-update` (7 minutes, free on public repositories). The schedule only revives a broken chain, and
   GitHub may stop it after 60 days without activity. To stop the updates, disable the workflow.

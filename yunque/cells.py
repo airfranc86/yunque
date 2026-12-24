@@ -224,12 +224,14 @@ def detect(
     if not count:
         return []
     sizes = np.bincount(labels.ravel())
-    cut = {*labels[0], *labels[-1], *labels[:, 0], *labels[:, -1]}  # their real centre is unknown
-    ids = [i for i in range(1, count + 1) if sizes[i] >= MIN_PIXELS and i not in cut]
-    if not ids:
-        return []
+    ids = [i for i in range(1, count + 1) if sizes[i] >= MIN_PIXELS]
     pixel_km2 = _pixel_area_km2(image)
     labels, ids, inner = _split(image, labels, ids, pixel_km2)
+    seen = np.where(inner, labels, 0)  # only what places a cell counts: its cloud may go on out of the image
+    cut = {*seen[0], *seen[-1], *seen[:, 0], *seen[:, -1]}  # their real centre is unknown
+    ids = [i for i in ids if i not in cut]
+    if not ids:
+        return []
     areas = ndimage.sum(pixel_km2, labels, ids)
     tops = ndimage.minimum(image.top_c, labels, ids)
     rows, cols = zip(*ndimage.center_of_mass(inner, labels, ids), strict=True)

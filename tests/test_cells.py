@@ -94,6 +94,23 @@ def test_a_storm_cut_by_the_edge_of_the_image_is_not_a_cell():
     assert len(cells.detect(img)) == 1
 
 
+def test_a_storm_is_a_cell_when_only_its_cloud_reaches_the_edge_of_the_image():
+    # In the north-east the cloud often goes on over Brazil: its storms had no point, no arrow and no flashes.
+    img = image([(-31.4, -64.2, 60, -55), (-31.4, -64.2, 14, -75)])
+    img.top_c[140:160, :150] = np.minimum(img.top_c[140:160, :150], -55)
+    (found,) = cells.detect(img, crowd(-31.4, -64.2))
+    assert (found.lat, found.lon) == pytest.approx((-31.4, -64.2), abs=0.03)
+    assert found.flashes == 200
+
+
+def test_only_the_storms_whose_core_reaches_the_edge_are_left_out_of_a_cloud():
+    img = image([(-31.4, -64.2, 14, -75)])
+    img.top_c[140:160] = np.minimum(img.top_c[140:160], -55)
+    img.top_c[130:170, :40] = -75
+    (found,) = cells.detect(img)
+    assert (found.lat, found.lon) == pytest.approx((-31.4, -64.2), abs=0.03)
+
+
 def test_a_storm_outside_the_map_area_is_not_a_cell():
     img = image([(-31.0, -64.5, 6, -65)])
     shifted = goes.Image(img.utc, img.top_c, img.y, img.x + 0.04)

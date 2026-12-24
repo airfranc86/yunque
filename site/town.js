@@ -17,7 +17,7 @@ const EARLY = 30 // minutes that a storm may come before its time, and after it
 const LATE = 20
 const NEAR_KM = 60
 export const SOUTH = -52 // past it the satellite sees almost no lightning
-const ODDS = { under: '3 de cada 10', near: '4 de cada 10', clear: '2 de cada 100' }
+const ODDS = { under: '3 de cada 10', near: '3 de cada 10', clear: '2 de cada 100' }
 const COMING = [[20, '9 de cada 10'], [40, '8 de cada 10'], [60, '5 de cada 10']] // up to these minutes from the image
 
 const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
