@@ -45,6 +45,13 @@ def test_the_page_puts_the_picture_over_the_area_that_it_draws():
     assert corners == [[west, north], [east, north], [east, south], [west, south]]
 
 
+def test_the_view_of_the_whole_country_takes_in_the_south_of_brazil():
+    page = (Path(__file__).parent.parent / "site" / "app.js").read_text("utf-8")
+    (west, south), (east, north) = json.loads(re.search(r"const COUNTRY = (\[\[.*?\]\])", page)[1])
+    for lat, lon in ((-30.03, -51.23), (-27.6, -48.55), (-25.43, -49.27)):  # the three capitals
+        assert west < lon < east and south < lat < north
+
+
 def test_colder_tops_get_another_colour():
     colours = {tuple(render.colour(np.array([t]))[0]) for t in (-55, -65, -75)}
     assert len(colours) == 3
