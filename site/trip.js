@@ -184,33 +184,33 @@ export const hourOf = (time) => clock(new Date(time).toISOString())
 export function wordsOfTrip({ kind, until, utc, off, arrives }, points, now) {
   const [{ at: departs }] = points
   return {
-    lost: () => ['El auto está lejos de esta ruta', `Está a ${Math.round(off)} km. Si va por otro camino, conviene calcularla de nuevo con "Cambiar".`],
-    over: () => ['Ese viaje ya terminó', 'Se puede cambiar la hora de salida.'],
-    late: () => ['No se puede decir con datos atrasados', `La última imagen es de las ${clock(utc)}.`],
-    blind: () => ['No se puede decir sin datos de rayos', 'La última imagen llegó sin ellos. Suele durar unos minutos.'],
-    south: () => ['No se puede decir tan al sur', 'El satélite casi no ve rayos más allá de los 52° S.'],
-    later: () => ['Todavía no se sabe si habrá tormentas en ese viaje', `Por ahora se ve hasta las ${hourOf(until)}. Conviene volver a mirar poco antes de salir.`],
-    meet: () => ['Hay riesgo de cruzarse con una tormenta con rayos', departs >= now - LEAVING ? 'Conviene esperar y volver a mirar.' : 'Conviene buscar un lugar techado donde esperar.'],
-    clear: () => [`No se ven tormentas con rayos en el camino hasta las ${hourOf(Math.min(until, arrives))}`, 'Igual puede nacer una cerca. Conviene volver a mirar durante el viaje.'],
+    lost: () => [`El auto está a ${Math.round(off)} km de esta ruta`, 'Conviene calcular otra.'],
+    over: () => ['Ese viaje ya terminó'],
+    late: () => ['No se sabe: datos atrasados', `La última imagen es de las ${clock(utc)}.`],
+    blind: () => ['No se sabe: faltan los datos de rayos', 'Suele durar unos minutos.'],
+    south: () => ['No se sabe: muy al sur', 'Ahí el satélite casi no ve rayos.'],
+    later: () => ['Todavía no se sabe si habrá tormentas', 'Conviene mirar poco antes de salir.'],
+    meet: () => ['Riesgo de tormenta con rayos', departs >= now - LEAVING ? 'Conviene esperar.' : 'Conviene esperar bajo techo.'],
+    clear: () => [`No se ven tormentas con rayos hasta las ${hourOf(Math.min(until, arrives))}`, 'Puede nacer una: conviene volver a mirar.'],
   }[kind]()
 }
 
 /** The storms are not known better than this: 5, 10, 15… */
 const about = (value) => Math.max(5, Math.round(value / 5) * 5)
 
-/** Where and when a danger is: on the road or, with the kilometre of a car that is followed, from it. */
+/** Where and when a danger is: on the road or, with the kilometre of a car that is followed, from it. One whose end cannot be seen tells none. */
 export function stretchOf({ from, to, open }, now, km = null) {
-  const until = open ? 'y no se sabe hasta cuándo' : `hasta las ${hourOf(to.at)}`
+  const until = `hasta las ${hourOf(to.at)}`
   const begun = from.at <= now + EVERY
-  const hours = begun ? `Desde ahora ${until}` : open ? `Desde las ${hourOf(from.at)} ${until}` : `Entre las ${hourOf(from.at)} y las ${hourOf(to.at)}`
+  const hours = begun ? `Desde ahora${open ? '' : ` ${until}`}` : open ? `Desde las ${hourOf(from.at)}` : `De ${hourOf(from.at)} a ${hourOf(to.at)}`
   if (km === null) return [hours, open ? `desde el km ${Math.round(from.km)}` : `km ${Math.round(from.km)} a ${Math.round(to.km)}`]
   if (begun) return [hours, `${Math.round(to.km - km)} km más`]
   const minutes = (from.at - now) / MIN
-  return [minutes > HORIZON ? hours : `En unos ${about(minutes)} min, ${until}`, `a unos ${about(from.km - km)} km`]
+  return [minutes > HORIZON ? hours : `En unos ${about(minutes)} min${open ? '' : `, ${until}`}`, `a unos ${about(from.km - km)} km`]
 }
 
 /** What to say of a car that is this far from the road, or null. */
-export const offOf = (km) => (km <= OFF_KM ? null : `El auto está a ${Math.round(km)} km de esta ruta. Los horarios cuentan desde su punto más cercano.`)
+export const offOf = (km) => (km <= OFF_KM ? null : `El auto está a ${Math.round(km)} km de esta ruta: horarios aproximados.`)
 
 /** If the car is at the end of the road. With an error of some km its place could be anywhere near. */
 export const hasArrived = ({ duration }, { elapsed, off }, error) => elapsed >= duration * 1000 - 2 * MIN && off + error <= OFF_KM
@@ -261,5 +261,5 @@ export function lengthOf({ duration, distance: metres, kmh }) {
 // Measured with 25,080 invented trips over five nights, see "The trip" in the README.
 export function tripOddsOf({ kind, stretches: [first] }, now) {
   const times = kind === 'clear' ? '8 de cada 100' : kind !== 'meet' ? null : first.from.at <= now + 2 * EVERY ? '9 de cada 10' : '7 de cada 10'
-  return times ? `En cinco noches de prueba, con viajes inventados, ${times} veces que dio esta respuesta hubo rayos a 15 km o menos del auto.` : null
+  return times ? `En las pruebas, ${times} veces hubo rayos cerca.` : null
 }

@@ -729,9 +729,9 @@ const trip = tripPanel({
   towns: () => towns, data: () => data, noData: () => noData, alerts: () => alerts,
   alertsNote: () => (alerts || noAlerts ? alertsNote() : ''),
   credits() {
-    const text = element('p', 'Es una estimación, no una alerta. Conviene que la mire quien acompaña. Recorrido de OpenStreetMap y FOSSGIS: ')
+    const text = element('p', 'Ruta de OpenStreetMap y FOSSGIS. ') // the terms of FOSSGIS ask for the credit and for the link
     text.className = 'credits'
-    text.append(Object.assign(element('a', 'informar un error'), { href: FIX_MAP, target: '_blank', rel: 'noopener' }), '.')
+    text.append(Object.assign(element('a', 'Informar un error'), { href: FIX_MAP, target: '_blank', rel: 'noopener' }))
     return text
   },
   draw: (lines) => ready && map.getSource('trip').setData(lines),

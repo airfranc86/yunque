@@ -226,6 +226,8 @@ The answer is also drawn as a line of time (`lineOfTime`), with the signs of the
 see, dashed from there on, red where a storm is met, and a bar under it for each alert. On a phone it goes at the foot, so that
 the road stays in view. "Más datos" holds the trip hour by hour, what each alert names and how often the answer was right.
 What nobody knows, as alerts that could not be read, is never folded.
+The answer is a title and one line, and each thing is told once: that these are estimates is in the header of the page, and the
+credit of the road, with its link to report an error, stays in view because the terms of FOSSGIS ask for both.
 
 "Cambiar" goes back to the form with the two towns written, and "Finalizar" leaves it empty. A trip is also one step of the
 history of the browser, so the way back of the phone goes from the trip to its form, and only from there out of Yunque. With the

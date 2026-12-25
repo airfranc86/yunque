@@ -145,7 +145,7 @@ test('a storm that is less urgent for a standing car does not take the headline 
   for (const km of [50, 50, 50]) car.after(1, km)
   const wait = car.alarms().find(({ waits }) => waits)
   assert.equal(wait.level, 'orange')
-  assert.ok(car.told().includes('<h2>Hay riesgo de cruzarse con una tormenta con rayos</h2>'))
+  assert.ok(car.told().includes('<h2>Riesgo de tormenta con rayos</h2>'))
   assert.ok(!car.told().includes(COMING))
   assert.ok(wait.odds && !car.told().includes(wait.odds))
 })
@@ -211,7 +211,7 @@ test('without data the panel says that nobody knows, and the car can still be fo
   t.after(() => mock.timers.reset())
   const car = await followedAt50(null)
   for (const km of [50, 50, 50]) car.after(1, km)
-  assert.ok(car.told().includes('<h2>Sin datos: no se sabe si hay tormentas en el camino</h2>'))
+  assert.ok(car.told().includes('<h2>Sin datos: no se sabe si hay tormentas</h2>'))
   assert.ok(car.told().includes('Cambiar') && car.told().includes('Dejar de seguir'))
   assert.deepEqual(car.titles(), [])
 })
@@ -285,18 +285,45 @@ test('the answer starts with the storm, its hours and its place, and does not pu
   mock.timers.enable({ apis: ['Date'], now: NOW })
   t.after(() => mock.timers.reset())
   const { answer } = await asked(weather(stormAt(30, 0)))
-  assert.match(inView(answer), /<h2>Hay riesgo de cruzarse con una tormenta con rayos<\/h2>.*Entre las 17:\d\d y las 17:\d\d, a \d+ km de Origen\. Conviene esperar/)
+  assert.match(inView(answer), /<h2>Riesgo de tormenta con rayos<\/h2>.*De 17:\d\d a 17:\d\d, a \d+ km de Origen\. Conviene esperar/)
   assert.equal(answer.find('Seguir con GPS').className, '')
   assert.equal((await asked(weather())).answer.find('Seguir con GPS').className, 'primary')
+})
+
+/** The words that say how the trip is, without the names and hours of the line, the buttons and the credit. */
+const wordsIn = (answer) => answer.kids.filter((kid) => !kid.hidden && kid.className !== 'way' && kid.className !== 'acts')
+  .flatMap((kid) => (kid.className === 'head' ? kid.kids.slice(0, 1) : kid)).map((kid) => kid.outerHTML.replace(/<[^>]+>/g, ' ')).join(' ').match(/\S+/g).length
+
+test('the answer is read at a glance', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  for (const seen of [weather(), weather(stormAt(30, 0)), weather(stormAt(70, 0)), null]) {
+    const { answer } = await asked(seen)
+    assert.ok(wordsIn(answer) <= 22, `${wordsIn(answer)}: ${inView(answer)}`)
+  }
+})
+
+test('a followed car reads that the page warns only while it is on the screen, and how old its place is only without GPS', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { answer, panel, send } = await asked(weather())
+  assert.ok(!inView(answer).includes('quien acompaña'))
+  answer.find('Seguir con GPS').on.click()
+  const [longitude, latitude] = place(50)
+  send({ latitude, longitude, accuracy: 20 })
+  assert.match(inView(answer), /<p>Yunque solo avisa si está en pantalla\. Conviene que mire quien acompaña\.</)
+  mock.timers.tick(6 * MIN)
+  panel.draw()
+  assert.match(inView(answer), /Sin GPS desde las 17:17: horarios estimados\. Yunque solo avisa/)
 })
 
 test('a storm that goes on past what can be seen is told without an end', async (t) => {
   mock.timers.enable({ apis: ['Date'], now: NOW })
   t.after(() => mock.timers.reset())
   const { answer } = await asked(weather(stormAt(70, 0)))
-  assert.match(inView(answer), /Desde las 17:\d\d y no se sabe hasta cuándo, a \d+ km de Origen\. Conviene esperar/)
+  assert.match(inView(answer), /Desde las 17:\d\d, a \d+ km de Origen\. Conviene esperar/)
   answer.find('Más datos').on.click()
-  assert.match(inView(answer), /<b>Desde 17:\d\d<\/b><span>Tormenta con rayos<\/span><small>Desde el km \d+/)
+  assert.match(inView(answer), /<b>Desde 17:\d\d<\/b><span>Tormenta con rayos<\/span><small>A \d+ km de Origen\.</)
   assert.match(answer.find('Ver').ariaLabel, /^Ver en el mapa la tormenta de las 17:\d\d$/)
 })
 
@@ -321,7 +348,7 @@ test('where the estimate ends does not sound like a storm', async (t) => {
   t.after(() => mock.timers.reset())
   const { answer } = await asked(weather())
   answer.find('Más datos').on.click()
-  assert.match(inView(answer), /<b>18:00<\/b><span>Hasta acá llega la estimación<\/span><small>Después, solo las alertas del SMN\./)
+  assert.match(inView(answer), /<b>18:00<\/b><span>Desde acá no se sabe<\/span></)
   assert.ok(!inView(answer).includes('se ven las tormentas'))
 })
 
@@ -329,7 +356,7 @@ test('the worst alert is in view without the hours of the car, which are not its
   mock.timers.enable({ apis: ['Date'], now: NOW })
   t.after(() => mock.timers.reset())
   const { answer } = await asked(weather(), towns, { alerts: { alerts: [alertOver(120, 180), alertOver(250, 300, 'orange')] } })
-  assert.match(inView(answer), /Alerta naranja del SMN en el camino, y otra más/)
+  assert.match(inView(answer), /Alerta naranja del SMN, y 1 más/)
   assert.ok(!inView(answer).includes('Granizo'))
   answer.find('Más datos').on.click()
   assert.equal(inView(answer).match(/Granizo\. Vigente hasta las 06:00 de mañana\./g).length, 2)
@@ -340,7 +367,7 @@ test('a very short term notice comes before an alert of a worse colour', async (
   t.after(() => mock.timers.reset())
   const notice = { ...alertOver(20, 60), short: true }
   const { answer } = await asked(weather(), towns, { alerts: { alerts: [alertOver(120, 180, 'red'), notice] } })
-  assert.match(inView(answer), /Aviso del SMN a muy corto plazo en el camino, y otra más/)
+  assert.match(inView(answer), /Aviso del SMN a muy corto plazo, y 1 más/)
 })
 
 test('that the alerts could not be read is never folded', async (t) => {
