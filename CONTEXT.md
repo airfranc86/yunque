@@ -42,3 +42,19 @@ _Avoid_: Report
 **Near a cell** (cerca de una celda):
 Up to 30 km from the edge of a cell, or under it.
 _Avoid_: Near its top, near its centre
+
+**Trip** (viaje):
+A drive by car between two towns, with its road and its hours. It exists from the moment its road is shown until it is finished or changed, also before leaving and also without GPS.
+_Avoid_: Route, which is only the road
+
+**Followed trip** (seguir con GPS):
+A trip whose hours come from where the car is. Only a followed trip warns of the storms ahead. To stop following it (dejar de seguir) leaves the trip as it was.
+_Avoid_: Started trip, active trip
+
+**Change a trip** (cambiar):
+To go back to its question, with the two towns still written.
+_Avoid_: Cancel
+
+**Finish a trip** (finalizar):
+To leave nothing of it: the road, the following and the two towns.
+_Avoid_: Cancel, terminar, dejar de seguir

@@ -305,8 +305,9 @@ main { position: relative; flex: 1; min-height: 0; }
 [data-theme='relief'] :is(.worst, .alert) svg { stroke: #14161a; stroke-width: 12; paint-order: stroke fill; }
 .acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 #town .acts { margin-top: 0.8rem; }
-.acts button { flex: 1 1 7.5rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.5rem; font-size: 0.875rem; white-space: nowrap; }
+.acts button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.5rem; font-size: 0.875rem; white-space: nowrap; }
 .acts svg { width: 0.8rem; height: 0.8rem; color: var(--move); rotate: 90deg; }
+#town .acts .sure { --face: var(--ink); border-color: transparent; color: var(--panel); font-weight: 700; }
 .acts [aria-expanded='true'] { border-color: var(--move); }
 .acts [aria-expanded='true'] svg { rotate: -90deg; }
 .full > button { width: 100%; }
@@ -327,7 +328,7 @@ main { position: relative; flex: 1; min-height: 0; }
 #town input:is([type='search'], [type='time']) { display: block; width: 100%; height: var(--button); padding: 0 0.7rem; border: 1px solid var(--muted); border-radius: var(--control); background: var(--ground); color: var(--ink); font: inherit; font-size: 1rem; } /* under 16 px an iPhone zooms in */
 #town :is(.rows, .credits):empty { display: none; }
 #town .rows button { min-height: var(--button); }
-#town-answer:focus, #trip-answer:focus { outline: none; }
+#town-answer:focus, #trip-answer:focus, #trip-ask:focus { outline: none; }
 #town-answer > button { width: 100%; }
 #town .where { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; color: var(--muted); }
 #town .where button { flex: none; padding: 0 0.7rem; font-size: var(--small); }

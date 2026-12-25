@@ -14,6 +14,7 @@ const NO_ROAD = ['NoRoute', 'NoSegment']
 const MOST_FOUND = 4 // with the keyboard of a phone open, more do not fit
 const MOVED_KM = 1 // the answer is told again when the car moves this much, or after a minute
 const MINUTE_MS = 60 * 1000
+const ASK_MS = 5000 // what "¿Finalizar?" waits for the second tap
 const COARSE_KM = 5 // a place with a larger error, from the network and not from the GPS, says little of the road
 const NO_TOWNS = 'La lista de localidades todavía no cargó.'
 const REFUSED = 'El navegador no tiene permiso para usar la ubicación.'
@@ -39,7 +40,7 @@ async function askRoute(from, to) {
  * `page` has: element, icon, row, credits(), loudButton(), towns(), nearest({ lat, lon }), the town closest to a place, data(), noData(), which says that it could not be
  * read and is not only on its way, alerts(), alertsNote(), empty while they load, draw(features),
  * mark(place), which puts the car on the map or takes it away, go(points), lead(points), which moves the map only while
- * the person does not, and changed(), which is called when the answer changes.
+ * the person does not, changed(), which is called when the answer changes, and show(), which brings the panel back to view.
  */
 export function tripPanel(page) {
   const { element, icon, row } = page
@@ -52,6 +53,7 @@ export function tripPanel(page) {
   let stop = null // ends the following
   let signal = '' // what to say while there is no place yet
   let unfolded = false // "Más datos"
+  let asking = 0 // the timer of "¿Finalizar?", if it is asked
   const way = Object.assign(element('div'), { className: 'way' }) // always the same one: moving its marks is not a new answer to read aloud
 
   /** The line under the form. An error does not look like the small print, and marks its field if it is of one. */
@@ -119,6 +121,7 @@ export function tripPanel(page) {
         const kmh = Number($('trip-ask').elements.speed.value)
         const route = kmh ? atSpeed(found, kmh) : found
         trip = { from, to, route, points: pointsOf(route, departureOf(hour, Date.now())) }
+        if (!history.state?.trip) history.pushState({ trip: true }, '') // a step for the way back of the phone, see `popstate`
         draw()
         page.go(route.geometry.coordinates)
         $('trip-answer').focus({ preventScroll: true })
@@ -170,11 +173,43 @@ export function tripPanel(page) {
 
   function finish(words = '') {
     stop?.()
+    clearTimeout(asking)
+    asking = 0
     stop = car = null
     signal = words
     setAwake(false)
     page.mark(null)
     if (trip) draw()
+  }
+
+  /** Goes back to the question of the trip, with its towns still written unless it is `over`. */
+  function leave(over = false) {
+    trip = null
+    unfolded = false
+    finish()
+    if (over) {
+      chosen.from = chosen.to = null
+      $('trip-ask').reset()
+    }
+    say(PRIVATE)
+    draw()
+    if (history.state?.trip) history.back() // nothing is left to go back from
+  }
+
+  /** Leaves the trip, but a followed car, which would not be warned any more, only the second time. Tells if it did. */
+  function end(over) {
+    if (!stop || asking) {
+      leave(over)
+      $('trip-ask').focus() // not a field, which would open the keyboard of a phone
+      return true
+    }
+    asking = setTimeout(() => {
+      asking = 0
+      draw()
+    }, ASK_MS)
+    draw()
+    $('trip-answer').querySelector('.sure')?.focus() // it is a new button: the keyboard and the screen reader go on from it
+    return false
   }
 
   /** The road that the car would do while the storms can be seen. */
@@ -324,11 +359,7 @@ export function tripPanel(page) {
     page.changed()
 
     const change = buttonOf('Cambiar', () => {
-      trip = null
-      unfolded = false
-      finish()
-      say(PRIVATE)
-      draw()
+      leave()
       $('trip-from').focus()
     }, { ariaLabel: 'Cambiar el viaje' })
     // The storm that comes to a standing car heads the panel, unless it is less urgent than what the road says.
@@ -359,7 +390,7 @@ export function tripPanel(page) {
     // The button to leave only calls where no storm is seen.
     if (stop) acts.append(buttonOf('Dejar de seguir', () => finish()))
     else if (canFollow(storms, points, now)) acts.append(buttonOf('Seguir con GPS', start, { className: storms.kind === 'clear' ? 'primary' : '' }))
-    acts.append(unfold)
+    acts.append(buttonOf(asking ? '¿Finalizar?' : 'Finalizar', () => end(true), { className: asking ? 'sure' : '', ariaLabel: asking ? '¿Finalizar el viaje?' : 'Finalizar el viaje' }), unfold)
 
     const answer = [
       top, (when || text) && element('p', [when, text].filter(Boolean).join(' ')), ...(lost ? [] : [drawWay(now), ...alertLines()]),
@@ -395,6 +426,13 @@ export function tripPanel(page) {
     calculate()
   })
   $('trip-here').addEventListener('click', leaveFromHere)
+  // The way back of the phone leaves the trip, and not Yunque.
+  addEventListener('popstate', ({ state }) => {
+    if (!trip || state?.trip) return
+    page.show()
+    if (!end(false)) history.forward() // the step is still there for the second time
+  })
+  if (history.state?.trip) history.back() // the page was loaded again, and the trip is gone
   // With an hour, or if none is needed any more, the error about it is over.
   $('trip-ask').addEventListener('change', () => $('trip-time').ariaInvalid && say(PRIVATE))
   say(PRIVATE)

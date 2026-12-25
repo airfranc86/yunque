@@ -44,9 +44,30 @@ function fake(name, textContent = '') {
   return node
 }
 
+/** The way back of a browser: the page as it was opened, and what is added to it. `at` is under 0 when Yunque was left. */
+function wayBack(reloaded) {
+  const states = reloaded ? [null, { trip: true }] : [null]
+  const way = { at: states.length - 1, press: () => go(-1) }
+  let tell = null
+  const go = (steps) => {
+    way.at += steps
+    tell({ state: states[way.at] })
+  }
+  globalThis.addEventListener = (type, call) => { if (type === 'popstate') tell = call }
+  globalThis.history = {
+    get state() { return states[way.at] },
+    pushState: (state) => states.splice(++way.at, Infinity, state),
+    back: () => go(-1), forward: () => go(1),
+  }
+  return way
+}
+
 /** A panel with the answer about a trip of 400 km. `alerts` are the ones of the SMN, `speed` the one chosen for the road and `hour` the one to leave, if any. */
-async function asked(seen = data, list = towns, { alerts = null, note = null, speed = '', hour = '' } = {}) {
-  const nodes = { 'trip-ask': Object.assign(fake('form'), { elements: { speed: { value: speed } } }) }
+async function asked(seen = data, list = towns, { alerts = null, note = null, speed = '', hour = '', reloaded = false } = {}) {
+  const reset = () => { for (const id of ['trip-from', 'trip-to', 'trip-time']) nodes[id].value = '' }
+  const nodes = { 'trip-ask': Object.assign(fake('form'), { elements: { speed: { value: speed } }, reset }) }
+  const way = wayBack(reloaded)
+  let shown = 0
   let watched = null
   const gone = []
   document.getElementById = (id) => (nodes[id] ??= fake('div'))
@@ -56,7 +77,7 @@ async function asked(seen = data, list = towns, { alerts = null, note = null, sp
     element: fake, icon: () => fake('svg'), row: ({ title, open }) => Object.assign(fake('li', title), { open }),
     credits: () => fake('p', 'Es una estimación'), loudButton: () => fake('button'), nearest: () => list[1],
     towns: () => list, data: () => seen, noData: () => true, alerts: () => alerts, alertsNote: () => note,
-    draw: () => {}, mark: () => {}, go: () => {}, lead: () => {}, changed: () => {},
+    draw: () => {}, mark: () => {}, go: () => {}, lead: () => {}, changed: () => {}, show: () => { shown += 1 },
   })
   panel.propose(list[0])
   nodes['trip-to'].value = 'Destino'
@@ -67,7 +88,7 @@ async function asked(seen = data, list = towns, { alerts = null, note = null, sp
   nodes['trip-ask'].on.submit({ preventDefault: () => {} })
   await new Promise(setImmediate)
   const send = (coords) => watched({ coords })
-  return { nodes, panel, gone, send, answer: nodes['trip-answer'], told: () => nodes['trip-answer'].innerHTML }
+  return { nodes, panel, gone, send, way, shown: () => shown, answer: nodes['trip-answer'], told: () => nodes['trip-answer'].innerHTML }
 }
 
 /** The same, with the car followed from km 50, and how to move it and the clock. */
@@ -410,4 +431,87 @@ test('another hour has to be given, and "Salgo ahora" does not use it', async (t
   assert.ok(answer.innerHTML.includes('17:30'))
   await ask(false, '17:30')
   assert.ok(!answer.innerHTML.includes('17:30') && answer.innerHTML.includes('17:17'))
+})
+
+const townsOf = (nodes) => ['trip-from', 'trip-to'].map((id) => nodes[id].value)
+const BOTH = ['Origen, Córdoba', 'Destino, Córdoba']
+
+test('"Finalizar" leaves nothing of the trip, and nothing to go back to', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { nodes, panel, answer, way } = await asked(weather())
+  assert.deepEqual([townsOf(nodes), way.at], [BOTH, 1])
+  answer.find('Finalizar').on.click()
+  assert.deepEqual([townsOf(nodes), panel.name(), way.at], [['', ''], null, 0])
+  assert.deepEqual([nodes['trip-answer'].hidden, nodes['trip-ask'].hidden], [true, false])
+  // The towns are forgotten, and not only their names.
+  nodes['trip-ask'].on.submit({ preventDefault: () => {} })
+  assert.equal(nodes['trip-help'].textContent, 'Elegir el origen de la lista.')
+})
+
+test('with the car followed "Finalizar" asks once more, for 5 seconds', async (t) => {
+  mock.timers.enable({ apis: ['Date', 'setTimeout'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { panel, answer, gone, told } = await asked(weather())
+  answer.find('Seguir con GPS').on.click()
+  answer.find('Finalizar').on.click()
+  assert.deepEqual([panel.isFollowing(), told().includes('¿Finalizar?'), answer.find('Finalizar')], [true, true, undefined])
+  mock.timers.tick(4999)
+  assert.ok(answer.find('¿Finalizar?'))
+  mock.timers.tick(1)
+  assert.ok(answer.find('Finalizar') && !told().includes('¿Finalizar?'))
+  answer.find('Finalizar').on.click()
+  answer.find('¿Finalizar?').on.click()
+  assert.deepEqual([panel.isFollowing(), panel.name(), gone.length], [false, null, 1])
+})
+
+test('what was asked is over when the car is not followed any more', async (t) => {
+  mock.timers.enable({ apis: ['Date', 'setTimeout'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { panel, answer } = await asked(weather())
+  answer.find('Seguir con GPS').on.click()
+  answer.find('Finalizar').on.click()
+  answer.find('Dejar de seguir').on.click()
+  assert.ok(answer.find('Finalizar'))
+  answer.find('Seguir con GPS').on.click()
+  answer.find('Finalizar').on.click()
+  assert.ok(panel.isFollowing()) // it asks again
+})
+
+test('the way back of the phone goes from the trip to its question, and then out of Yunque', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { nodes, panel, way, shown } = await asked(weather())
+  way.press()
+  assert.deepEqual([way.at, panel.name(), townsOf(nodes), shown()], [0, null, BOTH, 1])
+  // Again with the same trip, and with "Cambiar": each trip is one step, never two.
+  nodes['trip-ask'].on.submit({ preventDefault: () => {} })
+  await new Promise(setImmediate)
+  assert.equal(way.at, 1)
+  nodes['trip-answer'].find('Cambiar').on.click()
+  assert.deepEqual([way.at, townsOf(nodes)], [0, BOTH])
+  way.press()
+  assert.deepEqual([way.at, shown()], [-1, 1])
+})
+
+test('a page that is loaded again has no trip, and no step of one', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { nodes, way } = await asked(weather(), [...towns].reverse(), { reloaded: true }) // no answer: the origin is the destination
+  assert.deepEqual([nodes['trip-ask'].hidden, way.at], [undefined, 0])
+})
+
+test('with the car followed the first way back only asks', async (t) => {
+  mock.timers.enable({ apis: ['Date', 'setTimeout'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const { nodes, panel, answer, way, shown } = await asked(weather())
+  answer.find('Seguir con GPS').on.click()
+  way.press()
+  assert.deepEqual([way.at, panel.isFollowing(), shown()], [1, true, 1])
+  assert.ok(answer.find('¿Finalizar?'))
+  mock.timers.tick(5000)
+  way.press()
+  assert.ok(panel.isFollowing()) // too late: it asks again
+  way.press()
+  assert.deepEqual([way.at, panel.isFollowing(), panel.name(), townsOf(nodes)], [0, false, null, BOTH])
 })

@@ -227,6 +227,10 @@ see, dashed from there on, red where a storm is met, and a bar under it for each
 the road stays in view. "Más datos" holds the trip hour by hour, what each alert names and how often the answer was right.
 What nobody knows, as alerts that could not be read, is never folded.
 
+"Cambiar" goes back to the form with the two towns written, and "Finalizar" leaves it empty. A trip is also one step of the
+history of the browser, so the way back of the phone goes from the trip to its form, and only from there out of Yunque. With the
+GPS on, "Finalizar" and the way back ask "¿Finalizar?" for 5 seconds and act the second time, as the page would no longer warn.
+
 Measured again with the motion of each core on 25,080 invented trips (209 images of the same five nights, 60 to 600 km
 in a straight line, 75 km/h, leaving 17 minutes after the image). "Lightning" is one flash or more within 15 km of the car:
 

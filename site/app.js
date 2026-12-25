@@ -768,6 +768,11 @@ const trip = tripPanel({
     goTo(points, TRIP_ZOOM)
     led = lead
   },
+  show() {
+    if (!$('card').hidden) closeCard()
+    $('town').open = true
+    document.querySelector('input[name="mode"][value="trip"]').click()
+  },
   changed() {
     hush()
     drawButton()
